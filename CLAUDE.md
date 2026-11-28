@@ -131,6 +131,16 @@ Due guardie automatiche, oltre ai test veri e propri:
   file: tutto ciò che è legato all'id (`user_streaming`, punto di ripresa,
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
   chiama ancora `drive_file_id`, per storia.
+- Il **negozio** (`/streaming/negozio`, `NegozioPage`) è la stessa videoteca
+  come un videonoleggio in cui si cammina: scaffali per genere, anno, lettera
+  o scheda, e la custodia che si apre col disco che fa partire il lettore. È
+  3D **col CSS** (`Negozio3D.tsx`), non con un canvas né una libreria: le
+  custodie restano pulsanti veri, che si cliccano, si raggiungono con Tab e i
+  test trovano per nome. Custodie, scaffali, pianta della sala e camminata
+  sono logica pura in `src/lib/negozio.ts`; la posa di chi cammina sta in una
+  ref e si scrive nello stile a ogni fotogramma, senza passare da React.
+  L'elenco è quello di `useElencoVideoteca`: un video nuovo non va aggiunto
+  in due posti.
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak
