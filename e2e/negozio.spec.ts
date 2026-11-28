@@ -267,24 +267,34 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
   await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null)).toBe(true)
   await expect(page.getByText(/Esc libera il mouse/)).toBeVisible()
 
-  // Si muove il mouse verso Alien, come farebbe la mano: un po' alla volta,
-  // nella direzione in cui lo si vede, finché è davanti al mirino.
+  // Da qui il mouse lo muove la pagina, con gli stessi eventi che manda il
+  // browser: a puntatore catturato il Chromium senza finestra della CI non
+  // consegna più quelli di Playwright (mouse.move resta appeso). La cattura
+  // qui sopra è quella vera, e vero è ciò che conta dopo: cosa c'è davanti al
+  // mirino lo dice il browser, sulla sala disegnata in 3D.
+  const muoviMouse = (dx: number, dy: number) =>
+    page.evaluate(
+      async ([x, y]) => {
+        document.dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y, bubbles: true }))
+        // Il mirino si aggiorna al fotogramma dopo.
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      },
+      [dx, dy],
+    )
+
+  // Verso Alien, come farebbe la mano: un po' alla volta, nella direzione in
+  // cui lo si vede, finché è davanti al mirino.
   const prima = await sala(page)
-  const mouse = { x: centro.x, y: riquadro.y + riquadro.height - 60 }
   for (let i = 0; i < 30 && (await alien.getAttribute('data-mirata')) === null; i++) {
     const dove = (await alien.boundingBox())!
-    mouse.x += (dove.x + dove.width / 2 - centro.x) * 0.5
-    mouse.y += (dove.y + dove.height / 2 - centro.y) * 0.5
-    await page.mouse.move(mouse.x, mouse.y)
-    // Il mirino si aggiorna al fotogramma dopo.
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await muoviMouse((dove.x + dove.width / 2 - centro.x) * 0.5, (dove.y + dove.height / 2 - centro.y) * 0.5)
   }
   expect(await sala(page)).not.toBe(prima)
   // Alien è davanti al mirino: il suo titolo compare lì sotto, e il clic lo prende.
   await expect(alien).toHaveAttribute('data-mirata', '')
   await expect(page.getByRole('status').filter({ hasText: 'Alien' })).toBeVisible()
-  await page.mouse.down()
-  await page.mouse.up()
+  // A puntatore catturato il clic arriva alla sala, non alla custodia.
+  await page.evaluate(() => document.pointerLockElement?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })))
   await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
   // Con la custodia in mano il puntatore è di nuovo libero, per aprirla.
   await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull()
