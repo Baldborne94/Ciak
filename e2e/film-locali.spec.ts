@@ -369,7 +369,11 @@ async function salvatiInCiak(page: Page) {
     const schede: { id: string; file: string; serie: string | null; vicini: string[]; sottotitoli: (string | null)[] }[] = []
     for (const r of await cache.keys()) {
       if (!r.url.endsWith('/info.json')) continue
-      const info = await (await cache.match(r))!.json()
+      // Mentre si aspetta che le copie vadano via, una può sparire fra
+      // l'elenco e la lettura: è già andata, non c'è da leggerla.
+      const risposta = await cache.match(r)
+      if (!risposta) continue
+      const info = await risposta.json()
       schede.push({
         id: info.id,
         file: info.file,
