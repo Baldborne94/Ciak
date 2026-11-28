@@ -68,8 +68,16 @@ function piano(x: number, altezza: number, z: number, larghezza: number, alto: n
   }
 }
 
-// Più alta degli scaffali: sopra le gondole c'è posto per l'insegna appesa.
+// Più alta degli scaffali: sopra le gondole c'è posto per i cartelli appesi.
 const ALTEZZA_SALA = 680
+const PASSO_GONDOLE = MISURE.profondita + MISURE.corridoio
+// La parete: scura, con una fascia del colore del proiettore ad altezza
+// d'occhio alto. Gira tutta la sala e ne disegna gli spigoli.
+const PARETE = 'linear-gradient(#33223f 0 34%, rgb(var(--colour-projector) / 0.85) 34% 38%, #241a30 38% 100%)'
+// Le pareti di lato, un tono più scure: è la differenza di luce che fa
+// leggere lo spigolo. Un colore e non un filtro: un filtro costringerebbe il
+// browser a ridisegnare la parete a ogni passo.
+const PARETE_IN_OMBRA = 'linear-gradient(#291b33 0 34%, rgb(var(--colour-projector) / 0.65) 34% 38%, #1c1426 38% 100%)'
 
 export default function Negozio3D({
   pianta,
@@ -241,6 +249,8 @@ export default function Negozio3D({
   const profondita = s.z1 - s.z0
   const cx = (s.x0 + s.x1) / 2
   const cz = (s.z0 + s.z1) / 2
+  // Le plafoniere stanno sopra le corsie: la prima a mezzo passo dalla prima gondola.
+  const luci = pianta.gondole.length > 0 ? pianta.gondole[0].x0 - s.x0 + MISURE.profondita / 2 : 0
 
   return (
     <div
@@ -261,71 +271,75 @@ export default function Negozio3D({
         className="absolute left-1/2 top-1/2"
         style={{ transformStyle: 'preserve-3d', transform: trasformazioneSala(posa.current, prospettiva) }}
       >
-        {/* Il pavimento: la moquette blu dei videonoleggi. */}
+        {/* Il pavimento a piastrelle: le righe che corrono verso il fondo sono
+            ciò che fa leggere la profondità a colpo d'occhio. */}
         <div
           aria-hidden="true"
           style={{
             ...piano(cx, 0, cz, larghezza, profondita, { x: 90 }),
             background:
-              'repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0 14px, transparent 14px 28px), radial-gradient(ellipse at center, #1e2a55 0%, #0d1230 70%)',
+              'radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.55) 100%), repeating-conic-gradient(#27356e 0 25%, #1a2450 0 50%) 0 0 / 160px 160px',
           }}
         />
-        {/* Il soffitto, con le plafoniere. */}
+        {/* Il soffitto, con le file di plafoniere sopra le corsie. */}
         <div
           aria-hidden="true"
           style={{
             ...piano(cx, ALTEZZA_SALA, cz, larghezza, profondita, { x: -90 }),
-            background:
-              'repeating-linear-gradient(90deg, transparent 0 260px, rgba(255,250,230,0.55) 260px 300px, transparent 300px 560px), #15151c',
+            background: `repeating-linear-gradient(90deg, #17171f 0 ${PASSO_GONDOLE / 2 - 30}px, #fff6dc ${PASSO_GONDOLE / 2 - 30}px ${PASSO_GONDOLE / 2 + 30}px, #17171f ${PASSO_GONDOLE / 2 + 30}px ${PASSO_GONDOLE}px) ${luci}px 0`,
           }}
         />
-        {/* Le pareti. */}
-        <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z0, larghezza, ALTEZZA_SALA), background: 'linear-gradient(#3a2444, #1d1628)' }} />
-        <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z1, larghezza, ALTEZZA_SALA, { y: 180 }), background: 'linear-gradient(#1d1426, #0f0c16)' }}>
-          {/* L'ingresso: la porta a vetri da cui si è entrati. */}
-          <div className="absolute bottom-0 left-1/2 h-[300px] w-[260px] -translate-x-1/2 border-4 border-zinc-600 bg-sky-950/60" />
+        {/* Le pareti, con la fascia colorata che gira tutta la sala. In fondo
+            l'insegna: è ciò che si vede in fondo alla corsia entrando. */}
+        <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z0, larghezza, ALTEZZA_SALA), background: PARETE }}>
+          <p
+            className="absolute inset-x-0 text-center font-display text-projector"
+            style={{ top: 150, fontSize: 190, lineHeight: 1, letterSpacing: '0.12em', textShadow: '0 0 24px rgb(var(--colour-projector)), 0 0 70px rgb(var(--colour-projector) / 0.6)' }}
+          >
+            Ciak Video
+          </p>
         </div>
-        <div aria-hidden="true" style={{ ...piano(s.x0, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: 90 }), background: 'linear-gradient(90deg, #191424, #221a30)' }} />
-        <div aria-hidden="true" style={{ ...piano(s.x1, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: -90 }), background: 'linear-gradient(90deg, #221a30, #191424)' }} />
+        <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z1, larghezza, ALTEZZA_SALA, { y: 180 }), background: PARETE }}>
+          {/* La porta a vetri da cui si è entrati. */}
+          <div className="absolute bottom-0 left-1/2 h-[330px] w-[280px] -translate-x-1/2 border-[6px] border-zinc-500 bg-sky-950" />
+        </div>
+        <div aria-hidden="true" style={{ ...piano(s.x0, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: 90 }), background: PARETE_IN_OMBRA }} />
+        <div aria-hidden="true" style={{ ...piano(s.x1, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: -90 }), background: PARETE_IN_OMBRA }} />
 
-        {/* L'insegna appesa al soffitto sopra la prima gondola: si legge
-            entrando, e al rovescio no (ha due facce). */}
-        {pianta.gondole.slice(0, 1).map((g) =>
-          [0, 180].map((y) => (
-            <p
-              key={y}
-              aria-hidden="true"
-              className="flex items-center justify-center rounded-lg border-4 border-projector/70 bg-black/80 font-display text-projector"
-              style={{
-                ...piano(0, 570, (g.z0 + g.z1) / 2, 820, 130, { y }),
-                backfaceVisibility: 'hidden',
-                fontSize: 110,
-                lineHeight: 1,
-                letterSpacing: '0.12em',
-                textShadow: '0 0 18px rgb(var(--colour-projector)), 0 0 50px rgb(var(--colour-projector) / 0.6)',
-              }}
-            >
-              Ciak Video
-            </p>
-          )),
-        )}
-
-        {/* Le gondole: il ripiano in cima, i due fianchi e le due facce. Le
-            facce chiudono i posti rimasti senza modulo: senza, da un lato si
-            vedrebbe attraverso lo scaffale. */}
+        {/* Le gondole: il ripiano in cima, le due teste e le due facce lunghe.
+            Le facce chiudono i posti rimasti senza modulo: senza, da un lato
+            si vedrebbe attraverso lo scaffale. In testa, appeso, il cartello
+            coi reparti che la gondola ospita: si legge dall'ingresso. */}
         {pianta.gondole.map((g, i) => {
           const gx = (g.x0 + g.x1) / 2
           const gz = (g.z0 + g.z1) / 2
-          const lungo = g.x1 - g.x0
-          const spesso = g.z1 - g.z0
+          const lungo = g.z1 - g.z0
+          const spesso = g.x1 - g.x0
           const alto = ALTEZZA_MODULO - MISURE.insegna
           return (
             <div key={i} aria-hidden="true" style={{ transformStyle: 'preserve-3d' }}>
-              <div style={{ ...piano(gx, alto, gz, lungo, spesso, { x: 90 }), background: '#3a3346' }} />
-              <div style={{ ...piano(g.x0, alto / 2, gz, spesso, alto, { y: -90 }), background: '#2b2535' }} />
-              <div style={{ ...piano(g.x1, alto / 2, gz, spesso, alto, { y: 90 }), background: '#2b2535' }} />
-              <div style={{ ...piano(gx, alto / 2, g.z1, lungo, alto), backfaceVisibility: 'hidden', background: '#221c2b' }} />
-              <div style={{ ...piano(gx, alto / 2, g.z0, lungo, alto, { y: 180 }), backfaceVisibility: 'hidden', background: '#221c2b' }} />
+              <div style={{ ...piano(gx, alto, gz, spesso, lungo, { x: 90 }), background: '#4a4158' }} />
+              <div style={{ ...piano(gx, alto / 2, g.z1, spesso, alto), backfaceVisibility: 'hidden', background: 'linear-gradient(#3b3349, #2a2435)' }} />
+              <div style={{ ...piano(gx, alto / 2, g.z0, spesso, alto, { y: 180 }), backfaceVisibility: 'hidden', background: 'linear-gradient(#3b3349, #2a2435)' }} />
+              <div style={{ ...piano(g.x1, alto / 2, gz, lungo, alto, { y: 90 }), backfaceVisibility: 'hidden', background: '#221c2b' }} />
+              <div style={{ ...piano(g.x0, alto / 2, gz, lungo, alto, { y: -90 }), backfaceVisibility: 'hidden', background: '#221c2b' }} />
+              {g.reparti.length > 0 &&
+                [0, 180].map((y) => (
+                  <p
+                    key={y}
+                    className="flex items-center justify-center rounded-md border-2 border-projector/70 bg-black/85 px-3 text-center font-display text-projector"
+                    style={{
+                      ...piano(gx, ALTEZZA_MODULO + 70, g.z1 - 20, 300, 90, { y }),
+                      backfaceVisibility: 'hidden',
+                      fontSize: g.reparti.length > 2 ? 24 : 34,
+                      lineHeight: 1.05,
+                      letterSpacing: '0.06em',
+                    }}
+                  >
+                    {g.reparti.slice(0, 4).join(' · ')}
+                    {g.reparti.length > 4 ? ' …' : ''}
+                  </p>
+                ))}
             </div>
           )
         })}
@@ -357,8 +371,11 @@ export default function Negozio3D({
 }
 
 // Un modulo dello scaffale: il cartello del reparto e quattro ripiani di
-// custodie con la copertina in vista, come nei videonoleggi. Un piano solo:
-// dentro, le custodie sono disposte come in una pagina qualunque.
+// custodie con la copertina in vista, come nei videonoleggi. I ripiani
+// sporgono e le custodie ci stanno appoggiate sopra, un po' avanti rispetto
+// al fondo: camminando scorrono a velocità diverse, ed è questo che dà
+// spessore allo scaffale invece di farlo sembrare un manifesto.
+const SPORGENZA = 14
 const ModuloScaffale = memo(function ModuloScaffale({
   modulo: m,
   onScegli,
@@ -375,31 +392,47 @@ const ModuloScaffale = memo(function ModuloScaffale({
       onFocus={(e) => onFocus(m, e)}
       className="flex flex-col"
       style={{
-        ...piano(m.x, ALTEZZA_MODULO / 2, m.z + m.verso, LARGHEZZA_MODULO, ALTEZZA_MODULO, { y: m.verso === 1 ? 0 : 180 }),
-        backfaceVisibility: 'hidden',
-        background: 'linear-gradient(#2d2638, #221c2b)',
-        padding: `0 ${MISURE.bordo}px`,
+        // Un soffio davanti alla faccia della gondola, per non contendersi lo stesso piano.
+        ...piano(m.x + m.verso, ALTEZZA_MODULO / 2, m.z, LARGHEZZA_MODULO, ALTEZZA_MODULO, { y: m.verso * 90 }),
+        transformStyle: 'preserve-3d',
       }}
     >
       {/* Il cartello: grande sul primo modulo del reparto, ripetuto sugli altri. */}
       <div
         className="flex shrink-0 items-center justify-center overflow-hidden bg-curtain-dark font-display text-projector"
-        style={{ height: MISURE.insegna, margin: `0 -${MISURE.bordo}px`, fontSize: 34, letterSpacing: '0.08em', boxShadow: 'inset 0 -3px 0 rgb(var(--colour-projector) / 0.6)' }}
+        style={{ height: MISURE.insegna, backfaceVisibility: 'hidden', fontSize: 34, letterSpacing: '0.08em', boxShadow: 'inset 0 -3px 0 rgb(var(--colour-projector) / 0.6)' }}
       >
         {m.primo ? <h2 className="truncate px-2">{m.reparto}</h2> : <span aria-hidden="true" className="truncate px-2 opacity-80">{m.reparto}</span>}
       </div>
       {ripiani.map((fila, r) => (
         <div
           key={r}
-          className="flex shrink-0 items-end"
-          style={{ height: MISURE.ripiano, gap: MISURE.passo - MISURE.custodiaL, paddingLeft: (MISURE.passo - MISURE.custodiaL) / 2, borderBottom: '6px solid #4a4058' }}
+          className="relative shrink-0"
+          style={{ height: MISURE.ripiano, transformStyle: 'preserve-3d', backfaceVisibility: 'hidden', background: 'linear-gradient(#15111c, #2d2638 55%)' }}
         >
-          {fila.map((c) => (
-            <CopertinaSulloScaffale key={c.id} custodia={c} onScegli={onScegli} />
-          ))}
+          {/* Le custodie, appoggiate sul bordo del ripiano. */}
+          <div
+            className="absolute inset-0 flex items-end border-b-[5px] border-[#72667f]"
+            style={{
+              backfaceVisibility: 'hidden',
+              transform: `translateZ(${SPORGENZA}px)`,
+              gap: MISURE.passo - MISURE.custodiaL,
+              padding: `0 ${MISURE.bordo + (MISURE.passo - MISURE.custodiaL) / 2}px 1px`,
+            }}
+          >
+            {fila.map((c) => (
+              <CopertinaSulloScaffale key={c.id} custodia={c} onScegli={onScegli} />
+            ))}
+          </div>
+          {/* Il ripiano che sporge. */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0"
+            style={{ height: SPORGENZA, transformOrigin: '50% 100%', transform: 'rotateX(-90deg)', background: '#5b5069' }}
+          />
         </div>
       ))}
-      <div className="shrink-0" style={{ height: MISURE.base }} />
+      <div aria-hidden="true" className="shrink-0" style={{ height: MISURE.base, backfaceVisibility: 'hidden', background: '#1c1724' }} />
     </section>
   )
 })
@@ -412,7 +445,7 @@ function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Custodia;
       aria-label={`${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
       title={c.titolo}
       onClick={() => onScegli(c)}
-      className="relative mb-1 shrink-0 overflow-hidden rounded-[2px] bg-zinc-800 shadow-[2px_2px_4px_rgba(0,0,0,0.6)] outline-none ring-projector transition-transform hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:ring-2"
+      className="relative shrink-0 overflow-hidden rounded-[2px] bg-zinc-800 shadow-[2px_2px_4px_rgba(0,0,0,0.6)] outline-none ring-projector transition-transform hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:ring-2"
       style={{ width: MISURE.custodiaL, height: MISURE.custodiaA }}
     >
       {url ? (

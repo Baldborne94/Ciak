@@ -163,7 +163,8 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
 
 // ── La sala ─────────────────────────────────────────────────────────────────
 // Unità: centimetri, più o meno. La y è l'altezza dal pavimento; l'asse z va
-// dal fondo della sala (negativo) verso l'ingresso (positivo).
+// dal fondo della sala (negativo) verso l'ingresso (positivo), l'asse x da
+// sinistra a destra di chi entra.
 
 export const MISURE = {
   custodiaL: 50,
@@ -175,18 +176,20 @@ export const MISURE = {
   bordo: 12, // il fianco del modulo
   base: 30, // l'altezza del ripiano più basso
   insegna: 50, // l'altezza del cartello sopra il modulo
-  moduliPerLato: 4,
+  moduliPerLato: 4, // al massimo: con pochi titoli le gondole sono più corte
   stacco: 16, // fra due moduli dello stesso lato
-  profondita: 60, // lo spessore di una gondola (due lati schiena a schiena)
-  corridoio: 500, // fra due gondole
-  ingresso: 700, // dall'ingresso alla prima gondola
-  fianchi: 320, // lo spazio intorno alle gondole, per girarci attorno
+  profondita: 90, // lo spessore di una gondola (due lati schiena a schiena)
+  corridoio: 470, // la corsia fra due gondole
+  ingresso: 420, // dalla porta alla testa delle gondole
+  fondo: 380, // dietro le gondole, per passare da una corsia all'altra
   occhi: 220,
 } as const
 
 export const PER_MODULO = MISURE.colonne * MISURE.ripiani
 export const LARGHEZZA_MODULO = MISURE.colonne * MISURE.passo + 2 * MISURE.bordo
 export const ALTEZZA_MODULO = MISURE.base + MISURE.ripiani * MISURE.ripiano + MISURE.insegna
+// Da qui un modulo si vede tutto, dal ripiano più basso al cartello.
+const DISTANZA_SGUARDO = 400
 
 export interface Modulo {
   chiave: string
@@ -194,8 +197,9 @@ export interface Modulo {
   // Il primo modulo del reparto porta il cartello grande; gli altri lo ripetono.
   primo: boolean
   custodie: Custodia[]
-  // Il centro della faccia, sul pavimento, e dove guarda: 1 verso l'ingresso,
-  // -1 verso il fondo.
+  // Il centro della faccia, sul pavimento, e da che parte guarda: 1 verso
+  // destra (x crescente), -1 verso sinistra. Le gondole corrono dall'ingresso
+  // al fondo, quindi le loro facce guardano le corsie ai lati.
   x: number
   z: number
   verso: 1 | -1
@@ -208,55 +212,75 @@ export interface Rettangolo {
   z1: number
 }
 
+export interface Gondola extends Rettangolo {
+  // I reparti che ospita, per il cartello appeso in testa alla gondola.
+  reparti: string[]
+}
+
 export interface Pianta {
   moduli: Modulo[]
-  gondole: Rettangolo[]
+  gondole: Gondola[]
   stanza: Rettangolo
 }
 
-// I moduli in fila, gondola dopo gondola: il lato verso l'ingresso, poi
-// quello verso il fondo, poi la gondola dopo. Ogni reparto comincia su un
-// modulo nuovo, così il suo cartello è suo; un reparto lungo continua sul
-// modulo accanto, e sul lato di fronte se la fila finisce.
+// Le gondole stanno una accanto all'altra e corrono dall'ingresso verso il
+// fondo: entrando si vedono le corsie allungarsi davanti, con gli scaffali ai
+// due lati, come in un videonoleggio. Messe di traverso, dall'ingresso si
+// vedeva un muro di copertine e nient'altro.
+//
+// Ogni reparto comincia su un modulo nuovo, così il suo cartello è suo; un
+// reparto lungo continua sul modulo alla destra di chi lo guarda. Si
+// riempiono prima le facce che danno sulle corsie fra due gondole, da
+// sinistra, e per ultime le due che guardano le pareti: chi entra si trova
+// gli scaffali su tutti e due i lati, non una gondola piena e una vuota. Con
+// pochi titoli le gondole si accorciano, per lo stesso motivo.
 export function disponiNegozio(scaffali: Scaffale[]): Pianta {
   const blocchi = scaffali.flatMap((s) => {
     const n = Math.max(1, Math.ceil(s.custodie.length / PER_MODULO))
     return Array.from({ length: n }, (_, i) => ({ reparto: s.nome, primo: i === 0, custodie: s.custodie.slice(i * PER_MODULO, (i + 1) * PER_MODULO) }))
   })
   const M = MISURE
-  const lunghezza = M.moduliPerLato * LARGHEZZA_MODULO + (M.moduliPerLato - 1) * M.stacco
-  const facce = Math.ceil(blocchi.length / M.moduliPerLato)
-  const file = Math.max(1, Math.ceil(facce / 2))
-  const zFila = (f: number) => -(M.ingresso + f * (M.profondita + M.corridoio))
+  const perLato = Math.min(M.moduliPerLato, Math.max(1, Math.ceil(blocchi.length / 2)))
+  const lunghezza = perLato * LARGHEZZA_MODULO + (perLato - 1) * M.stacco
+  const facce = Math.ceil(blocchi.length / perLato)
+  // Almeno due gondole: con una sola non c'è una corsia in cui entrare.
+  const quante = Math.max(2, Math.ceil(facce / 2))
+  const xGondola = (g: number) => (g - (quante - 1) / 2) * (M.profondita + M.corridoio)
+  const zTesta = -M.ingresso
+  // Le facce nell'ordine in cui si riempiono: (gondola, verso). Prima quelle
+  // interne, poi la prima a sinistra e l'ultima a destra.
+  const interne = Array.from({ length: 2 * quante - 2 }, (_, i) => ({ gondola: Math.floor((i + 1) / 2), verso: (i % 2 === 0 ? 1 : -1) as 1 | -1 }))
+  const ordine = [...interne, { gondola: 0, verso: -1 as const }, { gondola: quante - 1, verso: 1 as const }]
+  const repartiDi = Array.from({ length: quante }, () => new Set<string>())
   const moduli = blocchi.map((b, i): Modulo => {
-    const faccia = Math.floor(i / M.moduliPerLato)
-    const fila = Math.floor(faccia / 2)
-    const verso: 1 | -1 = faccia % 2 === 0 ? 1 : -1
-    // Sul lato verso il fondo si legge da destra a sinistra di chi entra:
-    // per chi ci sta davanti è di nuovo da sinistra a destra.
-    const posto = i % M.moduliPerLato
-    const daSinistra = -lunghezza / 2 + LARGHEZZA_MODULO / 2 + posto * (LARGHEZZA_MODULO + M.stacco)
+    const { gondola, verso } = ordine[Math.floor(i / perLato)]
+    const dallaTesta = LARGHEZZA_MODULO / 2 + (i % perLato) * (LARGHEZZA_MODULO + M.stacco)
+    repartiDi[gondola].add(b.reparto)
     return {
       chiave: `${i}-${b.reparto}`,
       reparto: b.reparto,
       primo: b.primo,
       custodie: b.custodie,
-      x: verso === 1 ? daSinistra : -daSinistra,
-      z: zFila(fila) + (verso * M.profondita) / 2,
+      x: xGondola(gondola) + (verso * M.profondita) / 2,
+      // Chi guarda una faccia rivolta a destra ha l'ingresso alla sua
+      // sinistra: lì si legge dalla testa verso il fondo. Sull'altra faccia è
+      // il contrario, e si parte dal fondo: così si legge sempre da sinistra.
+      z: verso === 1 ? zTesta - dallaTesta : zTesta - lunghezza + dallaTesta,
       verso,
     }
   })
-  const gondole = Array.from({ length: file }, (_, f) => ({
-    x0: -lunghezza / 2,
-    x1: lunghezza / 2,
-    z0: zFila(f) - M.profondita / 2,
-    z1: zFila(f) + M.profondita / 2,
+  const gondole = Array.from({ length: quante }, (_, g): Gondola => ({
+    x0: xGondola(g) - M.profondita / 2,
+    x1: xGondola(g) + M.profondita / 2,
+    z0: zTesta - lunghezza,
+    z1: zTesta,
+    reparti: [...repartiDi[g]],
   }))
   const stanza = {
-    x0: -lunghezza / 2 - M.fianchi,
-    x1: lunghezza / 2 + M.fianchi,
-    z0: zFila(file - 1) - M.profondita / 2 - M.corridoio,
-    z1: M.ingresso * 0.6,
+    x0: xGondola(0) - M.profondita / 2 - M.corridoio,
+    x1: xGondola(quante - 1) + M.profondita / 2 + M.corridoio,
+    z0: zTesta - lunghezza - M.fondo,
+    z1: M.ingresso,
   }
   return { moduli, gondole, stanza }
 }
@@ -286,8 +310,13 @@ export const ROTAZIONE = 1.9 // radianti al secondo
 const RAGGIO = 35 // nessuno cammina col naso nello scaffale
 export const INCLINAZIONE_MAX = 0.6
 
+// Si entra davanti alla corsia più vicina al centro, guardandola per il
+// lungo: la prima cosa che si vede sono gli scaffali che si allontanano.
 export function posaIniziale(pianta: Pianta): Posa {
-  return { x: 0, z: pianta.stanza.z1 - 120, direzione: 0, inclinazione: 0 }
+  const centri = pianta.gondole.map((g) => (g.x0 + g.x1) / 2)
+  const corsie = centri.slice(1).map((c, i) => (c + centri[i]) / 2)
+  const x = corsie.length > 0 ? corsie.reduce((m, c) => (Math.abs(c) < Math.abs(m) ? c : m)) : 0
+  return { x, z: pianta.stanza.z1 - 140, direzione: 0, inclinazione: 0 }
 }
 
 function dentro(x: number, z: number, r: Rettangolo, margine: number) {
@@ -331,8 +360,9 @@ export function guarda(posa: Posa, dDirezione: number, dInclinazione: number): P
 
 // Davanti a un modulo, a una distanza da cui lo si vede tutto: è dove porta
 // «Vai al reparto» e dove si va passando da una custodia all'altra con Tab.
-export function davantiA(m: Modulo, distanza = 440): Posa {
-  return { x: m.x, z: m.z + m.verso * distanza, direzione: m.verso === 1 ? 0 : Math.PI, inclinazione: 0 }
+// Si sta in corsia, guardando la faccia: verso sinistra se guarda a destra.
+export function davantiA(m: Modulo, distanza = DISTANZA_SGUARDO): Posa {
+  return { x: m.x + m.verso * distanza, z: m.z, direzione: (-m.verso * Math.PI) / 2, inclinazione: 0 }
 }
 
 // La trasformazione CSS che mette la sala davanti agli occhi: prima si sposta

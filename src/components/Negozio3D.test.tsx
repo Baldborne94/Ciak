@@ -108,7 +108,7 @@ describe('Negozio3D', () => {
     const allIngresso = sala()
     rerender(<Negozio3D pianta={PIANTA} ingresso="genere" destinazione={{ posa: davantiA(horror), n: 1 }} inPausa={false} onScegli={() => {}} />)
     expect(sala()).not.toBe(allIngresso)
-    expect(sala()).toContain(`translate3d(${-horror.x}px`)
+    expect(sala()).toContain(trasformazioneSala(davantiA(horror), 0).replace(/^translateZ\(0px\) /, ''))
   })
 
   it('cambiando reparto si torna all’ingresso', () => {
