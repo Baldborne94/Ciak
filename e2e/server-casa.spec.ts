@@ -127,6 +127,11 @@ async function collega(page: Page) {
   await page.getByLabel('Utente di Jellyfin').fill('ale')
   await page.getByLabel('Password').fill('segreta')
   await page.getByRole('form', { name: 'Collega il server di casa' }).getByRole('button', { name: /Collega il server di casa/ }).click()
+  // Il collegamento è fatto solo quando Jellyfin ha risposto e il token è in
+  // localStorage: «Scollega» compare da lì. Senza aspettarlo, chi apre subito
+  // un video con page.goto partiva a volte prima della risposta, e il lettore
+  // diceva giustamente «Il server di casa non è collegato».
+  await expect(page.getByRole('button', { name: 'Scollega il server di casa' })).toBeVisible()
 }
 
 test.beforeEach(async ({ page }) => {
