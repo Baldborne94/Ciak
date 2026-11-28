@@ -143,6 +143,11 @@ const INTERVALLO = /[([]\d{1,3} \d{1,3}[)\]]/
 // Il film (o l'episodio) da cercare online, dal nome del file o della cartella:
 // «Song.of.the.Sea.2014.1080p.BluRay.x264.YIFY.mp4» → Song of the Sea, 2014;
 // «Shogun.S01E01.Anjin.1080p.mkv» → Shogun, stagione 1, episodio 1.
+// «S03E04», e anche un episodio doppio, «S03E03E04» o «S01E01-E02»: un file
+// solo con due episodi, che si legge col primo. Senza, dopo «E03» veniva
+// subito un'altra lettera, la parola non finiva, e il file era un film.
+const EPISODIO_SE = /\bS(\d{1,2}) ?E(\d{1,3})(?:-?E\d{1,3})*\b/i
+
 export function analizzaNomeFilm(nome: string): NomeFilm {
   const letto = leggiNome(nome)
   delete letto.anime
@@ -155,7 +160,7 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
   const senzaEstensione = nome.replace(ESTENSIONE_VIDEO, '').replace(/_/g, ' ').replace(SERIE_IMDB, ' ($1)')
   const conGruppo = GRUPPO.test(senzaEstensione)
   const senzaGruppo = senzaEstensione.replace(GRUPPO, '')
-  if (!/\bS\d{1,2} ?E\d{1,3}\b/i.test(senzaGruppo)) {
+  if (!EPISODIO_SE.test(senzaGruppo)) {
     // Gli anime contano gli episodi di fila, senza stagione: su TMDB la
     // maggior parte sta nella stagione 1. Il titolo è ciò che viene prima.
     const anime = EPISODIO_ANIME.exec(senzaGruppo) ?? (conGruppo ? EPISODIO_ANIME_NUDO.exec(senzaGruppo) : null)
@@ -199,7 +204,7 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
   const risultato: Omit<NomeFilm, 'titolo'> = {}
   let supposta = false
 
-  const ep = /\bS(\d{1,2}) ?E(\d{1,3})\b/i.exec(s) ?? /\b(\d{1,2})x(\d{2,3})\b/.exec(s)
+  const ep = EPISODIO_SE.exec(s) ?? /\b(\d{1,2})x(\d{2,3})\b/.exec(s)
   // Gli speciali degli anime: «OADE01», «OVA 3», «Special 1». Su TMDB sono la
   // stagione 0, ed è lì che si spuntano.
   const speciale = ep ? null : /\b(?:OAD|OVA|ONA|Special|Speciale)\s*E?\s*(\d{1,3})\b/i.exec(s)
@@ -259,6 +264,10 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
   const titolo = s
     .slice(0, fine)
     .replace(/[\s([\]-]+$/, '')
+    // «Golden Kamuy S2», «Mashle S01»: la stagione scritta corta in coda al
+    // nome della cartella non è del nome della serie. Con lei si cercava
+    // «Golden Kamuy S2» su TMDB, e ogni stagione era una serie a sé.
+    .replace(/\s+S\d{1,2}$/i, '')
     .trim()
   return { titolo: titolo || s, ...risultato, ...(supposta && { anime: true as const }) }
 }
@@ -273,8 +282,28 @@ export function stagioneDaCartella(nome: string | null | undefined): number | nu
   if (m) return Number(m[1])
   // Anche i mini-episodi web («Webisodes» di The Office): sono gli speciali
   // della serie, non film a sé.
-  if (/^\s*(?:OADs?|OVAs?|ONAs?|Specials?|Speciali|Extras?|Webisodes?|Minisodes?)\s*$/i.test(nome)) return 0
+  if (/^\s*(?:OADs?|OVAs?|ONAs?|Webisodes?|Minisodes?)\s*$/i.test(nome)) return 0
+  if (cartellaDiExtra(nome)) return 0
   return specialeScrittoMale(nome) ? 0 : null
+}
+
+// Le parole con cui le release chiamano la cartella degli extra: «Extras»,
+// ma anche «DVD Extras Special Features», «Shorts & Specials», «Bonus
+// Features». Una cartella fatta solo di queste parole, con almeno una di
+// quelle che dicono «extra», è una cartella di extra; basta una parola d'altro
+// («Special Forces», «Extra Ordinary (2019)») ed è un titolo.
+const PAROLE_EXTRA = new Set(['extra', 'extras', 'special', 'specials', 'speciali', 'feature', 'features', 'featurette', 'featurettes', 'bonus', 'short', 'shorts', 'contenuti'])
+const PAROLE_DI_CONTORNO = new Set(['dvd', 'bd', 'bluray', 'blu', 'ray', 'and', 'e', 'the'])
+
+export function cartellaDiExtra(nome: string | null | undefined): boolean {
+  if (!nome) return false
+  const parole = nome.toLowerCase().split(/[\s._&+,-]+/).filter(Boolean)
+  if (parole.length === 0 || !parole.some((p) => PAROLE_EXTRA.has(p))) return false
+  // «The Specials» è una band, e «The Shorts» un titolo: l'articolo vale solo in mezzo.
+  if (parole[0] === 'the') return false
+  // «Short Circuit», «Special Forces»: una parola sola d'extra al singolare non fa una cartella di extra.
+  if (parole.length === 1 && ['short', 'special', 'feature'].includes(parole[0])) return false
+  return parole.every((p) => PAROLE_EXTRA.has(p) || PAROLE_DI_CONTORNO.has(p))
 }
 
 // «Speicals», «Specail»: le lettere giuste in un ordine sbagliato. Basta una

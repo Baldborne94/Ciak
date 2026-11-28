@@ -234,6 +234,30 @@ describe('filmDaCercare: serie in cartelle scritte a modo loro', () => {
   it('il nome della serie non porta con sé «Season 1»', () => {
     expect(analizzaNomeFilm('Looney Tunes Season 1').titolo).toBe('Looney Tunes')
   })
+
+  it('né la stagione scritta corta in coda, «S1» o «S01»', () => {
+    // Golden Kamuy S1, Golden Kamuy S2, Mashle S01: si cercava «Golden Kamuy
+    // S1» su TMDB, che non esiste, e le due stagioni erano due serie.
+    expect(analizzaNomeFilm('Golden Kamuy S1').titolo).toBe('Golden Kamuy')
+    expect(analizzaNomeFilm('Golden Kamuy S2').titolo).toBe('Golden Kamuy')
+    expect(analizzaNomeFilm('Mashle S01').titolo).toBe('Mashle')
+    // Anche col nome della release dopo.
+    expect(analizzaNomeFilm('The.Amazing.World.of.Gumball.S03.1080p.WEB-DL.AAC2.0.H.264-iT00NZ').titolo).toBe('The Amazing World of Gumball')
+    expect(analizzaNomeFilm('Common Side Effects S01 1080p AMZN WEB-DL DDP5 1 HEVC-YELLO').titolo).toBe('Common Side Effects')
+    // Un episodio nella cartella col nome corto della stagione prende la serie giusta.
+    expect(filmDaCercare('Golden Kamuy - S01E13.mkv', 'Golden Kamuy S2')).toMatchObject({ titolo: 'Golden Kamuy', stagione: 1, episodio: 13 })
+  })
+
+  it('un episodio doppio («S03E03E04») è un episodio della serie, col primo numero', () => {
+    // Due file di Gumball comparivano come film: «S03E03E04» non era letto.
+    const cartella = 'The.Amazing.World.of.Gumball.S03.1080p.WEB-DL.AAC2.0.H.264-iT00NZ'
+    expect(filmDaCercare('The.Amazing.World.of.Gumball.S03E03E04.The.Coach_The.Joy.1080p.WEB-DL.AAC2.0.H.264-iT00NZ.mkv', cartella)).toEqual({
+      titolo: 'The Amazing World of Gumball',
+      stagione: 3,
+      episodio: 3,
+    })
+    expect(filmDaCercare('Show.S01E01-E02.mkv', null)).toMatchObject({ titolo: 'Show', stagione: 1, episodio: 1 })
+  })
 })
 
 describe('cartellaRaccolta', () => {
@@ -539,6 +563,21 @@ describe('stagioneDaCartella', () => {
     expect(stagioneDaCartella('Specail')).toBe(0)
     // Ma non ogni parola con quelle lettere in giro.
     expect(stagioneDaCartella('Special Forces')).toBeNull()
+  })
+
+  it('anche le cartelle di extra coi nomi lunghi delle release', () => {
+    // The Amazing World of Gumball/DVD Extras Special Features e /Shorts &
+    // Specials comparivano come due serie a sé.
+    expect(stagioneDaCartella('DVD Extras Special Features')).toBe(0)
+    expect(stagioneDaCartella('Shorts & Specials')).toBe(0)
+    expect(stagioneDaCartella('Special Features')).toBe(0)
+    expect(stagioneDaCartella('Bonus Features')).toBe(0)
+    expect(stagioneDaCartella('Contenuti speciali')).toBe(0)
+    expect(stagioneDaCartella('Featurettes')).toBe(0)
+    // Ma un titolo con una di quelle parole resta un titolo.
+    expect(stagioneDaCartella('Extra Ordinary (2019)')).toBeNull()
+    expect(stagioneDaCartella('The Specials')).toBeNull()
+    expect(stagioneDaCartella('Short Circuit')).toBeNull()
   })
 
   it('non scambia per stagioni le cartelle dei film o delle categorie', () => {
