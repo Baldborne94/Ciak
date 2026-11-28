@@ -132,15 +132,22 @@ Due guardie automatiche, oltre ai test veri e propri:
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
   chiama ancora `drive_file_id`, per storia.
 - Il **negozio** (`/streaming/negozio`, `NegozioPage`) è la stessa videoteca
-  come un videonoleggio in cui si cammina: scaffali per genere, anno, lettera
-  o scheda, e la custodia che si apre col disco che fa partire il lettore. È
-  3D **col CSS** (`Negozio3D.tsx`), non con un canvas né una libreria: le
-  custodie restano pulsanti veri, che si cliccano, si raggiungono con Tab e i
-  test trovano per nome. Custodie, scaffali, pianta della sala e camminata
-  sono logica pura in `src/lib/negozio.ts`; la posa di chi cammina sta in una
-  ref e si scrive nello stile a ogni fotogramma, senza passare da React.
-  L'elenco è quello di `useElencoVideoteca`: un video nuovo non va aggiunto
-  in due posti.
+  come un videonoleggio in cui si cammina: scaffali per genere, anno, lettera,
+  regista, attore o scheda, una scheda sola per volta (per separare le serie
+  dai film) e la ricerca per titolo o per nome; la custodia si apre, e il
+  disco fa partire il lettore. È 3D **col CSS** (`Negozio3D.tsx`), non con un
+  canvas né una libreria: le custodie restano pulsanti veri, che si cliccano,
+  si raggiungono con Tab e i test trovano per nome. Custodie, scaffali, pianta
+  della sala e camminata sono logica pura in `src/lib/negozio.ts`; come ci si
+  muove (tasti con inerzia, sguardo col mouse a puntatore catturato e mirino
+  al centro, trascinamento dove non si cattura) sta in `useCamminata.ts`, con
+  la posa in una ref scritta nello stile a ogni fotogramma, senza passare da
+  React. Ogni piano ha `will-change: transform`, e gli scaffali sono disegnati
+  al doppio e rimpiccioliti: senza il primo il browser li ridisegna a ogni
+  passo (dieci volte tanto, misurato), senza il secondo da vicino sfocano.
+  Regista e attori vengono dalla cache delle Statistiche (`titleFactsCache`,
+  `usePersoneTitoli`). L'elenco è quello di `useElencoVideoteca`: un video
+  nuovo non va aggiunto in due posti.
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak

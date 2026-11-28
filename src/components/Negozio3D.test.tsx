@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Negozio3D from './Negozio3D'
 import { davantiA, disponiNegozio, posaIniziale, trasformazioneSala, type Custodia } from '../lib/negozio'
@@ -18,7 +18,10 @@ function custodia(titolo: string, campi: Partial<Custodia> = {}): Custodia {
     generi: [],
     poster: null,
     tipo: 'film',
-    categoria: null,
+    scheda: 'Film',
+    registi: [],
+    attori: [],
+    titoli: [],
     disco: { videoId: `loc-${titolo}`, file: `${titolo}.mp4`, titoloLettore: titolo, episodio: null, stato: 'nuovo' },
     ...campi,
   }
@@ -146,8 +149,158 @@ describe('Negozio3D', () => {
     expect(altro.defaultPrevented).toBe(false)
   })
 
+  it('tenendo premuto un tasto si cammina, e lasciandolo ci si ferma', async () => {
+    entra()
+    const allIngresso = sala()
+    fireEvent.keyDown(window, { code: 'KeyW' })
+    await waitFor(() => expect(sala()).not.toBe(allIngresso))
+    // Avanti non gira.
+    expect(sala()).toContain('rotateY(0rad)')
+    fireEvent.keyUp(window, { code: 'KeyW' })
+    // Ci si ferma davvero: dopo la frenata la sala non si muove più.
+    await new Promise((r) => setTimeout(r, 400))
+    const fermi = sala()
+    await new Promise((r) => setTimeout(r, 100))
+    expect(sala()).toBe(fermi)
+  })
+
   it('ha i comandi a schermo per chi non ha la tastiera', () => {
     entra()
     for (const nome of ['Avanti', 'Indietro', 'Gira a sinistra', 'Gira a destra']) expect(screen.getByRole('button', { name: nome })).toBeInTheDocument()
+  })
+})
+
+// ── Lo sguardo col mouse ──────────────────────────────────────────────────────
+// jsdom non cattura il puntatore: qui si finge ciò che fa il browser
+// (requestPointerLock, pointerLockElement, l'evento di cambio) e si prova ciò
+// che è nostro: cosa succede quando il puntatore è catturato.
+
+describe('Negozio3D, sguardo col mouse', () => {
+  let catturato: Element | null = null
+  const cattura = (el: Element | null) => {
+    catturato = el
+    document.dispatchEvent(new Event('pointerlockchange'))
+  }
+  const chiedi = vi.fn(function (this: Element) {
+    cattura(this)
+    return Promise.resolve()
+  })
+  const libera = vi.fn(() => cattura(null))
+  function fingiIlBrowser() {
+    catturato = null
+    chiedi.mockClear()
+    libera.mockClear()
+    Object.defineProperty(HTMLElement.prototype, 'requestPointerLock', { configurable: true, value: chiedi })
+    Object.defineProperty(document, 'exitPointerLock', { configurable: true, value: libera })
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => catturato })
+  }
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'requestPointerLock')
+    Reflect.deleteProperty(document, 'exitPointerLock')
+    Reflect.deleteProperty(document, 'pointerLockElement')
+    Reflect.deleteProperty(document, 'elementFromPoint')
+  })
+  // Ciò che il browser direbbe esserci al centro dello schermo.
+  const alCentro = (el: Element | null) => Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => el })
+  const muoviMouse = (dx: number, dy: number) => {
+    const e = new MouseEvent('mousemove', { bubbles: true })
+    Object.defineProperty(e, 'movementX', { value: dx })
+    Object.defineProperty(e, 'movementY', { value: dy })
+    act(() => void document.dispatchEvent(e))
+  }
+  const cliccaNellaSala = () => fireEvent.click(screen.getByTestId('sala').parentElement as HTMLElement)
+
+  it('un clic nella sala cattura il puntatore, e lo dice', () => {
+    fingiIlBrowser()
+    entra()
+    expect(screen.getByText('Clicca nella sala per guardarti intorno col mouse')).toBeInTheDocument()
+    cliccaNellaSala()
+    expect(chiedi).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/Esc libera il mouse/)).toBeInTheDocument()
+  })
+
+  it('un clic su una custodia la prende, senza catturare il puntatore', async () => {
+    fingiIlBrowser()
+    const { onScegli } = entra()
+    await userEvent.click(screen.getByRole('button', { name: 'Alien (1979)' }))
+    expect(onScegli).toHaveBeenCalledWith(alien)
+    expect(chiedi).not.toHaveBeenCalled()
+  })
+
+  it('col puntatore catturato il mouse gira lo sguardo: a destra a destra, in su in su', () => {
+    fingiIlBrowser()
+    entra()
+    // Prima di catturarlo il mouse che passa non muove niente.
+    muoviMouse(100, 0)
+    expect(sala()).toContain('rotateY(0rad)')
+
+    cliccaNellaSala()
+    muoviMouse(100, 0)
+    expect(sala()).toContain('rotateY(0.22rad)')
+    expect(sala()).toContain('rotateX(0rad)')
+    muoviMouse(0, -50)
+    expect(sala()).toContain('rotateX(0.11rad)')
+  })
+
+  it('il clic prende la custodia davanti al mirino, e sotto il mirino c’è il suo titolo', async () => {
+    fingiIlBrowser()
+    const { onScegli } = entra()
+    const alienSulloScaffale = screen.getByRole('button', { name: 'Alien (1979)' })
+    cliccaNellaSala()
+    // Niente davanti: il clic non prende nulla.
+    alCentro(null)
+    cliccaNellaSala()
+    expect(onScegli).not.toHaveBeenCalled()
+
+    // Girandosi la locandina di Alien finisce al centro.
+    alCentro(alienSulloScaffale.querySelector('img'))
+    muoviMouse(10, 0)
+    await waitFor(() => expect(alienSulloScaffale).toHaveAttribute('data-mirata'))
+    expect(screen.getByRole('status')).toHaveTextContent('Alien')
+    cliccaNellaSala()
+    expect(onScegli).toHaveBeenCalledTimes(1)
+    expect(onScegli).toHaveBeenCalledWith(alien)
+
+    // Guardando altrove la custodia non è più mirata.
+    alCentro(null)
+    muoviMouse(10, 0)
+    await waitFor(() => expect(alienSulloScaffale).not.toHaveAttribute('data-mirata'))
+  })
+
+  it('presa una custodia il puntatore torna libero; rimessa a posto, lo sguardo riprende', () => {
+    fingiIlBrowser()
+    const { rerender } = entra()
+    cliccaNellaSala()
+    const props = { pianta: PIANTA, ingresso: 'genere', destinazione: null, onScegli: () => {} }
+    rerender(<Negozio3D {...props} inPausa />)
+    expect(libera).toHaveBeenCalledTimes(1)
+    // Con la custodia in mano il mouse non gira la sala.
+    muoviMouse(100, 0)
+    expect(sala()).toContain('rotateY(0rad)')
+
+    rerender(<Negozio3D {...props} inPausa={false} />)
+    expect(chiedi).toHaveBeenCalledTimes(2)
+  })
+
+  it('chi non aveva catturato il puntatore non se lo ritrova catturato dopo una custodia', () => {
+    fingiIlBrowser()
+    const { rerender } = entra()
+    const props = { pianta: PIANTA, ingresso: 'genere', destinazione: null, onScegli: () => {} }
+    rerender(<Negozio3D {...props} inPausa />)
+    rerender(<Negozio3D {...props} inPausa={false} />)
+    expect(chiedi).not.toHaveBeenCalled()
+  })
+
+  it('dove il puntatore non si può catturare resta il trascinamento, senza errori', () => {
+    // Nessun requestPointerLock, come su un tablet.
+    const { onScegli } = entra()
+    cliccaNellaSala()
+    const prima = sala()
+    const sfondo = screen.getByTestId('sala').parentElement as HTMLElement
+    puntatore(sfondo, 'pointerdown', 300, 200)
+    puntatore(window, 'pointermove', 200, 200)
+    puntatore(window, 'pointerup')
+    expect(sala()).not.toBe(prima)
+    expect(onScegli).not.toHaveBeenCalled()
   })
 })

@@ -15,7 +15,10 @@ function custodia(campi: Partial<Custodia> = {}, disco: Partial<Custodia['disco'
     generi: [27],
     poster: '/alien.jpg',
     tipo: 'film',
-    categoria: 'FILM',
+    scheda: 'Film',
+    registi: [],
+    attori: [],
+    titoli: [],
     disco: { videoId: 'loc-alien', file: 'Alien.1979.mp4', titoloLettore: 'Alien', episodio: null, stato: 'nuovo', ...disco },
     ...campi,
   }
@@ -91,6 +94,20 @@ describe('CustodiaAperta', () => {
     prendi(custodia({}, { stato: 'riprendi' }))
     expect(screen.getByText('Lasciato a metà')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '▶ Riprendi «Alien»' })).toBeInTheDocument()
+  })
+
+  it('dice chi l’ha diretto e chi c’è, quando si sa; di una serie, di chi è', () => {
+    prendi(custodia({ registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt', 'John Hurt', 'Ian Holm'] }))
+    const finestra = screen.getByRole('dialog', { name: 'Alien' })
+    expect(finestra).toHaveTextContent('Regia di Ridley Scott')
+    // I primi tre: l'elenco intero sta nella scheda del titolo.
+    expect(finestra).toHaveTextContent('Con Sigourney Weaver, Tom Skerritt, John Hurt')
+    expect(finestra).not.toHaveTextContent('Ian Holm')
+  })
+
+  it('senza regista né attori non lascia righe vuote', () => {
+    prendi()
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/Regia di|Con /)
   })
 
   it('senza locandina la custodia porta il titolo', () => {

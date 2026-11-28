@@ -7,7 +7,12 @@ import {
   LARGHEZZA_MODULO,
   MISURE,
   PER_MODULO,
+  SCAFFALI_PERSONE,
+  ammorbidisci,
+  chiaviTitoli,
   custodieDaVideoteca,
+  filtraCustodie,
+  schedeNegozio,
   davantiA,
   decennio,
   disponiNegozio,
@@ -56,7 +61,10 @@ function custodia(titolo: string, campi: Partial<Custodia> = {}): Custodia {
     generi: [],
     poster: null,
     tipo: 'film',
-    categoria: null,
+    scheda: 'Film',
+    registi: [],
+    attori: [],
+    titoli: [],
     disco: { videoId: `loc-${titolo}`, file: `${titolo}.mp4`, titoloLettore: titolo, episodio: null, stato: 'nuovo' },
     ...campi,
   }
@@ -90,15 +98,20 @@ describe('custodieDaVideoteca', () => {
   const info: InfoTitoli = {
     anni: new Map([['movie-348', '1979'], ['movie-679', '1986'], ['tv-126308', '2024']]),
     generi: new Map([['movie-348', [27, 28]], ['movie-679', [28]], ['tv-126308', [18]]]),
-    titoli: new Map(),
+    titoli: new Map([['movie-348', ['Alien - Lo straniero']]]),
     saghe: new Map([['movie-348', saga], ['movie-679', saga]]),
   }
-  const custodie = custodieDaVideoteca(componiVideoteca(mostrati, archivio, info, []), archivio)
+  const persone = new Map([
+    ['movie-348', { registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt'] }],
+    ['tv-126308', { registi: ['Rachel Kondo'], attori: ['Hiroyuki Sanada'] }],
+  ])
+  const composta = componiVideoteca(mostrati, archivio, info, [])
+  const custodie = custodieDaVideoteca(composta, archivio, persone)
   const di = (titolo: string) => custodie.find((c) => c.titolo === titolo) as Custodia
 
   it('i film di una saga hanno ognuno la sua custodia, non una cartella', () => {
     expect(custodie.map((c) => c.titolo).sort()).toEqual(['Alien', 'Aliens', 'Paprika.2006', 'Shōgun'])
-    expect(di('Alien')).toMatchObject({ tipo: 'film', anno: '1979', generi: [27, 28], poster: '/a1.jpg', categoria: 'FILM' })
+    expect(di('Alien')).toMatchObject({ tipo: 'film', anno: '1979', generi: [27, 28], poster: '/a1.jpg' })
   })
 
   it('il disco di un film fa partire il suo file, e sa se è visto o lasciato a metà', () => {
@@ -120,6 +133,31 @@ describe('custodieDaVideoteca', () => {
     expect(etichettaDisco(finita)).toBe('▶ Riguarda «Shōgun» · S1E1')
   })
 
+  it('ogni custodia sa in che scheda della videoteca sta: la serie, quella dei suoi episodi', () => {
+    expect(custodie.map((c) => [c.titolo, c.scheda]).sort()).toEqual([
+      ['Alien', 'Film'],
+      ['Aliens', 'Film'],
+      ['Paprika.2006', 'Anime'],
+      ['Shōgun', 'Serie TV'],
+    ])
+    // Senza cartelle di categoria restano «Film» e «Serie».
+    const senza = mostrati.map((v) => ({ ...v, categoria: null }))
+    const sciolte = custodieDaVideoteca(componiVideoteca(senza, archivio, info, []), archivio)
+    expect([...new Set(sciolte.map((c) => c.scheda))].sort()).toEqual(['Film', 'Serie'])
+  })
+
+  it('porta regista, attori e titoli originali, quando il catalogo li ha dati', () => {
+    expect(di('Alien')).toMatchObject({ registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt'], titoli: ['Alien - Lo straniero'] })
+    expect(di('Shōgun')).toMatchObject({ registi: ['Rachel Kondo'], attori: ['Hiroyuki Sanada'] })
+    // Chi non è ancora arrivato (o non è riconosciuto) resta senza nomi, non senza custodia.
+    expect(di('Aliens')).toMatchObject({ registi: [], attori: [] })
+    expect(di('Paprika.2006')).toMatchObject({ registi: [], attori: [] })
+  })
+
+  it('le chiavi da chiedere al catalogo: una per titolo riconosciuto, film e serie', () => {
+    expect(chiaviTitoli(composta, archivio)).toEqual(['movie-348', 'movie-679', 'tv-126308'])
+  })
+
   it('il disco dice cosa farà', () => {
     expect(etichettaDisco(di('Aliens'))).toBe('▶ Riprendi «Aliens»')
     expect(etichettaDisco(di('Paprika.2006'))).toBe('▶ Guarda «Paprika.2006»')
@@ -134,8 +172,8 @@ describe('scaffaliPer', () => {
     custodia('Èra glaciale', { anno: '2002', generi: [35] }),
     custodia('2001: Odissea nello spazio', { anno: '1968', generi: [999] }),
     custodia('Senza niente'),
-    custodia('Shōgun', { anno: '2024', tipo: 'serie', generi: [28] }),
-    custodia('Paprika', { anno: '2006', categoria: 'ANIME' }),
+    custodia('Shōgun', { anno: '2024', tipo: 'serie', scheda: 'Serie TV', generi: [28] }),
+    custodia('Paprika', { anno: '2006', scheda: 'Anime' }),
   ]
   const nomi = (reparto: Parameters<typeof scaffaliPer>[1]) => scaffaliPer(custodie, reparto, GENERI).map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)
 
@@ -165,8 +203,21 @@ describe('scaffaliPer', () => {
     expect(nomi('alfabeto')).toEqual(['A: Alien, Aliens', 'E: Èra glaciale', 'P: Paprika', 'S: Senza niente, Shōgun', 'Z: Zombi', '#: 2001: Odissea nello spazio'])
   })
 
-  it('per tipo: le schede della videoteca, e le serie insieme', () => {
-    expect(nomi('tipo')).toEqual(['ANIME: Paprika', 'Film: 2001: Odissea nello spazio, Alien, Aliens, Èra glaciale, Senza niente, Zombi', 'Serie: Shōgun'])
+  it('per categoria: le schede della videoteca', () => {
+    expect(nomi('tipo')).toEqual(['Anime: Paprika', 'Film: 2001: Odissea nello spazio, Alien, Aliens, Èra glaciale, Senza niente, Zombi', 'Serie TV: Shōgun'])
+  })
+
+  it('nello stesso scaffale i film vengono prima delle serie, ognuno nel suo ordine', () => {
+    const misti = [
+      custodia('Zeta', { generi: [27] }),
+      custodia('Alfa (serie)', { generi: [27], tipo: 'serie', anno: '1990' }),
+      custodia('Beta', { generi: [27], anno: '2001' }),
+      custodia('Omega (serie)', { generi: [27], tipo: 'serie', anno: '1985' }),
+    ]
+    expect(scaffaliPer(misti, 'genere', GENERI)[0].custodie.map((c) => c.titolo)).toEqual(['Beta', 'Zeta', 'Alfa (serie)', 'Omega (serie)'])
+    // Per anno, lo stesso: prima i film in ordine d'anno, poi le serie.
+    const anni90 = [custodia('Film 99', { anno: '1999' }), custodia('Serie 91', { anno: '1991', tipo: 'serie' }), custodia('Film 93', { anno: '1993' })]
+    expect(scaffaliPer(anni90, 'decennio', GENERI)[0].custodie.map((c) => c.titolo)).toEqual(['Film 93', 'Film 99', 'Serie 91'])
   })
 
   it('i decenni si dicono come si dicono', () => {
@@ -174,6 +225,91 @@ describe('scaffaliPer', () => {
     expect(decennio('2010-07-16')).toBe('Anni 2010')
     expect(decennio(null)).toBeNull()
     expect(decennio('')).toBeNull()
+  })
+})
+
+describe('scaffali per regista e per attore', () => {
+  const custodie = [
+    custodia('Alien', { anno: '1979', registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt'] }),
+    custodia('Blade Runner', { anno: '1982', registi: ['Ridley Scott'], attori: ['Harrison Ford'] }),
+    custodia('Aliens', { anno: '1986', registi: ['James Cameron'], attori: ['Sigourney Weaver', 'Michael Biehn'] }),
+    custodia('Il fuggitivo', { anno: '1993', registi: ['Andrew Davis'], attori: ['Harrison Ford'] }),
+    custodia('Shōgun', { anno: '2024', tipo: 'serie', registi: ['Rachel Kondo', 'Justin Marks'], attori: ['Hiroyuki Sanada'] }),
+    custodia('Sconosciuto'),
+  ]
+  const nomi = (reparto: 'regista' | 'attore', da = custodie) => scaffaliPer(da, reparto, GENERI).map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)
+
+  it('ha uno scaffale suo chi ha almeno due titoli, in ordine d’anno; gli altri stanno insieme, per nome del regista', () => {
+    expect(nomi('regista')).toEqual([
+      'Ridley Scott: Alien, Blade Runner',
+      // Andrew Davis, James Cameron, poi la serie (Rachel Kondo), e in fondo chi non ha regista.
+      'Altri registi: Il fuggitivo, Aliens, Sconosciuto, Shōgun',
+    ])
+  })
+
+  it('per attore un titolo sta sotto ognuno dei suoi attori che ha uno scaffale, come in una ricerca', () => {
+    expect(nomi('attore')).toEqual([
+      'Harrison Ford: Blade Runner, Il fuggitivo',
+      'Sigourney Weaver: Alien, Aliens',
+      'Altri attori: Sconosciuto, Shōgun',
+    ])
+  })
+
+  it('i più presenti per primi, e mai più scaffali del tetto: gli altri finiscono fra gli «Altri»', () => {
+    const tanti = Array.from({ length: SCAFFALI_PERSONE + 3 }, (_, i) => [
+      custodia(`A${i}`, { registi: [`Regista ${String(i).padStart(2, '0')}`] }),
+      custodia(`B${i}`, { registi: [`Regista ${String(i).padStart(2, '0')}`] }),
+    ]).flat()
+    const conTre = [...tanti, custodia('C', { registi: ['Regista 20'] })]
+    const scaffali = scaffaliPer(conTre, 'regista', GENERI)
+    expect(scaffali).toHaveLength(SCAFFALI_PERSONE + 1)
+    expect(scaffali[0].nome).toBe('Regista 20')
+    expect(scaffali[scaffali.length - 1].nome).toBe('Altri registi')
+    // Nessun titolo perso: chi resta fuori dal tetto è fra gli altri.
+    expect(scaffali.flatMap((s) => s.custodie)).toHaveLength(conTre.length)
+  })
+
+  it('finché il catalogo non ha risposto, tutto sta fra gli «Altri» invece di sparire', () => {
+    expect(nomi('regista', [custodia('Uno'), custodia('Due')])).toEqual(['Altri registi: Due, Uno'])
+  })
+})
+
+describe('cosa si mette sugli scaffali', () => {
+  const custodie = [
+    custodia('Alien', { titoli: ['Alien - Lo straniero'], registi: ['Ridley Scott'], attori: ['Sigourney Weaver'] }),
+    custodia('La città incantata', { scheda: 'Anime', titoli: ['Spirited Away', '千と千尋の神隠し'], registi: ['Hayao Miyazaki'] }),
+    custodia('Shōgun', { tipo: 'serie', scheda: 'Serie TV', attori: ['Hiroyuki Sanada'] }),
+    custodia('Arcane', { tipo: 'serie', scheda: 'Serie TV' }),
+  ]
+  const titoli = (filtro: Parameters<typeof filtraCustodie>[1]) => filtraCustodie(custodie, filtro).map((c) => c.titolo)
+
+  it('le schede presenti, nell’ordine della videoteca, con quante custodie', () => {
+    expect(schedeNegozio(custodie, ['Film', 'Serie TV', 'Anime', 'Cartoni'])).toEqual([
+      { nome: 'Film', quante: 1 },
+      { nome: 'Serie TV', quante: 2 },
+      { nome: 'Anime', quante: 1 },
+    ])
+    // Una scheda che la videoteca non elenca va in fondo, non sparisce.
+    expect(schedeNegozio(custodie, ['Anime']).map((c) => c.nome)).toEqual(['Anime', 'Film', 'Serie TV'])
+  })
+
+  it('una scheda sola separa le serie dai film; nessuna scheda, tutto', () => {
+    expect(titoli({ scheda: 'Serie TV', cerca: '' })).toEqual(['Shōgun', 'Arcane'])
+    expect(titoli({ scheda: 'Film', cerca: '' })).toEqual(['Alien'])
+    expect(titoli({ scheda: null, cerca: '' })).toHaveLength(4)
+  })
+
+  it('si cerca per titolo, anche originale e senza accenti, per regista e per attore', () => {
+    expect(titoli({ scheda: null, cerca: 'shogun' })).toEqual(['Shōgun'])
+    expect(titoli({ scheda: null, cerca: 'spirited' })).toEqual(['La città incantata'])
+    expect(titoli({ scheda: null, cerca: 'miyazaki' })).toEqual(['La città incantata'])
+    expect(titoli({ scheda: null, cerca: 'weaver' })).toEqual(['Alien'])
+    expect(titoli({ scheda: null, cerca: 'niente del genere' })).toEqual([])
+  })
+
+  it('scheda e ricerca insieme restringono entrambe', () => {
+    expect(titoli({ scheda: 'Film', cerca: 'sanada' })).toEqual([])
+    expect(titoli({ scheda: 'Serie TV', cerca: 'sanada' })).toEqual(['Shōgun'])
   })
 })
 
@@ -366,6 +502,25 @@ describe('camminare nel negozio', () => {
     const p = posaIniziale(pianta)
     // Dieci secondi «passati» in un fotogramma contano come un decimo.
     expect(muovi(p, { ...fermo, avanti: 1 }, 10, pianta).z).toBeCloseTo(muovi(p, { ...fermo, avanti: 1 }, 0.1, pianta).z)
+  })
+
+  it('i comandi non scattano: partono piano, arrivano, e allo stesso modo si fermano', () => {
+    const avanti = { ...fermo, avanti: 1 }
+    const primo = ammorbidisci(fermo, avanti, 1 / 60)
+    expect(primo.avanti).toBeGreaterThan(0)
+    expect(primo.avanti).toBeLessThan(0.5)
+    // In mezzo secondo ci si arriva per davvero, non «quasi».
+    let c = { ...fermo }
+    for (let i = 0; i < 30; i++) c = ammorbidisci(c, avanti, 1 / 60)
+    expect(c.avanti).toBe(1)
+    // Lasciato il tasto si rallenta, e poi si è fermi: il ciclo può spegnersi.
+    const frenata = ammorbidisci(c, fermo, 1 / 60)
+    expect(frenata.avanti).toBeLessThan(1)
+    expect(frenata.avanti).toBeGreaterThan(0.5)
+    for (let i = 0; i < 30; i++) c = ammorbidisci(c, fermo, 1 / 60)
+    expect(c).toMatchObject({ avanti: 0, lato: 0, gira: 0 })
+    // La corsa è quella dei tasti di adesso.
+    expect(ammorbidisci(fermo, { ...avanti, corsa: true }, 1 / 60).corsa).toBe(true)
   })
 
   it('lo sguardo non si rovescia: in alto e in basso c’è un limite', () => {

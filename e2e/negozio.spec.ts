@@ -65,12 +65,20 @@ function voce(k: Chiave, tmdb_id: number, titolo: string, altro: Record<string, 
   }
 }
 
+// Regista e primi attori, come li manda TMDB coi dettagli.
+const persone = (regista: string, ...attori: string[]) => ({
+  credits: {
+    crew: [{ id: 1, name: regista, job: 'Director', profile_path: null }],
+    cast: attori.map((name, i) => ({ id: 10 + i, name, character: '', profile_path: null, order: i })),
+  },
+})
+
 const DETTAGLI: Record<string, Record<string, unknown>> = {
-  'movie-348': movieDetail(348, 'Alien', { release_date: '1979-05-25', genres: [{ id: 27, name: 'Horror' }] }),
-  'movie-679': movieDetail(679, 'Aliens', { release_date: '1986-07-18', genres: [{ id: 28, name: 'Azione' }] }),
-  'movie-110416': movieDetail(110416, 'La canzone del mare', { release_date: '2014-09-06', genres: [{ id: 35, name: 'Commedia' }] }),
+  'movie-348': movieDetail(348, 'Alien', { release_date: '1979-05-25', genres: [{ id: 27, name: 'Horror' }], ...persone('Ridley Scott', 'Sigourney Weaver', 'Tom Skerritt') }),
+  'movie-679': movieDetail(679, 'Aliens', { release_date: '1986-07-18', genres: [{ id: 28, name: 'Azione' }], ...persone('James Cameron', 'Sigourney Weaver', 'Michael Biehn') }),
+  'movie-110416': movieDetail(110416, 'La canzone del mare', { original_title: 'Song of the Sea', release_date: '2014-09-06', genres: [{ id: 35, name: 'Commedia' }], ...persone('Tomm Moore', 'David Rawle') }),
   'tv-126308': {
-    ...movieDetail(126308, 'Shōgun'),
+    ...movieDetail(126308, 'Shōgun', persone('Rachel Kondo', 'Hiroyuki Sanada')),
     name: 'Shōgun',
     original_name: 'Shōgun',
     first_air_date: '2024-02-27',
@@ -120,6 +128,7 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
 
   const custodia = page.getByRole('dialog', { name: 'Alien' })
   await expect(custodia.getByText('Film · 1979 · Horror')).toBeVisible()
+  await expect(custodia.getByText('Regia di Ridley Scott')).toBeVisible()
   // Chiusa, il disco non si può ancora prendere.
   await expect(custodia.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeDisabled()
   await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
@@ -163,6 +172,64 @@ test('gli scaffali si riordinano per anno, e un film lasciato a metà si riprend
   await expect(page.getByRole('tab', { name: 'Anno' })).toHaveAttribute('aria-selected', 'true')
 })
 
+test('le serie si separano dai film scegliendo cosa mostrare, e la scelta si ricorda', async ({ page }) => {
+  await entra(page)
+  const mostra = page.getByRole('combobox', { name: 'Mostra' })
+  // Le schede della videoteca, con quante custodie: una serie è una sola.
+  await expect(mostra.locator('option')).toHaveText(['Tutto (4)', 'Film (3)', 'Serie TV (1)'])
+
+  await mostra.selectOption('Serie TV')
+  await expect(page.getByRole('heading', { name: 'Dramma', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Horror', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Sh.gun/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
+
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Mostra' })).toHaveValue('Serie TV')
+  await page.getByRole('combobox', { name: 'Mostra' }).selectOption('Film')
+  await expect(page.getByRole('button', { name: 'Alien (1979)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Sh.gun/ })).toHaveCount(0)
+})
+
+test('gli scaffali per attore e per regista, coi nomi presi dal catalogo', async ({ page }) => {
+  await entra(page)
+  // Per attore: chi ha almeno due titoli ha il suo scaffale, gli altri stanno insieme.
+  await page.getByRole('tab', { name: 'Attore' }).click()
+  const weaver = page.getByRole('region', { name: 'Reparto Sigourney Weaver' })
+  await expect(weaver.getByRole('button', { name: 'Alien (1979)' })).toBeVisible()
+  await expect(weaver.getByRole('button', { name: 'Aliens (1986)' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Reparto Altri attori' }).getByRole('button', { name: /^Sh.gun/ })).toBeVisible()
+
+  // Per regista nessuno ha due titoli: tutti fra gli altri, e la custodia dice chi è.
+  await page.getByRole('tab', { name: 'Regista' }).click()
+  await expect(page.getByRole('heading', { name: 'Altri registi', exact: true })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Altri registi')
+  await page.getByRole('button', { name: 'Aliens (1986)' }).click()
+  await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Regia di James Cameron')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Con Sigourney Weaver, Michael Biehn')).toBeVisible()
+})
+
+test('nel negozio si cerca per titolo, regista o attore: sugli scaffali resta ciò che risponde', async ({ page }) => {
+  await entra(page)
+  const cerca = page.getByRole('searchbox', { name: 'Cerca nel negozio' })
+  await cerca.fill('weaver')
+  await expect(page.getByRole('button', { name: 'Alien (1979)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Aliens (1986)' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Song of the Sea/ })).toHaveCount(0)
+
+  // La videoteca mostra il titolo originale: cercando quello italiano lo si trova lo stesso.
+  await cerca.fill('canzone del mare')
+  await expect(page.getByRole('button', { name: /^Song of the Sea/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
+
+  // Scrivendo nel campo le lettere sono lettere: W, A, S, D non fanno camminare.
+  const ferma = await sala(page)
+  await cerca.fill('')
+  await cerca.pressSequentially('wasd')
+  expect(await sala(page)).toBe(ferma)
+  await expect(page.getByText('Nessun titolo corrisponde a «wasd»: gli scaffali sono vuoti.')).toBeVisible()
+})
+
 test('nel negozio si cammina con la tastiera e ci si guarda intorno trascinando', async ({ page }) => {
   await entra(page)
   await expect(page.getByRole('heading', { name: 'Horror', exact: true })).toBeVisible()
@@ -185,6 +252,42 @@ test('nel negozio si cammina con la tastiera e ci si guarda intorno trascinando'
 
   await page.getByRole('link', { name: '← Esci dal negozio' }).click()
   await expect(page.getByRole('heading', { name: 'La mia videoteca' })).toBeVisible()
+})
+
+test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la custodia davanti al mirino', async ({ page }) => {
+  await entra(page)
+  // Davanti allo scaffale, col mirino al centro dello schermo.
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Horror')
+  const riquadro = (await page.getByTestId('sala').locator('..').boundingBox())!
+  const centro = { x: riquadro.x + riquadro.width / 2, y: riquadro.y + riquadro.height / 2 }
+  const alien = page.getByRole('button', { name: 'Alien (1979)' })
+
+  // Un clic sul pavimento, non su una custodia: il puntatore è catturato.
+  await page.mouse.click(centro.x, riquadro.y + riquadro.height - 60)
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement !== null)).toBe(true)
+  await expect(page.getByText(/Esc libera il mouse/)).toBeVisible()
+
+  // Si muove il mouse verso Alien, come farebbe la mano: un po' alla volta,
+  // nella direzione in cui lo si vede, finché è davanti al mirino.
+  const prima = await sala(page)
+  const mouse = { x: centro.x, y: riquadro.y + riquadro.height - 60 }
+  for (let i = 0; i < 30 && (await alien.getAttribute('data-mirata')) === null; i++) {
+    const dove = (await alien.boundingBox())!
+    mouse.x += (dove.x + dove.width / 2 - centro.x) * 0.5
+    mouse.y += (dove.y + dove.height / 2 - centro.y) * 0.5
+    await page.mouse.move(mouse.x, mouse.y)
+    // Il mirino si aggiorna al fotogramma dopo.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+  }
+  expect(await sala(page)).not.toBe(prima)
+  // Alien è davanti al mirino: il suo titolo compare lì sotto, e il clic lo prende.
+  await expect(alien).toHaveAttribute('data-mirata', '')
+  await expect(page.getByRole('status').filter({ hasText: 'Alien' })).toBeVisible()
+  await page.mouse.down()
+  await page.mouse.up()
+  await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
+  // Con la custodia in mano il puntatore è di nuovo libero, per aprirla.
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull()
 })
 
 test('senza una videoteca collegata il negozio dice dove collegarla', async ({ page }) => {

@@ -5,7 +5,9 @@ import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { custodieDaVideoteca, davantiA, disponiNegozio, REPARTI, scaffaliPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, REPARTI, scaffaliPer, schedeNegozio, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { usePersoneTitoli } from '../lib/usePersoneTitoli'
+import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
 import Negozio3D from '../components/Negozio3D'
 import CustodiaAperta from '../components/CustodiaAperta'
@@ -13,7 +15,9 @@ import ScegliCartella from '../components/ScegliCartella'
 import { EmptyState, Loader } from '../components/States'
 
 // Il negozio: la videoteca come un videonoleggio in cui si entra. Gli
-// scaffali per genere, per anno, in ordine alfabetico o per scheda; si prende
+// scaffali per genere, per anno, in ordine alfabetico, per regista, per
+// attore o per scheda; si sceglie cosa metterci (solo i film, solo le
+// serie…) e si cerca per titolo o per nome, come in un catalogo. Si prende
 // una custodia, la si apre e cliccando il disco parte il lettore. Gli stessi
 // video della pagina Streaming, letti allo stesso modo (useElencoVideoteca):
 // qui cambia solo come si sfogliano.
@@ -27,12 +31,22 @@ export default function NegozioPage() {
   const [presa, setPresa] = useState<Custodia | null>(null)
   const [destinazione, setDestinazione] = useState<{ posa: Posa; n: number } | null>(null)
 
-  const custodie = useMemo(
-    () => custodieDaVideoteca(componiVideoteca(video, archivio, info, [], vistiNelDiario), archivio),
-    [video, archivio, info, vistiNelDiario],
-  )
-  const scaffali = useMemo(() => scaffaliPer(custodie, reparto, nomiGeneri), [custodie, reparto, nomiGeneri])
+  // Cosa c'è sugli scaffali: una scheda sola (null = tutte), ricordata, e
+  // ciò che risponde alla ricerca, che riaprendo il negozio riparte vuota.
+  const [scheda, setScheda] = usePersistedState<string | null>('ciak:negozio-scheda', null)
+  const [cerca, setCerca] = useState('')
+
+  const composta = useMemo(() => componiVideoteca(video, archivio, info, [], vistiNelDiario), [video, archivio, info, vistiNelDiario])
+  const chiavi = useMemo(() => chiaviTitoli(composta, archivio), [composta, archivio])
+  const { persone, mancanti } = usePersoneTitoli(chiavi)
+  const custodie = useMemo(() => custodieDaVideoteca(composta, archivio, persone), [composta, archivio, persone])
+  const schede = useMemo(() => schedeNegozio(custodie, schedeCategorie(video).map((c) => c.nome)), [custodie, video])
+  // Una scheda che non c'è più (cartella rinominata) vale «tutto».
+  const schedaValida = scheda !== null && schede.some((c) => c.nome === scheda) ? scheda : null
+  const mostrate = useMemo(() => filtraCustodie(custodie, { scheda: schedaValida, cerca }), [custodie, schedaValida, cerca])
+  const scaffali = useMemo(() => scaffaliPer(mostrate, reparto, nomiGeneri), [mostrate, reparto, nomiGeneri])
   const pianta = useMemo(() => disponiNegozio(scaffali), [scaffali])
+  const perPersona = reparto === 'regista' || reparto === 'attore'
 
   function vaiAlReparto(nome: string) {
     const modulo = pianta.moduli.find((m) => m.reparto === nome)
@@ -99,6 +113,29 @@ export default function NegozioPage() {
             </button>
           ))}
         </div>
+        {schede.length > 1 && (
+          <select
+            aria-label="Mostra"
+            value={schedaValida ?? ''}
+            onChange={(e) => setScheda(e.target.value || null)}
+            className="rounded-lg border border-theatre-700 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200"
+          >
+            <option value="">Tutto ({custodie.length})</option>
+            {schede.map((c) => (
+              <option key={c.nome} value={c.nome}>
+                {c.nome} ({c.quante})
+              </option>
+            ))}
+          </select>
+        )}
+        <input
+          type="search"
+          aria-label="Cerca nel negozio"
+          placeholder="Cerca titolo, regista, attore…"
+          value={cerca}
+          onChange={(e) => setCerca(e.target.value)}
+          className="w-56 rounded-lg border border-theatre-700 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
+        />
         <select
           aria-label="Vai al reparto"
           value=""
@@ -125,10 +162,24 @@ export default function NegozioPage() {
           {elenco.errore ?? `🔄 Scaffali dell’elenco ${etichettaCopia(elenco.copiaDel as string)}: ${elenco.caricando ? 'lo aggiorno dalla cartella…' : 'li rifornisco appena la cartella risponde.'}`}
         </p>
       )}
+      {perPersona && mancanti > 0 && (
+        // Senza dirlo, lo scaffale «Altri registi» pieno sembrerebbe un errore.
+        <p role="status" className="bg-theatre-900 px-4 py-1 text-xs text-zinc-400">
+          {navigator.onLine
+            ? `Chiedo al catalogo registi e attori di ${mancanti === 1 ? '1 titolo' : `${mancanti} titoli`}: gli scaffali si riempiono man mano.`
+            : `Senza rete non so registi e attori di ${mancanti === 1 ? '1 titolo' : `${mancanti} titoli`}: stanno fra gli «Altri».`}
+        </p>
+      )}
       <div className="relative min-h-0 flex-1">
-        <Negozio3D pianta={pianta} ingresso={reparto} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} />
+        {/* Cambiando cosa c'è sugli scaffali la sala è un'altra: si riparte dall'ingresso. */}
+        <Negozio3D pianta={pianta} ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} />
+        {mostrate.length === 0 && (
+          <p role="status" className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 rounded-xl bg-black/80 px-5 py-3 text-center text-zinc-200">
+            Nessun titolo corrisponde{cerca.trim() ? ` a «${cerca.trim()}»` : ''}: gli scaffali sono vuoti.
+          </p>
+        )}
         <p className="pointer-events-none absolute bottom-4 left-4 max-w-xs rounded-lg bg-black/60 px-3 py-2 text-xs text-zinc-300">
-          <span className="hidden sm:inline">WASD o frecce per camminare (Maiusc per correre), </span>trascina per guardarti intorno, clicca una custodia per prenderla.
+          <span className="hidden sm:inline">WASD o frecce per camminare (Maiusc per correre). </span>Clicca una custodia per prenderla.
         </p>
       </div>
       {presa && (

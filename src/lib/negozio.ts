@@ -1,4 +1,6 @@
 import type { VideotecaComposta } from './elencoVideoteca'
+import { nomeCategoria } from './fileVideo'
+import { corrispondeRicerca } from './ricercaLista'
 import type { VoceStreaming } from './streaming'
 import { episodioIniziato, prossimoDaGuardare, sigla, type GruppoSerie } from './videoteca'
 import { contaComeVisto } from './fineVisione'
@@ -18,7 +20,15 @@ export interface Custodia {
   generi: number[]
   poster: string | null // percorso TMDB
   tipo: 'film' | 'serie'
-  categoria: string | null // la scheda della videoteca (FILM, SERIE TV, ANIME…)
+  // La scheda della videoteca in cui sta (Film, Serie TV, Anime, Cartoni…):
+  // la cartella di primo livello, o «Film»/«Serie» per chi non le usa.
+  scheda: string
+  // Chi l'ha fatto e chi c'è dentro, per gli scaffali per regista e attore e
+  // per la ricerca. Vuoti finché il catalogo non ha risposto.
+  registi: string[]
+  attori: string[]
+  // Titolo originale e inglese: si cerca anche con quelli.
+  titoli: string[]
   // Ciò che fa partire il disco.
   disco: {
     videoId: string
@@ -53,12 +63,26 @@ function discoSerie(g: GruppoSerie): Custodia['disco'] {
   }
 }
 
+// Regista (o chi ha creato la serie) e primi attori di un titolo, per chiave
+// composta `${tipo}-${id}`.
+export interface Persone {
+  registi: string[]
+  attori: string[]
+}
+
+const NESSUNO: Persone = { registi: [], attori: [] }
+
 // Una custodia per film e una per serie. Le saghe in negozio non fanno
 // cartella: ogni film ha la sua custodia sullo scaffale, come in un
 // videonoleggio, e l'ordine per titolo o per anno li tiene vicini.
-export function custodieDaVideoteca(composta: Pick<VideotecaComposta, 'film' | 'serieGruppi' | 'infoDi'>, archivio: Map<string, VoceStreaming>): Custodia[] {
+export function custodieDaVideoteca(
+  composta: Pick<VideotecaComposta, 'film' | 'serieGruppi' | 'infoDi' | 'videoPerId'>,
+  archivio: Map<string, VoceStreaming>,
+  persone: Map<string, Persone> = new Map(),
+): Custodia[] {
   const film = composta.film.map(({ riga, video }): Custodia => {
     const voce = archivio.get(video.id)
+    const chiave = voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : ''
     return {
       id: riga.id,
       titolo: riga.nome,
@@ -66,7 +90,9 @@ export function custodieDaVideoteca(composta: Pick<VideotecaComposta, 'film' | '
       generi: riga.generi,
       poster: voce?.poster_path ?? null,
       tipo: 'film',
-      categoria: video.categoria ?? null,
+      scheda: video.categoria ? nomeCategoria(video.categoria) : 'Film',
+      ...(persone.get(chiave) ?? NESSUNO),
+      titoli: riga.titoli,
       disco: { videoId: video.id, file: video.name, titoloLettore: riga.nome, episodio: null, stato: statoFilm(voce) },
     }
   })
@@ -74,6 +100,8 @@ export function custodieDaVideoteca(composta: Pick<VideotecaComposta, 'film' | '
     .filter((g) => g.episodi.length > 0)
     .map((g): Custodia => {
       const info = composta.infoDi(g.tmdb)
+      // La scheda della serie è quella dei suoi episodi.
+      const categoria = composta.videoPerId.get(g.ids[0])?.categoria
       return {
         id: g.chiave,
         titolo: g.titolo,
@@ -81,11 +109,41 @@ export function custodieDaVideoteca(composta: Pick<VideotecaComposta, 'film' | '
         generi: info.generi,
         poster: g.posterPath,
         tipo: 'serie',
-        categoria: null,
+        scheda: categoria ? nomeCategoria(categoria) : 'Serie',
+        ...(persone.get(g.tmdb) ?? NESSUNO),
+        titoli: info.titoli,
         disco: discoSerie(g),
       }
     })
   return [...film, ...serie]
+}
+
+// Le chiavi dei titoli riconosciuti (`movie-348`, `tv-126308`), per chiedere
+// al catalogo registi e attori.
+export function chiaviTitoli(composta: Pick<VideotecaComposta, 'film' | 'serieGruppi'>, archivio: Map<string, VoceStreaming>): string[] {
+  const film = composta.film.flatMap(({ video }) => {
+    const voce = archivio.get(video.id)
+    return voce?.tmdb_id && voce.media_type ? [`${voce.media_type}-${voce.tmdb_id}`] : []
+  })
+  return [...new Set([...film, ...composta.serieGruppi.map((g) => g.tmdb).filter(Boolean)])].sort()
+}
+
+// ── Cosa si mette sugli scaffali ────────────────────────────────────────────
+
+// Le schede presenti, con quante custodie ciascuna: nell'ordine della
+// videoteca (`ordine`, da schedeCategorie), poi le altre.
+export function schedeNegozio(custodie: Custodia[], ordine: string[] = []): { nome: string; quante: number }[] {
+  const conta = new Map<string, number>()
+  for (const c of custodie) conta.set(c.scheda, (conta.get(c.scheda) ?? 0) + 1)
+  const posto = (n: string) => (ordine.includes(n) ? ordine.indexOf(n) : ordine.length)
+  return [...conta.entries()].map(([nome, quante]) => ({ nome, quante })).sort((a, b) => posto(a.nome) - posto(b.nome) || a.nome.localeCompare(b.nome, 'it'))
+}
+
+// Solo una scheda (null = tutte), e solo ciò che risponde alla ricerca: per
+// titolo, anche originale, e per nome di regista o attore, come si cercherebbe
+// in un catalogo.
+export function filtraCustodie(custodie: Custodia[], { scheda, cerca }: { scheda: string | null; cerca: string }): Custodia[] {
+  return custodie.filter((c) => (scheda === null || c.scheda === scheda) && corrispondeRicerca(cerca, [c.titolo, ...c.titoli, ...c.registi, ...c.attori]))
 }
 
 // Ciò che dice il disco: riprendere, guardare o riguardare, e quale episodio.
@@ -96,13 +154,15 @@ export function etichettaDisco(c: Custodia): string {
 
 // ── Gli scaffali ────────────────────────────────────────────────────────────
 
-export type Reparto = 'genere' | 'decennio' | 'alfabeto' | 'tipo'
+export type Reparto = 'genere' | 'decennio' | 'alfabeto' | 'regista' | 'attore' | 'tipo'
 
 export const REPARTI: { value: Reparto; label: string }[] = [
   { value: 'genere', label: 'Genere' },
   { value: 'decennio', label: 'Anno' },
   { value: 'alfabeto', label: 'A–Z' },
-  { value: 'tipo', label: 'Film e serie' },
+  { value: 'regista', label: 'Regista' },
+  { value: 'attore', label: 'Attore' },
+  { value: 'tipo', label: 'Categoria' },
 ]
 
 export interface Scaffale {
@@ -111,6 +171,11 @@ export interface Scaffale {
 }
 
 const perTitolo = (a: Custodia, b: Custodia) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true, sensitivity: 'base' })
+const perAnno = (a: Custodia, b: Custodia) => (a.anno ?? '9999').localeCompare(b.anno ?? '9999') || perTitolo(a, b)
+// I film prima delle serie, dentro lo stesso scaffale: mescolati, una serie
+// in mezzo ai film si scambia per un film.
+const filmPrima = (ordine: (a: Custodia, b: Custodia) => number) => (a: Custodia, b: Custodia) =>
+  (a.tipo === 'serie' ? 1 : 0) - (b.tipo === 'serie' ? 1 : 0) || ordine(a, b)
 
 // «Anni '80» fino al Novecento, «Anni 2010» dopo: come lo si dice.
 export function decennio(anno: string | null): string | null {
@@ -131,10 +196,41 @@ function iniziale(titolo: string): string {
   return /[A-Z]/.test(c) ? c : '#'
 }
 
+// Quanti registi (o attori) hanno uno scaffale loro: gli altri stanno insieme
+// in fondo. Uno scaffale a testa per chi ha un film solo farebbe un negozio
+// di cento corsie quasi vuote.
+export const SCAFFALI_PERSONE = 24
+
+// Gli scaffali per regista o per attore. Ha uno scaffale suo chi ha almeno
+// due titoli in videoteca, i più presenti per primi; un titolo sta sotto
+// ognuno dei suoi (un film con due attori noti si trova cercando l'uno o
+// l'altro, come in una ricerca). Tutto il resto va in «Altri…», per nome.
+function scaffaliPerPersona(custodie: Custodia[], reparto: 'regista' | 'attore'): Scaffale[] {
+  const di = (c: Custodia) => (reparto === 'regista' ? c.registi : c.attori)
+  const conta = new Map<string, number>()
+  for (const c of custodie) for (const p of new Set(di(c))) conta.set(p, (conta.get(p) ?? 0) + 1)
+  const scelti = [...conta.entries()]
+    .filter(([, n]) => n >= 2)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'))
+    .slice(0, SCAFFALI_PERSONE)
+    .map(([nome]) => nome)
+  const scaffali: Scaffale[] = scelti.map((nome) => ({ nome, custodie: custodie.filter((c) => di(c).includes(nome)).sort(filmPrima(perAnno)) }))
+  const altri = custodie.filter((c) => !di(c).some((p) => scelti.includes(p)))
+  if (altri.length > 0) {
+    const primo = (c: Custodia) => di(c)[0] ?? '￿'
+    scaffali.push({
+      nome: reparto === 'regista' ? 'Altri registi' : 'Altri attori',
+      custodie: altri.sort((a, b) => (a.tipo === 'serie' ? 1 : 0) - (b.tipo === 'serie' ? 1 : 0) || primo(a).localeCompare(primo(b), 'it') || perAnno(a, b)),
+    })
+  }
+  return scaffali
+}
+
 // Gli scaffali di un reparto. Per genere ogni titolo va sotto il suo genere
 // principale (il primo di TMDB), una copia sola: in un negozio un film non
 // sta in tre corsie, e tre copie farebbero sembrare la videoteca più grande.
 export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: Map<number, string>): Scaffale[] {
+  if (reparto === 'regista' || reparto === 'attore') return scaffaliPerPersona(custodie, reparto)
   const gruppi = new Map<string, Custodia[]>()
   const metti = (nome: string, c: Custodia) => gruppi.set(nome, [...(gruppi.get(nome) ?? []), c])
   const SENZA = reparto === 'decennio' ? 'Anno sconosciuto' : reparto === 'genere' ? 'Senza genere' : ''
@@ -144,20 +240,20 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
       metti(g !== undefined ? (nomiGeneri.get(g) as string) : SENZA, c)
     } else if (reparto === 'decennio') metti(decennio(c.anno) ?? SENZA, c)
     else if (reparto === 'alfabeto') metti(iniziale(c.titolo), c)
-    else metti(c.tipo === 'serie' ? 'Serie' : (c.categoria ?? 'Film'), c)
+    else metti(c.scheda, c)
   }
   const scaffali = [...gruppi.entries()].map(([nome, suoi]) => ({
     nome,
     // Per decennio in ordine d'anno: si passeggia nel tempo.
-    custodie: [...suoi].sort(reparto === 'decennio' ? (a, b) => (a.anno ?? '').localeCompare(b.anno ?? '') || perTitolo(a, b) : perTitolo),
+    custodie: [...suoi].sort(filmPrima(reparto === 'decennio' ? perAnno : perTitolo)),
   }))
-  const chiave = (s: Scaffale) => (reparto === 'decennio' ? (s.custodie[0].anno ?? '').slice(0, 4) : s.nome)
+  const anni = (s: Scaffale) => s.custodie.map((c) => (c.anno ?? '').slice(0, 4)).sort()[0]
   return scaffali.sort((a, b) => {
     // Ciò che non si sa classificare in fondo al negozio.
     if (a.nome === SENZA || a.nome === '#') return 1
     if (b.nome === SENZA || b.nome === '#') return -1
     // Le novità all'ingresso: per anno, i decenni più recenti prima.
-    return reparto === 'decennio' ? chiave(b).localeCompare(chiave(a)) : chiave(a).localeCompare(chiave(b), 'it')
+    return reparto === 'decennio' ? anni(b).localeCompare(anni(a)) : a.nome.localeCompare(b.nome, 'it')
   })
 }
 
@@ -348,6 +444,20 @@ export function muovi(posa: Posa, c: Comandi, dt: number, pianta: Pianta): Posa 
   } else if (libero(x + dx, z, pianta)) x += dx
   else if (libero(x, z + dz, pianta)) z += dz
   return { ...posa, x, z, direzione }
+}
+
+// I comandi non scattano da zero a tutta velocità: ci arrivano in un decimo
+// di secondo, e allo stesso modo si fermano. È ciò che toglie gli scatti a
+// ogni tasto premuto e lasciato; `dt` in secondi.
+const INERZIA = 0.09
+export function ammorbidisci(attuale: Comandi, bersaglio: Comandi, dt: number): Comandi {
+  const k = 1 - Math.exp(-Math.min(dt, 0.1) / INERZIA)
+  const verso = (a: number, b: number) => {
+    const v = a + (b - a) * k
+    // Vicinissimi al bersaglio ci si arriva, invece di avvicinarsi per sempre.
+    return Math.abs(b - v) < 0.01 ? b : v
+  }
+  return { avanti: verso(attuale.avanti, bersaglio.avanti), lato: verso(attuale.lato, bersaglio.lato), gira: verso(attuale.gira, bersaglio.gira), corsa: bersaglio.corsa }
 }
 
 export function guarda(posa: Posa, dDirezione: number, dInclinazione: number): Posa {
