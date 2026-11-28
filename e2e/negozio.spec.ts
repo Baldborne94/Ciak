@@ -123,7 +123,10 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
   for (const reparto of ['Azione', 'Commedia', 'Dramma', 'Horror']) await expect(page.getByRole('heading', { name: reparto, exact: true })).toBeVisible()
 
   // Le saghe non fanno cartella: ogni film ha la sua custodia.
-  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Horror')
+  // «Vai al reparto» li raccoglie per corsia: lo stesso genere c'è anche fra le serie.
+  const corsie = await page.getByRole('combobox', { name: 'Vai al reparto' }).locator('optgroup').evaluateAll((gruppi) => gruppi.map((g) => g.getAttribute('label')))
+  expect(corsie).toEqual(['Film', 'Serie TV'])
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
   await page.getByRole('region', { name: 'Reparto Horror' }).getByRole('button', { name: 'Alien (1979)' }).click()
 
   const custodia = page.getByRole('dialog', { name: 'Alien' })
@@ -140,7 +143,7 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
 
 test('una serie è una custodia sola, e sul disco c’è l’episodio da cui continuare', async ({ page }) => {
   await entra(page)
-  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Dramma')
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Serie TV › Dramma')
   await page.getByRole('region', { name: 'Reparto Dramma' }).getByRole('button', { name: /^Sh.gun/ }).click()
 
   const custodia = page.getByRole('dialog', { name: /Sh.gun/ })
@@ -158,7 +161,7 @@ test('gli scaffali si riordinano per anno, e un film lasciato a metà si riprend
   for (const reparto of ['Anni 2020', 'Anni 2010', "Anni '80", "Anni '70"]) await expect(page.getByRole('heading', { name: reparto, exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Horror', exact: true })).toHaveCount(0)
 
-  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption("Anni '80")
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption("Film › Anni '80")
   await page.getByRole('button', { name: 'Aliens (1986)' }).click()
   const custodia = page.getByRole('dialog', { name: 'Aliens' })
   await expect(custodia.getByText('Lasciato a metà')).toBeVisible()
@@ -202,8 +205,9 @@ test('gli scaffali per attore e per regista, coi nomi presi dal catalogo', async
 
   // Per regista nessuno ha due titoli: tutti fra gli altri, e la custodia dice chi è.
   await page.getByRole('tab', { name: 'Regista' }).click()
-  await expect(page.getByRole('heading', { name: 'Altri registi', exact: true })).toBeVisible()
-  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Altri registi')
+  // Uno per corsia: fra i film e fra le serie.
+  await expect(page.getByRole('heading', { name: 'Altri registi', exact: true })).toHaveCount(2)
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Altri registi')
   await page.getByRole('button', { name: 'Aliens (1986)' }).click()
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Regia di James Cameron')).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Con Sigourney Weaver, Michael Biehn')).toBeVisible()
@@ -257,7 +261,7 @@ test('nel negozio si cammina con la tastiera e ci si guarda intorno trascinando'
 test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la custodia davanti al mirino', async ({ page }) => {
   await entra(page)
   // Davanti allo scaffale, col mirino al centro dello schermo.
-  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Horror')
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
   const riquadro = (await page.getByTestId('sala').locator('..').boundingBox())!
   const centro = { x: riquadro.x + riquadro.width / 2, y: riquadro.y + riquadro.height / 2 }
   const alien = page.getByRole('button', { name: 'Alien (1979)' })
@@ -298,6 +302,27 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
   await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
   // Con la custodia in mano il puntatore è di nuovo libero, per aprirla.
   await expect.poll(() => page.evaluate(() => document.pointerLockElement)).toBeNull()
+})
+
+test('i film di una saga stanno in un cofanetto, con un disco per film', async ({ page }) => {
+  // Alien e Aliens, su TMDB, sono della stessa saga.
+  const saga = { belongs_to_collection: { id: 8091, name: 'Alien Collection', poster_path: '/alien-saga.jpg' } }
+  await mockTmdb(page, { detailOf: (tipo, n) => ({ ...DETTAGLI[`${tipo}-${n}`], ...(n === 348 || n === 679 ? saga : {}) }) })
+  await entra(page)
+
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  // Una custodia sola: Alien e Aliens non sono più sciolti.
+  await expect(page.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Aliens (1986)' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Alien (cofanetto, 2 film)' }).click()
+
+  const cofanetto = page.getByRole('dialog', { name: 'Alien' })
+  await expect(cofanetto.getByText('Cofanetto · 2 film · 1979–1986', { exact: false })).toBeVisible()
+  await cofanetto.getByRole('button', { name: 'Apri la custodia' }).click()
+  // Il primo film non ancora visto ha il focus; Aliens si riprende da dove si era lasciato.
+  await expect(cofanetto.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeFocused()
+  await cofanetto.getByRole('button', { name: '▶ Riprendi «Aliens»' }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`))
 })
 
 test('senza una videoteca collegata il negozio dice dove collegarla', async ({ page }) => {

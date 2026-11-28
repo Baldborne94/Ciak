@@ -1,0 +1,214 @@
+import { describe, it, expect } from 'vitest'
+import { componiVideoteca } from './elencoVideoteca'
+import type { VideoFile } from './fileVideo'
+import type { InfoTitoli } from './useInfoTitoli'
+import type { VoceStreaming } from './streaming'
+import type { Raccolta } from './raccolte'
+import { chiaviTitoli, custodieDaVideoteca, etichettaDisco, filtraCustodie, schedeNegozio, type Custodia } from './negozioCustodie'
+import { custodia } from './negozioProva'
+
+// Le custodie del negozio: una per film, una per serie, un cofanetto per
+// saga, e cosa c'è sui loro dischi.
+
+function video(id: string, name: string, extra: Partial<VideoFile> = {}): VideoFile {
+  return { id, name, size: 1, mimeType: 'video/mp4', cartella: null, ...extra }
+}
+
+function voce(id: string, campi: Partial<VoceStreaming>): VoceStreaming {
+  return {
+    drive_file_id: id,
+    nome_file: null,
+    tmdb_id: null,
+    media_type: null,
+    titolo: null,
+    poster_path: null,
+    stagione: null,
+    episodio: null,
+    abbinato_a_mano: false,
+    posizione: 0,
+    durata: null,
+    secondi_visti: 0,
+    visto_il: null,
+    ...campi,
+  }
+}
+
+describe('custodieDaVideoteca', () => {
+  const saga = { id: 8091, name: 'Alien', posterPath: '/alien-saga.jpg' }
+  const mostrati = [
+    video('loc-a1', 'Alien.1979.mp4', { categoria: 'FILM' }),
+    video('loc-a2', 'Aliens.1986.mp4', { categoria: 'FILM' }),
+    video('loc-a3', 'Alien.3.1992.mp4', { categoria: 'FILM' }),
+    video('loc-b', 'Blade.Runner.1982.mp4', { categoria: 'FILM' }),
+    video('loc-p', 'Paprika.2006.mp4', { categoria: 'ANIME' }),
+    video('loc-s1', 'Shogun S01E01.mp4', { categoria: 'SERIE TV' }),
+    video('loc-s2', 'Shogun S01E02.mp4', { categoria: 'SERIE TV' }),
+    video('loc-s3', 'Shogun S01E03.mp4', { categoria: 'SERIE TV' }),
+  ]
+  const episodio = (id: string, n: number, campi: Partial<VoceStreaming> = {}) =>
+    [id, voce(id, { tmdb_id: 126308, media_type: 'tv', titolo: 'Shōgun', poster_path: '/shogun.jpg', stagione: 1, episodio: n, ...campi })] as const
+  const archivio = new Map([
+    ['loc-a1', voce('loc-a1', { tmdb_id: 348, media_type: 'movie', titolo: 'Alien', poster_path: '/a1.jpg', visto_il: '2026-01-01T00:00:00Z' })],
+    ['loc-a2', voce('loc-a2', { tmdb_id: 679, media_type: 'movie', titolo: 'Aliens', poster_path: '/a2.jpg', posizione: 3000, durata: 8000, secondi_visti: 3000 })],
+    ['loc-a3', voce('loc-a3', { tmdb_id: 8077, media_type: 'movie', titolo: 'Alien³', poster_path: '/a3.jpg' })],
+    ['loc-b', voce('loc-b', { tmdb_id: 78, media_type: 'movie', titolo: 'Blade Runner', poster_path: '/br.jpg', visto_il: '2026-01-02T00:00:00Z' })],
+    episodio('loc-s1', 1, { visto_il: '2026-02-01T00:00:00Z', updated_at: '2026-02-01T00:00:00Z' }),
+    episodio('loc-s2', 2),
+    episodio('loc-s3', 3),
+  ])
+  const info: InfoTitoli = {
+    anni: new Map([['movie-348', '1979'], ['movie-679', '1986'], ['movie-8077', '1992'], ['movie-78', '1982'], ['tv-126308', '2024']]),
+    generi: new Map([['movie-348', [27, 28]], ['movie-679', [28]], ['movie-8077', [878]], ['movie-78', [878]], ['tv-126308', [18]]]),
+    titoli: new Map([['movie-348', ['Alien - Lo straniero']], ['movie-78', ['Blade Runner (versione finale)']]]),
+    saghe: new Map([['movie-348', saga], ['movie-679', saga], ['movie-8077', saga]]),
+  }
+  const persone = new Map([
+    ['movie-348', { registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt'] }],
+    ['movie-679', { registi: ['James Cameron'], attori: ['Sigourney Weaver', 'Michael Biehn'] }],
+    ['movie-78', { registi: ['Ridley Scott'], attori: ['Harrison Ford'] }],
+    ['tv-126308', { registi: ['Rachel Kondo'], attori: ['Hiroyuki Sanada'] }],
+  ])
+  const composta = componiVideoteca(mostrati, archivio, info, [])
+  const custodie = custodieDaVideoteca(composta, archivio, persone)
+  const di = (titolo: string) => custodie.find((c) => c.titolo === titolo) as Custodia
+
+  it('una custodia per film, una per serie e un cofanetto per saga', () => {
+    expect(custodie.map((c) => [c.titolo, c.tipo]).sort()).toEqual([
+      ['Alien', 'cofanetto'],
+      ['Blade Runner', 'film'],
+      ['Paprika.2006', 'film'],
+      ['Shōgun', 'serie'],
+    ])
+  })
+
+  it('il cofanetto ha un disco per film, in ordine d’uscita, e propone il primo non visto', () => {
+    const cofanetto = di('Alien')
+    expect(cofanetto.dischi.map((d) => [d.titolo, d.anno, d.stato])).toEqual([
+      ['Alien', '1979', 'visto'],
+      ['Aliens', '1986', 'riprendi'],
+      ['Alien³', '1992', 'nuovo'],
+    ])
+    expect(cofanetto.disco.videoId).toBe('loc-a2')
+    expect(cofanetto).toMatchObject({ anno: '1979', poster: '/alien-saga.jpg', scheda: 'Film' })
+    // Ogni disco porta la locandina del suo film.
+    expect(cofanetto.dischi.map((d) => d.poster)).toEqual(['/a1.jpg', '/a2.jpg', '/a3.jpg'])
+  })
+
+  it('nel cofanetto stanno tutti i nomi e i titoli dei suoi film: lo si trova cercandone uno', () => {
+    const cofanetto = di('Alien')
+    expect(cofanetto.registi).toEqual(['Ridley Scott', 'James Cameron'])
+    expect(cofanetto.attori).toEqual(['Sigourney Weaver', 'Tom Skerritt', 'Michael Biehn'])
+    expect(cofanetto.generi).toEqual([27, 28, 878])
+    expect(cofanetto.titoli).toEqual(expect.arrayContaining(['Aliens', 'Alien³', 'Alien - Lo straniero']))
+  })
+
+  it('finito tutto il cofanetto, è visto', () => {
+    const tutti = new Map([...archivio].map(([id, v]) => [id, id.startsWith('loc-a') ? { ...v, visto_il: '2026-03-01T00:00:00Z' } : v]))
+    const visto = custodieDaVideoteca(componiVideoteca(mostrati, tutti, info, []), tutti).find((c) => c.tipo === 'cofanetto') as Custodia
+    expect(visto.disco).toMatchObject({ videoId: 'loc-a1', stato: 'visto' })
+  })
+
+  it('una saga fatta a mano è un cofanetto con la sua copertina; una di un film solo no', () => {
+    const lista: Raccolta = {
+      id: 'l1',
+      nome: 'Ridley Scott sci-fi',
+      chiavi: new Set(['movie-78', 'movie-348']),
+      voci: new Map(),
+      copertina: 'https://esempio.it/copertina.jpg',
+      comeSaga: true,
+    } as unknown as Raccolta
+    const conLista = custodieDaVideoteca(componiVideoteca(mostrati, archivio, info, [lista]), archivio)
+    const fattaAMano = conLista.find((c) => c.tipo === 'cofanetto' && c.titolo === 'Ridley Scott sci-fi')
+    expect(fattaAMano?.copertina).toBe('https://esempio.it/copertina.jpg')
+    expect(fattaAMano?.dischi.map((d) => d.titolo)).toEqual(['Alien', 'Blade Runner'])
+    // Alien è passato alla saga fatta a mano: quella di TMDB ha solo due film.
+    expect(conLista.find((c) => c.titolo === 'Alien' && c.tipo === 'cofanetto')?.dischi.map((d) => d.titolo)).toEqual(['Aliens', 'Alien³'])
+  })
+
+  it('il disco di un film fa partire il suo file, e sa se è visto o lasciato a metà', () => {
+    expect(di('Blade Runner').disco).toMatchObject({ videoId: 'loc-b', file: 'Blade.Runner.1982.mp4', titoloLettore: 'Blade Runner', stato: 'visto' })
+    expect(di('Paprika.2006').disco.stato).toBe('nuovo')
+    expect(di('Blade Runner').dischi).toHaveLength(1)
+  })
+
+  it('una serie è una custodia sola, col prossimo episodio sul disco', () => {
+    const shogun = di('Shōgun')
+    expect(shogun).toMatchObject({ tipo: 'serie', anno: '2024', poster: '/shogun.jpg' })
+    expect(shogun.disco).toMatchObject({ videoId: 'loc-s2', episodio: 'S1E2', titoloLettore: 'Shōgun · S1E2', titolo: 'Shōgun', stato: 'nuovo' })
+  })
+
+  it('finita la serie, sul disco torna il primo episodio, da riguardare', () => {
+    const tutti = new Map([...archivio].map(([id, v]) => [id, v.media_type === 'tv' ? { ...v, visto_il: '2026-03-01T00:00:00Z' } : v]))
+    const finita = custodieDaVideoteca(componiVideoteca(mostrati, tutti, info, []), tutti).find((c) => c.tipo === 'serie') as Custodia
+    expect(finita.disco).toMatchObject({ videoId: 'loc-s1', episodio: 'S1E1', stato: 'visto' })
+    expect(etichettaDisco(finita.disco)).toBe('▶ Riguarda «Shōgun» · S1E1')
+  })
+
+  it('ogni custodia sa in che scheda della videoteca sta: la serie, quella dei suoi episodi', () => {
+    expect(custodie.map((c) => [c.titolo, c.scheda]).sort()).toEqual([
+      ['Alien', 'Film'],
+      ['Blade Runner', 'Film'],
+      ['Paprika.2006', 'Anime'],
+      ['Shōgun', 'Serie TV'],
+    ])
+    // Senza cartelle di categoria restano «Film» e «Serie».
+    const senza = mostrati.map((v) => ({ ...v, categoria: null }))
+    const sciolte = custodieDaVideoteca(componiVideoteca(senza, archivio, info, []), archivio)
+    expect([...new Set(sciolte.map((c) => c.scheda))].sort()).toEqual(['Film', 'Serie'])
+  })
+
+  it('porta regista, attori e titoli originali, quando il catalogo li ha dati', () => {
+    expect(di('Blade Runner')).toMatchObject({ registi: ['Ridley Scott'], attori: ['Harrison Ford'], titoli: ['Blade Runner (versione finale)'] })
+    expect(di('Shōgun')).toMatchObject({ registi: ['Rachel Kondo'], attori: ['Hiroyuki Sanada'] })
+    // Chi non è riconosciuto resta senza nomi, non senza custodia.
+    expect(di('Paprika.2006')).toMatchObject({ registi: [], attori: [] })
+  })
+
+  it('le chiavi da chiedere al catalogo: una per titolo riconosciuto, film e serie', () => {
+    expect(chiaviTitoli(composta, archivio)).toEqual(['movie-348', 'movie-679', 'movie-78', 'movie-8077', 'tv-126308'])
+  })
+
+  it('il disco dice cosa farà', () => {
+    expect(etichettaDisco(di('Alien').dischi[1])).toBe('▶ Riprendi «Aliens»')
+    expect(etichettaDisco(di('Paprika.2006').disco)).toBe('▶ Guarda «Paprika.2006»')
+  })
+})
+
+describe('cosa si mette sugli scaffali', () => {
+  const custodie = [
+    custodia('Alien', { titoli: ['Alien - Lo straniero'], registi: ['Ridley Scott'], attori: ['Sigourney Weaver'] }),
+    custodia('La città incantata', { scheda: 'Anime', titoli: ['Spirited Away', '千と千尋の神隠し'], registi: ['Hayao Miyazaki'] }),
+    custodia('Shōgun', { tipo: 'serie', scheda: 'Serie TV', attori: ['Hiroyuki Sanada'] }),
+    custodia('Arcane', { tipo: 'serie', scheda: 'Serie TV' }),
+  ]
+  const titoli = (filtro: Parameters<typeof filtraCustodie>[1]) => filtraCustodie(custodie, filtro).map((c) => c.titolo)
+
+  it('le schede presenti, nell’ordine della videoteca, con quante custodie', () => {
+    expect(schedeNegozio(custodie, ['Film', 'Serie TV', 'Anime', 'Cartoni'])).toEqual([
+      { nome: 'Film', quante: 1 },
+      { nome: 'Serie TV', quante: 2 },
+      { nome: 'Anime', quante: 1 },
+    ])
+    // Una scheda che la videoteca non elenca va in fondo, non sparisce.
+    expect(schedeNegozio(custodie, ['Anime']).map((c) => c.nome)).toEqual(['Anime', 'Film', 'Serie TV'])
+  })
+
+  it('una scheda sola separa le serie dai film; nessuna scheda, tutto', () => {
+    expect(titoli({ scheda: 'Serie TV', cerca: '' })).toEqual(['Shōgun', 'Arcane'])
+    expect(titoli({ scheda: 'Film', cerca: '' })).toEqual(['Alien'])
+    expect(titoli({ scheda: null, cerca: '' })).toHaveLength(4)
+  })
+
+  it('si cerca per titolo, anche originale e senza accenti, per regista e per attore', () => {
+    expect(titoli({ scheda: null, cerca: 'shogun' })).toEqual(['Shōgun'])
+    expect(titoli({ scheda: null, cerca: 'spirited' })).toEqual(['La città incantata'])
+    expect(titoli({ scheda: null, cerca: 'miyazaki' })).toEqual(['La città incantata'])
+    expect(titoli({ scheda: null, cerca: 'weaver' })).toEqual(['Alien'])
+    expect(titoli({ scheda: null, cerca: 'niente del genere' })).toEqual([])
+  })
+
+  it('scheda e ricerca insieme restringono entrambe', () => {
+    expect(titoli({ scheda: 'Film', cerca: 'sanada' })).toEqual([])
+    expect(titoli({ scheda: 'Serie TV', cerca: 'sanada' })).toEqual(['Shōgun'])
+  })
+})

@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, REPARTI, scaffaliPer, schedeNegozio, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { raccolteUtente } from '../lib/lists'
+import { logFailure } from '../lib/logFailure'
+import type { Raccolta } from '../lib/raccolte'
 import { usePersoneTitoli } from '../lib/usePersoneTitoli'
 import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
@@ -14,13 +17,16 @@ import CustodiaAperta from '../components/CustodiaAperta'
 import ScegliCartella from '../components/ScegliCartella'
 import { EmptyState, Loader } from '../components/States'
 
-// Il negozio: la videoteca come un videonoleggio in cui si entra. Gli
-// scaffali per genere, per anno, in ordine alfabetico, per regista, per
-// attore o per scheda; si sceglie cosa metterci (solo i film, solo le
-// serie…) e si cerca per titolo o per nome, come in un catalogo. Si prende
-// una custodia, la si apre e cliccando il disco parte il lettore. Gli stessi
+// Il negozio: la videoteca come un videonoleggio in cui si entra. Una corsia
+// per scheda (Film, Serie TV, Anime…), e dentro gli scaffali per genere, per
+// anno, in ordine alfabetico, per regista o per attore; i film di una saga
+// stanno in un cofanetto. Si sceglie una scheda sola, se si vuole, e si cerca
+// per titolo o per nome, come in un catalogo. Si prende una custodia, la si
+// apre e cliccando il disco parte il lettore. Gli stessi
 // video della pagina Streaming, letti allo stesso modo (useElencoVideoteca):
 // qui cambia solo come si sfogliano.
+const SEPARATORE = ' › '
+
 export default function NegozioPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -36,7 +42,15 @@ export default function NegozioPage() {
   const [scheda, setScheda] = usePersistedState<string | null>('ciak:negozio-scheda', null)
   const [cerca, setCerca] = useState('')
 
-  const composta = useMemo(() => componiVideoteca(video, archivio, info, [], vistiNelDiario), [video, archivio, info, vistiNelDiario])
+  // Le saghe fatte a mano (le «Mie liste» segnate come saga), che diventano
+  // cofanetti come quelle di TMDB.
+  const [raccolte, setRaccolte] = useState<Raccolta[]>([])
+  useEffect(() => {
+    if (!user) return
+    raccolteUtente(user.id).then(setRaccolte, logFailure('Saghe fatte a mano per il negozio'))
+  }, [user])
+
+  const composta = useMemo(() => componiVideoteca(video, archivio, info, raccolte, vistiNelDiario), [video, archivio, info, raccolte, vistiNelDiario])
   const chiavi = useMemo(() => chiaviTitoli(composta, archivio), [composta, archivio])
   const { persone, mancanti } = usePersoneTitoli(chiavi)
   const custodie = useMemo(() => custodieDaVideoteca(composta, archivio, persone), [composta, archivio, persone])
@@ -44,12 +58,15 @@ export default function NegozioPage() {
   // Una scheda che non c'è più (cartella rinominata) vale «tutto».
   const schedaValida = scheda !== null && schede.some((c) => c.nome === scheda) ? scheda : null
   const mostrate = useMemo(() => filtraCustodie(custodie, { scheda: schedaValida, cerca }), [custodie, schedaValida, cerca])
-  const scaffali = useMemo(() => scaffaliPer(mostrate, reparto, nomiGeneri), [mostrate, reparto, nomiGeneri])
-  const pianta = useMemo(() => disponiNegozio(scaffali), [scaffali])
+  const sezioni = useMemo(() => sezioniPer(mostrate, reparto, nomiGeneri, schede.map((c) => c.nome)), [mostrate, reparto, nomiGeneri, schede])
+  const pianta = useMemo(() => disponiNegozio(sezioni), [sezioni])
   const perPersona = reparto === 'regista' || reparto === 'attore'
 
-  function vaiAlReparto(nome: string) {
-    const modulo = pianta.moduli.find((m) => m.reparto === nome)
+  // «Film › Horror»: la sezione e il reparto, che da solo non basta (anche le
+  // serie hanno il loro Horror).
+  function vaiAlReparto(valore: string) {
+    const [sezione, reparto] = valore.split(SEPARATORE)
+    const modulo = moduloDi(pianta, sezione, reparto)
     if (modulo) setDestinazione((d) => ({ posa: davantiA(modulo), n: (d?.n ?? 0) + 1 }))
   }
 
@@ -145,10 +162,14 @@ export default function NegozioPage() {
           <option value="" disabled>
             Vai al reparto…
           </option>
-          {scaffali.map((s) => (
-            <option key={s.nome} value={s.nome}>
-              {s.nome} ({s.custodie.length})
-            </option>
+          {sezioni.map((z) => (
+            <optgroup key={z.nome} label={z.nome}>
+              {z.scaffali.map((s) => (
+                <option key={s.nome} value={`${z.nome}${SEPARATORE}${s.nome}`}>
+                  {s.nome} ({s.custodie.length})
+                </option>
+              ))}
+            </optgroup>
           ))}
         </select>
         <div className="ml-auto flex items-center gap-2">
@@ -187,7 +208,7 @@ export default function NegozioPage() {
           custodia={presa}
           generi={presa.generi.flatMap((g) => nomiGeneri.get(g) ?? []).slice(0, 3)}
           onChiudi={() => setPresa(null)}
-          onGuarda={(c) => navigate(`/streaming/${c.disco.videoId}`, { state: { titolo: c.disco.titoloLettore, file: c.disco.file } })}
+          onGuarda={(d) => navigate(`/streaming/${d.videoId}`, { state: { titolo: d.titoloLettore, file: d.file } })}
         />
       )}
     </div>
