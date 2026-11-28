@@ -20,6 +20,7 @@ const PublicWatchlistPage = lazy(() => import('./pages/PublicWatchlistPage'))
 const DiaryPage = lazy(() => import('./pages/DiaryPage'))
 const StreamingPage = lazy(() => import('./pages/StreamingPage'))
 const StreamingPlayerPage = lazy(() => import('./pages/StreamingPlayerPage'))
+const NegozioPage = lazy(() => import('./pages/NegozioPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const UpcomingPage = lazy(() => import('./pages/UpcomingPage'))
 const DaRecuperare = lazy(() => import('./pages/DaRecuperare'))
@@ -128,6 +129,16 @@ export default function App() {
           element={
             <RequireAuth>
               <StreamingPage />
+            </RequireAuth>
+          }
+        />
+        {/* Il negozio: la videoteca in 3D. Prima di `:fileId`, e comunque un
+            indirizzo fisso vince su uno con un parametro. */}
+        <Route
+          path="streaming/negozio"
+          element={
+            <RequireAuth>
+              <NegozioPage />
             </RequireAuth>
           }
         />

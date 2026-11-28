@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { logFailure } from '../lib/logFailure'
@@ -301,6 +301,11 @@ export default function StreamingPage() {
               />
             )}
             <ApriFilmLocale />
+            {video.length > 0 && (
+              <Link to="/streaming/negozio" className="btn-ghost">
+                🏬 Entra nel negozio
+              </Link>
+            )}
             <button onClick={() => void elenco.aggiorna()} disabled={caricando || elenco.scansione !== null} className="btn-ghost">
               🔄 Aggiorna
             </button>

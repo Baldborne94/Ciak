@@ -7,10 +7,13 @@ export default function Modal({
   title,
   onClose,
   children,
+  largo = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
+  // Per ciò che non sta in una colonna stretta (la custodia aperta del negozio).
+  largo?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   // onClose spesso è una funzione inline (cambia a ogni render del genitore):
@@ -65,7 +68,7 @@ export default function Modal({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className="w-full max-w-sm rounded-2xl border border-theatre-700 bg-theatre-900 p-5 shadow-reel focus:outline-none"
+        className={`w-full ${largo ? 'max-w-2xl' : 'max-w-sm'} rounded-2xl border border-theatre-700 bg-theatre-900 p-5 shadow-reel focus:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

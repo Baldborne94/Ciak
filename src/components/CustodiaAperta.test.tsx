@@ -1,0 +1,108 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import CustodiaAperta from './CustodiaAperta'
+import type { Custodia } from '../lib/negozio'
+
+// La custodia presa dallo scaffale: prima si apre, poi si clicca il disco. Il
+// disco non deve partire da una custodia chiusa, né due volte.
+
+function custodia(campi: Partial<Custodia> = {}, disco: Partial<Custodia['disco']> = {}): Custodia {
+  return {
+    id: 'loc-alien',
+    titolo: 'Alien',
+    anno: '1979',
+    generi: [27],
+    poster: '/alien.jpg',
+    tipo: 'film',
+    categoria: 'FILM',
+    disco: { videoId: 'loc-alien', file: 'Alien.1979.mp4', titoloLettore: 'Alien', episodio: null, stato: 'nuovo', ...disco },
+    ...campi,
+  }
+}
+
+function prendi(c = custodia()) {
+  const onGuarda = vi.fn()
+  const onChiudi = vi.fn()
+  render(<CustodiaAperta custodia={c} generi={['Horror']} onChiudi={onChiudi} onGuarda={onGuarda} />)
+  return { onGuarda, onChiudi }
+}
+
+describe('CustodiaAperta', () => {
+  it('si annuncia col titolo, e dice che film è', () => {
+    prendi()
+    const finestra = screen.getByRole('dialog', { name: 'Alien' })
+    expect(finestra).toHaveTextContent('Film · 1979 · Horror')
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca la custodia per aprirla.')
+  })
+
+  it('chiusa, il disco non si prende', async () => {
+    const { onGuarda } = prendi()
+    const disco = screen.getByRole('button', { name: '▶ Guarda «Alien»' })
+    expect(disco).toBeDisabled()
+    await userEvent.click(disco)
+    expect(onGuarda).not.toHaveBeenCalled()
+  })
+
+  it('aperta la custodia, il focus va sul disco e il disco fa partire il film', async () => {
+    const c = custodia()
+    const { onGuarda } = prendi(c)
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    const disco = screen.getByRole('button', { name: '▶ Guarda «Alien»' })
+    expect(disco).toBeEnabled()
+    expect(disco).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco per guardarlo.')
+
+    await userEvent.click(disco)
+    expect(screen.getByRole('status')).toHaveTextContent('Il disco entra nel lettore…')
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(c))
+  })
+
+  it('due clic sul disco fanno partire il film una volta sola', async () => {
+    const { onGuarda } = prendi()
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    await userEvent.dblClick(screen.getByRole('button', { name: '▶ Guarda «Alien»' }))
+    await waitFor(() => expect(onGuarda).toHaveBeenCalled())
+    expect(onGuarda).toHaveBeenCalledTimes(1)
+  })
+
+  it('chi ha chiesto meno animazioni non aspetta il disco che gira', async () => {
+    const matchMedia = vi.fn().mockReturnValue({ matches: true })
+    vi.stubGlobal('matchMedia', matchMedia)
+    try {
+      const { onGuarda } = prendi()
+      await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+      await userEvent.click(screen.getByRole('button', { name: '▶ Guarda «Alien»' }))
+      // Subito, senza attese.
+      expect(onGuarda).toHaveBeenCalledTimes(1)
+      expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('una serie dice quale episodio c’è sul disco; un film lasciato a metà si riprende', () => {
+    prendi(custodia({ titolo: 'Shōgun', tipo: 'serie' }, { episodio: 'S1E2' }))
+    expect(screen.getByRole('dialog', { name: 'Shōgun' })).toHaveTextContent('Sul disco: S1E2')
+    expect(screen.getByRole('button', { name: '▶ Guarda «Shōgun» · S1E2' })).toBeInTheDocument()
+  })
+
+  it('un film lasciato a metà lo dice, e il disco lo riprende', () => {
+    prendi(custodia({}, { stato: 'riprendi' }))
+    expect(screen.getByText('Lasciato a metà')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '▶ Riprendi «Alien»' })).toBeInTheDocument()
+  })
+
+  it('senza locandina la custodia porta il titolo', () => {
+    prendi(custodia({ poster: null }))
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toHaveTextContent('Alien')
+  })
+
+  it('si rimette sullo scaffale col pulsante e con Esc', async () => {
+    const { onChiudi } = prendi()
+    await userEvent.click(screen.getByRole('button', { name: 'Rimetti sullo scaffale' }))
+    expect(onChiudi).toHaveBeenCalledTimes(1)
+    await userEvent.keyboard('{Escape}')
+    expect(onChiudi).toHaveBeenCalledTimes(2)
+  })
+})
