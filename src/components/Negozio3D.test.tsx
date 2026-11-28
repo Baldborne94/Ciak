@@ -2,7 +2,8 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Negozio3D from './Negozio3D'
-import { davantiA, disponiNegozio, posaIniziale, trasformazioneSala, type Custodia } from '../lib/negozio'
+import { davantiA, disponiNegozio, moduloDi, posaIniziale, trasformazioneSala, type Custodia } from '../lib/negozio'
+import { custodia as custodiaDiProva } from '../lib/negozioProva'
 
 // La sala: gli scaffali coi loro cartelli e le custodie come pulsanti veri.
 // Che in 3D si veda bene lo dice il browser (e2e/negozio.spec.ts); qui ciò
@@ -10,27 +11,17 @@ import { davantiA, disponiNegozio, posaIniziale, trasformazioneSala, type Custod
 // una custodia si prende con un clic e non con un trascinamento, e che la
 // sala si ferma mentre si ha una custodia in mano.
 
-function custodia(titolo: string, campi: Partial<Custodia> = {}): Custodia {
-  return {
-    id: titolo,
-    titolo,
-    anno: '1979',
-    generi: [],
-    poster: null,
-    tipo: 'film',
-    scheda: 'Film',
-    registi: [],
-    attori: [],
-    titoli: [],
-    disco: { videoId: `loc-${titolo}`, file: `${titolo}.mp4`, titoloLettore: titolo, episodio: null, stato: 'nuovo' },
-    ...campi,
-  }
-}
+const custodia = (titolo: string, campi: Partial<Custodia> = {}) => custodiaDiProva(titolo, { anno: '1979', ...campi })
 
 const alien = custodia('Alien', { poster: '/alien.jpg' })
 const PIANTA = disponiNegozio([
-  { nome: 'Azione', custodie: Array.from({ length: 30 }, (_, i) => custodia(`Azione ${i}`)) },
-  { nome: 'Horror', custodie: [alien, custodia('Zombi', { anno: null })] },
+  {
+    nome: 'Film',
+    scaffali: [
+      { nome: 'Azione', custodie: Array.from({ length: 30 }, (_, i) => custodia(`Azione ${i}`)) },
+      { nome: 'Horror', custodie: [alien, custodia('Zombi', { anno: null })] },
+    ],
+  },
 ])
 
 function entra(props: Partial<Parameters<typeof Negozio3D>[0]> = {}) {
@@ -50,8 +41,29 @@ describe('Negozio3D', () => {
   it('ogni reparto ha il suo cartello, una volta sola anche se occupa due moduli', () => {
     entra()
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Azione', 'Horror'])
-    // Azione occupa due moduli: due scaffali, un titolo solo.
+    // Azione (cinque ripiani) occupa due moduli: due pezzi di scaffale, un titolo solo.
     expect(screen.getAllByRole('region', { name: 'Reparto Azione' })).toHaveLength(2)
+    // Horror sta sul secondo modulo, sotto l'ultimo ripiano di Azione: col suo cartellino.
+    expect(within(screen.getByRole('region', { name: 'Reparto Horror' })).getByRole('heading', { name: 'Horror' })).toBeInTheDocument()
+  })
+
+  it('sopra ogni corsia il cartello dice la sezione e cosa c’è', () => {
+    const pianta = disponiNegozio([
+      { nome: 'Film', scaffali: [{ nome: 'Azione', custodie: [custodia('Uno')] }, { nome: 'Horror', custodie: [custodia('Due')] }, { nome: 'Western', custodie: [custodia('Tre')] }] },
+      { nome: 'Anime', scaffali: [{ nome: 'Commedia', custodie: [custodia('Quattro')] }] },
+    ])
+    const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
+    // Due facce per cartello: si legge entrando e tornando.
+    const cartelli = [...container.querySelectorAll('[aria-hidden="true"]')].map((e) => e.textContent).filter((t) => t === 'FilmAzione – Western' || t === 'AnimeCommedia')
+    expect(cartelli).toEqual(['FilmAzione – Western', 'FilmAzione – Western', 'AnimeCommedia', 'AnimeCommedia'])
+  })
+
+  it('un cofanetto dice quanti film ha', () => {
+    const cofanetto = custodia('Alien Collection', { tipo: 'cofanetto' })
+    cofanetto.dischi = [cofanetto.disco, { ...cofanetto.disco, videoId: 'loc-2', titolo: 'Aliens' }]
+    const pianta = disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Horror', custodie: [cofanetto] }] }])
+    render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Alien Collection (cofanetto, 2 film)' })).toHaveTextContent('2 film')
   })
 
   it('le custodie sono pulsanti col titolo e l’anno, e con un clic si prendono', async () => {
@@ -106,7 +118,7 @@ describe('Negozio3D', () => {
   })
 
   it('«Vai al reparto» porta davanti al modulo', () => {
-    const horror = PIANTA.moduli.find((m) => m.reparto === 'Horror')!
+    const horror = moduloDi(PIANTA, 'Film', 'Horror')!
     const { rerender } = entra()
     const allIngresso = sala()
     rerender(<Negozio3D pianta={PIANTA} ingresso="genere" destinazione={{ posa: davantiA(horror), n: 1 }} inPausa={false} onScegli={() => {}} />)
@@ -115,7 +127,7 @@ describe('Negozio3D', () => {
   })
 
   it('cambiando reparto si torna all’ingresso', () => {
-    const horror = PIANTA.moduli.find((m) => m.reparto === 'Horror')!
+    const horror = moduloDi(PIANTA, 'Film', 'Horror')!
     const destinazione = { posa: davantiA(horror), n: 1 }
     const { rerender } = entra({ destinazione })
     const davanti = sala()

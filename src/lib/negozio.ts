@@ -1,160 +1,18 @@
-import type { VideotecaComposta } from './elencoVideoteca'
-import { nomeCategoria } from './fileVideo'
-import { corrispondeRicerca } from './ricercaLista'
-import type { VoceStreaming } from './streaming'
-import { episodioIniziato, prossimoDaGuardare, sigla, type GruppoSerie } from './videoteca'
-import { contaComeVisto } from './fineVisione'
+import type { Custodia } from './negozioCustodie'
 
 // Il negozio: la videoteca come una sala di videonoleggio in cui si cammina.
-// Qui c'è tutto ciò che non ha bisogno di un browser: quali custodie, in quali
-// scaffali, dove stanno gli scaffali nella sala e come ci si muove fra loro.
-// Il disegno (src/components/Negozio3D.tsx) si limita a mettere in scena.
+// Qui c'è tutto ciò che non ha bisogno di un browser: in quali scaffali vanno
+// le custodie (negozioCustodie.ts), dove stanno gli scaffali nella sala e come
+// ci si muove fra loro. Il disegno (src/components/Negozio3D.tsx) si limita a
+// mettere in scena.
 
-// ── Le custodie ─────────────────────────────────────────────────────────────
-
-export interface Custodia {
-  // La riga della videoteca: l'id del video per un film, la chiave della serie.
-  id: string
-  titolo: string
-  anno: string | null
-  generi: number[]
-  poster: string | null // percorso TMDB
-  tipo: 'film' | 'serie'
-  // La scheda della videoteca in cui sta (Film, Serie TV, Anime, Cartoni…):
-  // la cartella di primo livello, o «Film»/«Serie» per chi non le usa.
-  scheda: string
-  // Chi l'ha fatto e chi c'è dentro, per gli scaffali per regista e attore e
-  // per la ricerca. Vuoti finché il catalogo non ha risposto.
-  registi: string[]
-  attori: string[]
-  // Titolo originale e inglese: si cerca anche con quelli.
-  titoli: string[]
-  // Ciò che fa partire il disco.
-  disco: {
-    videoId: string
-    file: string
-    // Il titolo che il lettore mostra, come dalla videoteca.
-    titoloLettore: string
-    // «S1E3», per le serie: quale episodio c'è sul disco.
-    episodio: string | null
-    stato: 'nuovo' | 'riprendi' | 'visto'
-  }
-}
-
-// Iniziato e non finito, con la stessa soglia della riga del film.
-function statoFilm(voce: VoceStreaming | undefined): Custodia['disco']['stato'] {
-  if (!voce) return 'nuovo'
-  if (voce.visto_il || contaComeVisto(voce.posizione, voce.durata, voce.secondi_visti ?? 0)) return 'visto'
-  return voce.durata && voce.posizione / voce.durata > 0.02 ? 'riprendi' : 'nuovo'
-}
-
-// Sul disco di una serie c'è l'episodio che «▶ Continua» farebbe partire;
-// finita la serie, il primo, per riguardarla.
-function discoSerie(g: GruppoSerie): Custodia['disco'] {
-  const prossimo = prossimoDaGuardare(g.episodi)
-  const e = prossimo ?? g.episodi[0]
-  const s = sigla(e)
-  return {
-    videoId: e.id,
-    file: e.file,
-    titoloLettore: s ? `${g.titolo} · ${s}` : e.nome,
-    episodio: s,
-    stato: !prossimo ? 'visto' : episodioIniziato(prossimo) ? 'riprendi' : 'nuovo',
-  }
-}
-
-// Regista (o chi ha creato la serie) e primi attori di un titolo, per chiave
-// composta `${tipo}-${id}`.
-export interface Persone {
-  registi: string[]
-  attori: string[]
-}
-
-const NESSUNO: Persone = { registi: [], attori: [] }
-
-// Una custodia per film e una per serie. Le saghe in negozio non fanno
-// cartella: ogni film ha la sua custodia sullo scaffale, come in un
-// videonoleggio, e l'ordine per titolo o per anno li tiene vicini.
-export function custodieDaVideoteca(
-  composta: Pick<VideotecaComposta, 'film' | 'serieGruppi' | 'infoDi' | 'videoPerId'>,
-  archivio: Map<string, VoceStreaming>,
-  persone: Map<string, Persone> = new Map(),
-): Custodia[] {
-  const film = composta.film.map(({ riga, video }): Custodia => {
-    const voce = archivio.get(video.id)
-    const chiave = voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : ''
-    return {
-      id: riga.id,
-      titolo: riga.nome,
-      anno: riga.anno,
-      generi: riga.generi,
-      poster: voce?.poster_path ?? null,
-      tipo: 'film',
-      scheda: video.categoria ? nomeCategoria(video.categoria) : 'Film',
-      ...(persone.get(chiave) ?? NESSUNO),
-      titoli: riga.titoli,
-      disco: { videoId: video.id, file: video.name, titoloLettore: riga.nome, episodio: null, stato: statoFilm(voce) },
-    }
-  })
-  const serie = composta.serieGruppi
-    .filter((g) => g.episodi.length > 0)
-    .map((g): Custodia => {
-      const info = composta.infoDi(g.tmdb)
-      // La scheda della serie è quella dei suoi episodi.
-      const categoria = composta.videoPerId.get(g.ids[0])?.categoria
-      return {
-        id: g.chiave,
-        titolo: g.titolo,
-        anno: info.anno,
-        generi: info.generi,
-        poster: g.posterPath,
-        tipo: 'serie',
-        scheda: categoria ? nomeCategoria(categoria) : 'Serie',
-        ...(persone.get(g.tmdb) ?? NESSUNO),
-        titoli: info.titoli,
-        disco: discoSerie(g),
-      }
-    })
-  return [...film, ...serie]
-}
-
-// Le chiavi dei titoli riconosciuti (`movie-348`, `tv-126308`), per chiedere
-// al catalogo registi e attori.
-export function chiaviTitoli(composta: Pick<VideotecaComposta, 'film' | 'serieGruppi'>, archivio: Map<string, VoceStreaming>): string[] {
-  const film = composta.film.flatMap(({ video }) => {
-    const voce = archivio.get(video.id)
-    return voce?.tmdb_id && voce.media_type ? [`${voce.media_type}-${voce.tmdb_id}`] : []
-  })
-  return [...new Set([...film, ...composta.serieGruppi.map((g) => g.tmdb).filter(Boolean)])].sort()
-}
-
-// ── Cosa si mette sugli scaffali ────────────────────────────────────────────
-
-// Le schede presenti, con quante custodie ciascuna: nell'ordine della
-// videoteca (`ordine`, da schedeCategorie), poi le altre.
-export function schedeNegozio(custodie: Custodia[], ordine: string[] = []): { nome: string; quante: number }[] {
-  const conta = new Map<string, number>()
-  for (const c of custodie) conta.set(c.scheda, (conta.get(c.scheda) ?? 0) + 1)
-  const posto = (n: string) => (ordine.includes(n) ? ordine.indexOf(n) : ordine.length)
-  return [...conta.entries()].map(([nome, quante]) => ({ nome, quante })).sort((a, b) => posto(a.nome) - posto(b.nome) || a.nome.localeCompare(b.nome, 'it'))
-}
-
-// Solo una scheda (null = tutte), e solo ciò che risponde alla ricerca: per
-// titolo, anche originale, e per nome di regista o attore, come si cercherebbe
-// in un catalogo.
-export function filtraCustodie(custodie: Custodia[], { scheda, cerca }: { scheda: string | null; cerca: string }): Custodia[] {
-  return custodie.filter((c) => (scheda === null || c.scheda === scheda) && corrispondeRicerca(cerca, [c.titolo, ...c.titoli, ...c.registi, ...c.attori]))
-}
-
-// Ciò che dice il disco: riprendere, guardare o riguardare, e quale episodio.
-export function etichettaDisco(c: Custodia): string {
-  const verbo = c.disco.stato === 'riprendi' ? 'Riprendi' : c.disco.stato === 'visto' ? 'Riguarda' : 'Guarda'
-  return `▶ ${verbo} «${c.titolo}»${c.disco.episodio ? ` · ${c.disco.episodio}` : ''}`
-}
+export * from './negozioCustodie'
 
 // ── Gli scaffali ────────────────────────────────────────────────────────────
 
-export type Reparto = 'genere' | 'decennio' | 'alfabeto' | 'regista' | 'attore' | 'tipo'
+// Come si dividono gli scaffali dentro ogni corsia. Le corsie sono sempre le
+// schede della videoteca (Film, Serie TV, Anime…): vedi sezioniPer.
+export type Reparto = 'genere' | 'decennio' | 'alfabeto' | 'regista' | 'attore'
 
 export const REPARTI: { value: Reparto; label: string }[] = [
   { value: 'genere', label: 'Genere' },
@@ -162,7 +20,6 @@ export const REPARTI: { value: Reparto; label: string }[] = [
   { value: 'alfabeto', label: 'A–Z' },
   { value: 'regista', label: 'Regista' },
   { value: 'attore', label: 'Attore' },
-  { value: 'tipo', label: 'Categoria' },
 ]
 
 export interface Scaffale {
@@ -172,10 +29,10 @@ export interface Scaffale {
 
 const perTitolo = (a: Custodia, b: Custodia) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true, sensitivity: 'base' })
 const perAnno = (a: Custodia, b: Custodia) => (a.anno ?? '9999').localeCompare(b.anno ?? '9999') || perTitolo(a, b)
-// I film prima delle serie, dentro lo stesso scaffale: mescolati, una serie
-// in mezzo ai film si scambia per un film.
-const filmPrima = (ordine: (a: Custodia, b: Custodia) => number) => (a: Custodia, b: Custodia) =>
-  (a.tipo === 'serie' ? 1 : 0) - (b.tipo === 'serie' ? 1 : 0) || ordine(a, b)
+// I film (e i cofanetti) prima delle serie, dentro lo stesso scaffale:
+// mescolati, una serie in mezzo ai film si scambia per un film.
+const serieDopo = (a: Custodia, b: Custodia) => (a.tipo === 'serie' ? 1 : 0) - (b.tipo === 'serie' ? 1 : 0)
+const filmPrima = (ordine: (a: Custodia, b: Custodia) => number) => (a: Custodia, b: Custodia) => serieDopo(a, b) || ordine(a, b)
 
 // «Anni '80» fino al Novecento, «Anni 2010» dopo: come lo si dice.
 export function decennio(anno: string | null): string | null {
@@ -202,9 +59,10 @@ function iniziale(titolo: string): string {
 export const SCAFFALI_PERSONE = 24
 
 // Gli scaffali per regista o per attore. Ha uno scaffale suo chi ha almeno
-// due titoli in videoteca, i più presenti per primi; un titolo sta sotto
-// ognuno dei suoi (un film con due attori noti si trova cercando l'uno o
-// l'altro, come in una ricerca). Tutto il resto va in «Altri…», per nome.
+// due titoli in videoteca (i più presenti, se sono più del tetto), in ordine
+// alfabetico come in un negozio; un titolo sta sotto ognuno dei suoi (un film
+// con due attori noti si trova cercando l'uno o l'altro, come in una
+// ricerca). Tutto il resto va in «Altri…», in fondo, per nome.
 function scaffaliPerPersona(custodie: Custodia[], reparto: 'regista' | 'attore'): Scaffale[] {
   const di = (c: Custodia) => (reparto === 'regista' ? c.registi : c.attori)
   const conta = new Map<string, number>()
@@ -214,13 +72,14 @@ function scaffaliPerPersona(custodie: Custodia[], reparto: 'regista' | 'attore')
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'))
     .slice(0, SCAFFALI_PERSONE)
     .map(([nome]) => nome)
+    .sort((a, b) => a.localeCompare(b, 'it'))
   const scaffali: Scaffale[] = scelti.map((nome) => ({ nome, custodie: custodie.filter((c) => di(c).includes(nome)).sort(filmPrima(perAnno)) }))
   const altri = custodie.filter((c) => !di(c).some((p) => scelti.includes(p)))
   if (altri.length > 0) {
     const primo = (c: Custodia) => di(c)[0] ?? '￿'
     scaffali.push({
       nome: reparto === 'regista' ? 'Altri registi' : 'Altri attori',
-      custodie: altri.sort((a, b) => (a.tipo === 'serie' ? 1 : 0) - (b.tipo === 'serie' ? 1 : 0) || primo(a).localeCompare(primo(b), 'it') || perAnno(a, b)),
+      custodie: altri.sort((a, b) => serieDopo(a, b) || primo(a).localeCompare(primo(b), 'it') || perAnno(a, b)),
     })
   }
   return scaffali
@@ -239,8 +98,7 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
       const g = c.generi.find((id) => nomiGeneri.has(id))
       metti(g !== undefined ? (nomiGeneri.get(g) as string) : SENZA, c)
     } else if (reparto === 'decennio') metti(decennio(c.anno) ?? SENZA, c)
-    else if (reparto === 'alfabeto') metti(iniziale(c.titolo), c)
-    else metti(c.scheda, c)
+    else metti(iniziale(c.titolo), c)
   }
   const scaffali = [...gruppi.entries()].map(([nome, suoi]) => ({
     nome,
@@ -255,6 +113,32 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
     // Le novità all'ingresso: per anno, i decenni più recenti prima.
     return reparto === 'decennio' ? anni(b).localeCompare(anni(a)) : a.nome.localeCompare(b.nome, 'it')
   })
+}
+
+// Una corsia per scheda della videoteca (Film, Serie TV, Anime, Cartoni…),
+// nell'ordine della videoteca, e dentro ognuna gli scaffali del reparto
+// scelto: così le serie non stanno in mezzo ai film, e un anime si cerca fra
+// gli anime.
+export interface Sezione {
+  nome: string
+  scaffali: Scaffale[]
+}
+
+export function sezioniPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: Map<number, string>, ordine: string[] = []): Sezione[] {
+  const per = new Map<string, Custodia[]>()
+  for (const c of custodie) per.set(c.scheda, [...(per.get(c.scheda) ?? []), c])
+  const posto = (n: string) => (ordine.includes(n) ? ordine.indexOf(n) : ordine.length)
+  return [...per.entries()]
+    .sort(([a], [b]) => posto(a) - posto(b) || a.localeCompare(b, 'it'))
+    .map(([nome, suoi]) => ({ nome, scaffali: scaffaliPer(suoi, reparto, nomiGeneri) }))
+}
+
+// Come si dice in breve cosa c'è in una corsia: «A – H», «Azione – Horror».
+// L'elenco intero non ci sta su un cartello, e coi primi quattro e «…» le
+// lettere sembravano mancare.
+export function intervallo(nomi: string[]): string {
+  if (nomi.length <= 2) return nomi.join(' · ')
+  return `${nomi[0]} – ${nomi[nomi.length - 1]}`
 }
 
 // ── La sala ─────────────────────────────────────────────────────────────────
@@ -287,12 +171,21 @@ export const ALTEZZA_MODULO = MISURE.base + MISURE.ripiani * MISURE.ripiano + MI
 // Da qui un modulo si vede tutto, dal ripiano più basso al cartello.
 const DISTANZA_SGUARDO = 400
 
+// Un pezzo di scaffale su un modulo: le custodie di un reparto, ripiano per
+// ripiano. Un modulo ne tiene uno o più: gli scaffali piccoli (un regista con
+// due film) ne dividono uno, ognuno sul suo ripiano col suo cartellino,
+// invece di lasciarne vuoti tre quarti.
+export interface Blocco {
+  reparto: string
+  // Il primo pezzo del reparto porta il nome; quelli dopo lo ripetono.
+  primo: boolean
+  righe: Custodia[][]
+}
+
 export interface Modulo {
   chiave: string
-  reparto: string
-  // Il primo modulo del reparto porta il cartello grande; gli altri lo ripetono.
-  primo: boolean
-  custodie: Custodia[]
+  sezione: string
+  blocchi: Blocco[]
   // Il centro della faccia, sul pavimento, e da che parte guarda: 1 verso
   // destra (x crescente), -1 verso sinistra. Le gondole corrono dall'ingresso
   // al fondo, quindi le loro facce guardano le corsie ai lati.
@@ -308,15 +201,50 @@ export interface Rettangolo {
   z1: number
 }
 
-export interface Gondola extends Rettangolo {
-  // I reparti che ospita, per il cartello appeso in testa alla gondola.
+// Una corsia, fra due gondole: è di una sezione sola, e il cartello appeso
+// all'ingresso dice quale e cosa c'è.
+export interface Corsia {
+  x: number
+  sezione: string
   reparti: string[]
 }
 
 export interface Pianta {
   moduli: Modulo[]
-  gondole: Gondola[]
+  gondole: Rettangolo[]
+  corsie: Corsia[]
   stanza: Rettangolo
+}
+
+// Le custodie di una sezione nei moduli, ripiano per ripiano. Ogni reparto
+// comincia su un ripiano nuovo; se non ci sta in quello che resta del modulo
+// ma ci starebbe in uno intero, comincia sul modulo dopo, invece di spezzarsi
+// in due per poche custodie. Un reparto più lungo di un modulo continua sul
+// successivo.
+export function riempiModuli(scaffali: Scaffale[]): Blocco[][] {
+  const R = MISURE.ripiani
+  const moduli: Blocco[][] = []
+  let usati: number = R
+  for (const s of scaffali) {
+    const righe = Array.from({ length: Math.max(1, Math.ceil(s.custodie.length / MISURE.colonne)) }, (_, i) => s.custodie.slice(i * MISURE.colonne, (i + 1) * MISURE.colonne))
+    if (righe.length <= R && R - usati < righe.length) usati = R
+    let primo = true
+    for (const riga of righe) {
+      if (usati === R) {
+        moduli.push([])
+        usati = 0
+      }
+      const qui = moduli[moduli.length - 1]
+      const ultimo = qui[qui.length - 1]
+      if (ultimo && ultimo.reparto === s.nome && !primo) ultimo.righe.push(riga)
+      else {
+        qui.push({ reparto: s.nome, primo, righe: [riga] })
+        primo = false
+      }
+      usati++
+    }
+  }
+  return moduli
 }
 
 // Le gondole stanno una accanto all'altra e corrono dall'ingresso verso il
@@ -324,61 +252,72 @@ export interface Pianta {
 // due lati, come in un videonoleggio. Messe di traverso, dall'ingresso si
 // vedeva un muro di copertine e nient'altro.
 //
-// Ogni reparto comincia su un modulo nuovo, così il suo cartello è suo; un
-// reparto lungo continua sul modulo alla destra di chi lo guarda. Si
-// riempiono prima le facce che danno sulle corsie fra due gondole, da
-// sinistra, e per ultime le due che guardano le pareti: chi entra si trova
-// gli scaffali su tutti e due i lati, non una gondola piena e una vuota. Con
-// pochi titoli le gondole si accorciano, per lo stesso motivo.
-export function disponiNegozio(scaffali: Scaffale[]): Pianta {
-  const blocchi = scaffali.flatMap((s) => {
-    const n = Math.max(1, Math.ceil(s.custodie.length / PER_MODULO))
-    return Array.from({ length: n }, (_, i) => ({ reparto: s.nome, primo: i === 0, custodie: s.custodie.slice(i * PER_MODULO, (i + 1) * PER_MODULO) }))
-  })
+// Ogni sezione (Film, Serie TV…) ha le sue corsie: comincia su una corsia
+// nuova, e una sezione lunga ne prende più d'una. In una corsia si legge come
+// si cammina: il lato sinistro dall'ingresso verso il fondo, poi il destro
+// tornando indietro. Con pochi titoli le gondole si accorciano, perché non ci
+// sia una corsia piena accanto a una vuota.
+export function disponiNegozio(sezioni: Sezione[]): Pianta {
   const M = MISURE
-  const perLato = Math.min(M.moduliPerLato, Math.max(1, Math.ceil(blocchi.length / 2)))
+  const perSezione = sezioni.map((s) => ({ nome: s.nome, moduli: riempiModuli(s.scaffali) })).filter((s) => s.moduli.length > 0)
+  const perLato = Math.min(M.moduliPerLato, Math.max(1, ...perSezione.map((s) => Math.ceil(s.moduli.length / 2))))
   const lunghezza = perLato * LARGHEZZA_MODULO + (perLato - 1) * M.stacco
-  const facce = Math.ceil(blocchi.length / perLato)
-  // Almeno due gondole: con una sola non c'è una corsia in cui entrare.
-  const quante = Math.max(2, Math.ceil(facce / 2))
-  const xGondola = (g: number) => (g - (quante - 1) / 2) * (M.profondita + M.corridoio)
+  // Le corsie, sezione dopo sezione: ognuna tiene due lati di moduli.
+  const corsieDi = perSezione.flatMap((s) =>
+    Array.from({ length: Math.ceil(s.moduli.length / (2 * perLato)) }, (_, i) => ({ sezione: s.nome, moduli: s.moduli.slice(i * 2 * perLato, (i + 1) * 2 * perLato) })),
+  )
+  const quanteCorsie = Math.max(1, corsieDi.length)
+  // Una gondola in più delle corsie: ogni corsia ne ha una per lato.
+  const quante = quanteCorsie + 1
+  const passo = M.profondita + M.corridoio
+  const xGondola = (g: number) => (g - (quante - 1) / 2) * passo
   const zTesta = -M.ingresso
-  // Le facce nell'ordine in cui si riempiono: (gondola, verso). Prima quelle
-  // interne, poi la prima a sinistra e l'ultima a destra.
-  const interne = Array.from({ length: 2 * quante - 2 }, (_, i) => ({ gondola: Math.floor((i + 1) / 2), verso: (i % 2 === 0 ? 1 : -1) as 1 | -1 }))
-  const ordine = [...interne, { gondola: 0, verso: -1 as const }, { gondola: quante - 1, verso: 1 as const }]
-  const repartiDi = Array.from({ length: quante }, () => new Set<string>())
-  const moduli = blocchi.map((b, i): Modulo => {
-    const { gondola, verso } = ordine[Math.floor(i / perLato)]
-    const dallaTesta = LARGHEZZA_MODULO / 2 + (i % perLato) * (LARGHEZZA_MODULO + M.stacco)
-    repartiDi[gondola].add(b.reparto)
+  const moduli: Modulo[] = []
+  const corsie: Corsia[] = corsieDi.map((c, i) => {
+    c.moduli.forEach((blocchi, j) => {
+      // A sinistra (la gondola i, faccia verso destra) dall'ingresso in fondo;
+      // a destra (la gondola i + 1, faccia verso sinistra) dal fondo in qua:
+      // chi la guarda ha il fondo alla sua sinistra, e legge sempre da sinistra.
+      const sinistra = j < perLato
+      const posto = sinistra ? j : j - perLato
+      const verso: 1 | -1 = sinistra ? 1 : -1
+      const dallaTesta = LARGHEZZA_MODULO / 2 + posto * (LARGHEZZA_MODULO + M.stacco)
+      moduli.push({
+        chiave: `${i}-${j}`,
+        sezione: c.sezione,
+        blocchi,
+        x: xGondola(sinistra ? i : i + 1) + (verso * M.profondita) / 2,
+        z: sinistra ? zTesta - dallaTesta : zTesta - lunghezza + dallaTesta,
+        verso,
+      })
+    })
     return {
-      chiave: `${i}-${b.reparto}`,
-      reparto: b.reparto,
-      primo: b.primo,
-      custodie: b.custodie,
-      x: xGondola(gondola) + (verso * M.profondita) / 2,
-      // Chi guarda una faccia rivolta a destra ha l'ingresso alla sua
-      // sinistra: lì si legge dalla testa verso il fondo. Sull'altra faccia è
-      // il contrario, e si parte dal fondo: così si legge sempre da sinistra.
-      z: verso === 1 ? zTesta - dallaTesta : zTesta - lunghezza + dallaTesta,
-      verso,
+      x: (xGondola(i) + xGondola(i + 1)) / 2,
+      sezione: c.sezione,
+      reparti: [...new Set(c.moduli.flatMap((m) => m.map((b) => b.reparto)))],
     }
   })
-  const gondole = Array.from({ length: quante }, (_, g): Gondola => ({
+  const gondole = Array.from({ length: quante }, (_, g): Rettangolo => ({
     x0: xGondola(g) - M.profondita / 2,
     x1: xGondola(g) + M.profondita / 2,
     z0: zTesta - lunghezza,
     z1: zTesta,
-    reparti: [...repartiDi[g]],
   }))
   const stanza = {
-    x0: xGondola(0) - M.profondita / 2 - M.corridoio,
-    x1: xGondola(quante - 1) + M.profondita / 2 + M.corridoio,
+    // Ai lati, fra la prima e l'ultima gondola e la parete, mezzo corridoio:
+    // lì non c'è niente da guardare, si passa soltanto.
+    x0: xGondola(0) - M.profondita / 2 - M.corridoio / 2,
+    x1: xGondola(quante - 1) + M.profondita / 2 + M.corridoio / 2,
     z0: zTesta - lunghezza - M.fondo,
     z1: M.ingresso,
   }
-  return { moduli, gondole, stanza }
+  return { moduli, gondole, corsie, stanza }
+}
+
+// Il modulo dove comincia un reparto di una sezione: è dove porta «Vai al
+// reparto».
+export function moduloDi(pianta: Pianta, sezione: string, reparto: string): Modulo | undefined {
+  return pianta.moduli.find((m) => m.sezione === sezione && m.blocchi.some((b) => b.reparto === reparto && b.primo))
 }
 
 // ── Camminare ───────────────────────────────────────────────────────────────
@@ -406,13 +345,11 @@ export const ROTAZIONE = 1.9 // radianti al secondo
 const RAGGIO = 35 // nessuno cammina col naso nello scaffale
 export const INCLINAZIONE_MAX = 0.6
 
-// Si entra davanti alla corsia più vicina al centro, guardandola per il
-// lungo: la prima cosa che si vede sono gli scaffali che si allontanano.
+// Si entra davanti alla prima corsia, guardandola per il lungo: la prima
+// cosa che si vede sono gli scaffali che si allontanano, e i cartelli delle
+// altre corsie a destra.
 export function posaIniziale(pianta: Pianta): Posa {
-  const centri = pianta.gondole.map((g) => (g.x0 + g.x1) / 2)
-  const corsie = centri.slice(1).map((c, i) => (c + centri[i]) / 2)
-  const x = corsie.length > 0 ? corsie.reduce((m, c) => (Math.abs(c) < Math.abs(m) ? c : m)) : 0
-  return { x, z: pianta.stanza.z1 - 140, direzione: 0, inclinazione: 0 }
+  return { x: pianta.corsie[0]?.x ?? 0, z: pianta.stanza.z1 - 140, direzione: 0, inclinazione: 0 }
 }
 
 function dentro(x: number, z: number, r: Rettangolo, margine: number) {

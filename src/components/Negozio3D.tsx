@@ -1,6 +1,6 @@
 import { memo, type CSSProperties, type FocusEvent } from 'react'
 import { posterUrl } from '../lib/tmdb'
-import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, type Custodia, type Modulo, type Pianta, type Posa } from '../lib/negozio'
+import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, intervallo, type Blocco, type Custodia, type Modulo, type Pianta, type Posa } from '../lib/negozio'
 import { useCamminata } from '../lib/useCamminata'
 
 // La sala del videonoleggio, in 3D col CSS: ogni parete, scaffale e custodia
@@ -130,26 +130,27 @@ export default function Negozio3D({
               <div style={{ ...piano(gx, alto / 2, g.z0, spesso, alto, { y: 180 }), backfaceVisibility: 'hidden', background: 'linear-gradient(#3b3349, #2a2435)' }} />
               <div style={{ ...piano(g.x1, alto / 2, gz, lungo, alto, { y: 90 }), backfaceVisibility: 'hidden', background: '#221c2b' }} />
               <div style={{ ...piano(g.x0, alto / 2, gz, lungo, alto, { y: -90 }), backfaceVisibility: 'hidden', background: '#221c2b' }} />
-              {g.reparti.length > 0 &&
-                [0, 180].map((y) => (
-                  <p
-                    key={y}
-                    className="flex items-center justify-center rounded-md border-2 border-projector/70 bg-black/85 px-3 text-center font-display text-projector"
-                    style={{
-                      ...piano(gx, ALTEZZA_MODULO + 70, g.z1 - 20, 300, 90, { y }),
-                      backfaceVisibility: 'hidden',
-                      fontSize: g.reparti.length > 2 ? 24 : 34,
-                      lineHeight: 1.05,
-                      letterSpacing: '0.06em',
-                    }}
-                  >
-                    {g.reparti.slice(0, 4).join(' · ')}
-                    {g.reparti.length > 4 ? ' …' : ''}
-                  </p>
-                ))}
             </div>
           )
         })}
+
+        {/* Il cartello appeso all'ingresso di ogni corsia: la sezione, e cosa
+            c'è dentro. Ha due facce: si legge entrando e tornando indietro. */}
+        {pianta.corsie.map((c, i) =>
+          [0, 180].map((y) => (
+            <div
+              key={`${i}-${y}`}
+              aria-hidden="true"
+              className="flex flex-col items-center justify-center rounded-md border-2 border-projector/70 bg-black/85 px-3 text-center font-display text-projector"
+              style={{ ...piano(c.x, ALTEZZA_MODULO + 90, pianta.gondole[0].z1 - 20, 380, 120, { y }), backfaceVisibility: 'hidden', lineHeight: 1.05, letterSpacing: '0.06em' }}
+            >
+              <span style={{ fontSize: 46 }}>{c.sezione}</span>
+              <span className="text-zinc-200" style={{ fontSize: 26 }}>
+                {intervallo(c.reparti)}
+              </span>
+            </div>
+          )),
+        )}
 
         {pianta.moduli.map((m) => (
           <ModuloScaffale key={m.chiave} modulo={m} onScegli={onScegli} onFocus={segui} />
@@ -215,12 +216,15 @@ const ModuloScaffale = memo(function ModuloScaffale({
   onScegli: (c: Custodia) => void
   onFocus: (m: Modulo, e: FocusEvent) => void
 }) {
-  const ripiani = Array.from({ length: MISURE.ripiani }, (_, r) => m.custodie.slice(r * MISURE.colonne, (r + 1) * MISURE.colonne))
+  // Un modulo con un reparto solo lo dice nel cartello grande; con più reparti
+  // il cartello li elenca, e ognuno ha il suo cartellino sul ripiano dove
+  // comincia.
+  const solo = m.blocchi.length === 1 ? m.blocchi[0] : null
+  const vuoti = MISURE.ripiani - m.blocchi.reduce((n, b) => n + b.righe.length, 0)
   // Un soffio davanti alla faccia della gondola, per non contendersi lo stesso piano.
   const posto = piano(m.x + m.verso, ALTEZZA_MODULO / 2, m.z, u(LARGHEZZA_MODULO), u(ALTEZZA_MODULO), { y: m.verso * 90 })
   return (
-    <section
-      aria-label={`Reparto ${m.reparto}`}
+    <div
       onFocus={(e) => onFocus(m, e)}
       className="flex flex-col"
       style={{
@@ -233,56 +237,96 @@ const ModuloScaffale = memo(function ModuloScaffale({
         background: `linear-gradient(#15111c, #2d2638 55%) 0 ${u(MISURE.insegna)}px / 100% ${u(MISURE.ripiano)}px repeat-y, #1c1724`,
       }}
     >
-      {/* Il cartello: grande sul primo modulo del reparto, ripetuto sugli altri. */}
       <div
         className="flex shrink-0 items-center justify-center overflow-hidden bg-curtain-dark font-display text-projector"
-        style={{ height: u(MISURE.insegna), fontSize: u(34), letterSpacing: '0.08em', boxShadow: `inset 0 -${u(3)}px 0 rgb(var(--colour-projector) / 0.6)` }}
+        style={{ height: u(MISURE.insegna), fontSize: u(solo ? 34 : 24), letterSpacing: '0.08em', boxShadow: `inset 0 -${u(3)}px 0 rgb(var(--colour-projector) / 0.6)` }}
       >
-        {m.primo ? <h2 className="truncate px-4">{m.reparto}</h2> : <span aria-hidden="true" className="truncate px-4 opacity-80">{m.reparto}</span>}
+        {solo?.primo ? (
+          <h2 className="truncate px-4">{solo.reparto}</h2>
+        ) : (
+          <span aria-hidden="true" className="truncate px-4 opacity-80">
+            {solo ? solo.reparto : intervallo(m.blocchi.map((b) => b.reparto))}
+          </span>
+        )}
       </div>
-      {ripiani.map((fila, r) => (
-        <div key={r} className="relative shrink-0" style={{ height: u(MISURE.ripiano), transformStyle: 'preserve-3d' }}>
-          {/* Le custodie, appoggiate sul bordo del ripiano. */}
-          <div
-            className="absolute inset-0 flex items-end border-[#72667f]"
-            style={{
-              backfaceVisibility: 'hidden',
-              transform: `translateZ(${u(SPORGENZA)}px)`,
-              ...FERMO_NEL_DISEGNO,
-              borderBottomWidth: u(5),
-              gap: u(MISURE.passo - MISURE.custodiaL),
-              padding: `0 ${u(MISURE.bordo + (MISURE.passo - MISURE.custodiaL) / 2)}px ${u(1)}px`,
-            }}
-          >
-            {fila.map((c) => (
-              <CopertinaSulloScaffale key={c.id} custodia={c} onScegli={onScegli} />
-            ))}
-          </div>
-          {/* Il ripiano che sporge. */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-x-0 bottom-0"
-            style={{ height: u(SPORGENZA), transformOrigin: '50% 100%', transform: 'rotateX(-90deg)', background: '#5b5069', ...FERMO_NEL_DISEGNO }}
-          />
-        </div>
+      {m.blocchi.map((b) => (
+        <PezzoDiScaffale key={b.reparto} blocco={b} cartellino={!solo} onScegli={onScegli} />
+      ))}
+      {Array.from({ length: vuoti }, (_, i) => (
+        <Ripiano key={`vuoto-${i}`} fila={[]} onScegli={onScegli} />
       ))}
       <div aria-hidden="true" className="shrink-0 bg-[#1c1724]" style={{ height: u(MISURE.base) }} />
-    </section>
+    </div>
   )
 })
 
+// Un reparto sul modulo: i suoi ripiani, e, se il modulo è condiviso, il
+// cartellino col nome sul primo, come i divisori dei negozi.
+function PezzoDiScaffale({ blocco: b, cartellino, onScegli }: { blocco: Blocco; cartellino: boolean; onScegli: (c: Custodia) => void }) {
+  return (
+    <section aria-label={`Reparto ${b.reparto}`} className="relative shrink-0" style={{ transformStyle: 'preserve-3d' }}>
+      {b.righe.map((fila, r) => (
+        <Ripiano key={r} fila={fila} onScegli={onScegli} />
+      ))}
+      {cartellino && (
+        <div
+          className="absolute left-0 top-0 max-w-[70%] truncate rounded-br-md bg-curtain-dark px-3 font-display text-projector"
+          style={{ fontSize: u(13), lineHeight: `${u(16)}px`, letterSpacing: '0.06em', transform: `translateZ(${u(SPORGENZA) + 1}px)`, backfaceVisibility: 'hidden' }}
+        >
+          {b.primo ? <h2>{b.reparto}</h2> : <span aria-hidden="true">{b.reparto}</span>}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Ripiano({ fila, onScegli }: { fila: Custodia[]; onScegli: (c: Custodia) => void }) {
+  return (
+    <div className="relative shrink-0" style={{ height: u(MISURE.ripiano), transformStyle: 'preserve-3d' }}>
+      {/* Le custodie, appoggiate sul bordo del ripiano. */}
+      <div
+        className="absolute inset-0 flex items-end border-[#72667f]"
+        style={{
+          backfaceVisibility: 'hidden',
+          transform: `translateZ(${u(SPORGENZA)}px)`,
+          ...FERMO_NEL_DISEGNO,
+          borderBottomWidth: u(5),
+          gap: u(MISURE.passo - MISURE.custodiaL),
+          padding: `0 ${u(MISURE.bordo + (MISURE.passo - MISURE.custodiaL) / 2)}px ${u(1)}px`,
+        }}
+      >
+        {fila.map((c) => (
+          <CopertinaSulloScaffale key={c.id} custodia={c} onScegli={onScegli} />
+        ))}
+      </div>
+      {/* Il ripiano che sporge. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0"
+        style={{ height: u(SPORGENZA), transformOrigin: '50% 100%', transform: 'rotateX(-90deg)', background: '#5b5069', ...FERMO_NEL_DISEGNO }}
+      />
+    </div>
+  )
+}
+
 function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Custodia; onScegli: (c: Custodia) => void }) {
-  const url = posterUrl(c.poster, 'w185')
+  const url = c.copertina ?? posterUrl(c.poster, 'w185')
+  const cofanetto = c.tipo === 'cofanetto'
   return (
     <button
       type="button"
-      aria-label={`${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
+      aria-label={cofanetto ? `${c.titolo} (cofanetto, ${c.dischi.length} film)` : `${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
       title={c.titolo}
       // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
       data-custodia=""
       onClick={() => onScegli(c)}
       className="relative shrink-0 overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector transition-transform hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
-      style={{ width: u(MISURE.custodiaL), height: u(MISURE.custodiaA) }}
+      style={{
+        width: u(MISURE.custodiaL),
+        height: u(MISURE.custodiaA),
+        // Un cofanetto è più spesso: si vedono i dorsi delle custodie dietro.
+        boxShadow: cofanetto ? '3px -3px 0 #3f3f46, 6px -6px 0 #27272a, 8px 8px 10px rgba(0,0,0,0.6)' : undefined,
+      }}
     >
       {url ? (
         <img src={url} alt="" draggable={false} className="h-full w-full object-cover" />
@@ -292,6 +336,7 @@ function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Custodia;
         </span>
       )}
       {c.tipo === 'serie' && <span className="absolute inset-x-0 top-0 bg-curtain/90 text-xs font-bold uppercase tracking-wider text-white">Serie</span>}
+      {cofanetto && <span className="absolute inset-x-0 top-0 bg-projector/90 text-xs font-bold uppercase tracking-wider text-black">{c.dischi.length} film</span>}
       {c.disco.stato === 'visto' && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1 text-sm text-emerald-300">✓</span>}
     </button>
   )

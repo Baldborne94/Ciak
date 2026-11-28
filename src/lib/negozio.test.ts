@@ -1,74 +1,31 @@
 import { describe, it, expect } from 'vitest'
-import { componiVideoteca } from './elencoVideoteca'
-import type { VideoFile } from './fileVideo'
-import type { InfoTitoli } from './useInfoTitoli'
-import type { VoceStreaming } from './streaming'
 import {
   LARGHEZZA_MODULO,
   MISURE,
-  PER_MODULO,
   SCAFFALI_PERSONE,
   ammorbidisci,
-  chiaviTitoli,
-  custodieDaVideoteca,
-  filtraCustodie,
-  schedeNegozio,
   davantiA,
   decennio,
   disponiNegozio,
-  etichettaDisco,
   guarda,
+  intervallo,
+  moduloDi,
   muovi,
   posaIniziale,
+  riempiModuli,
   scaffaliPer,
+  sezioniPer,
   trasformazioneSala,
   INCLINAZIONE_MAX,
-  type Custodia,
+  type Scaffale,
+  type Sezione,
 } from './negozio'
+import { custodia } from './negozioProva'
 
-// Il negozio senza il browser: quali custodie finiscono sugli scaffali, come
-// si dividono i reparti, dove stanno le gondole e come ci si cammina in mezzo
-// senza attraversarle. Che la sala si disegni lo prova e2e/negozio.spec.ts.
-
-function video(id: string, name: string, extra: Partial<VideoFile> = {}): VideoFile {
-  return { id, name, size: 1, mimeType: 'video/mp4', cartella: null, ...extra }
-}
-
-function voce(id: string, campi: Partial<VoceStreaming>): VoceStreaming {
-  return {
-    drive_file_id: id,
-    nome_file: null,
-    tmdb_id: null,
-    media_type: null,
-    titolo: null,
-    poster_path: null,
-    stagione: null,
-    episodio: null,
-    abbinato_a_mano: false,
-    posizione: 0,
-    durata: null,
-    secondi_visti: 0,
-    visto_il: null,
-    ...campi,
-  }
-}
-
-function custodia(titolo: string, campi: Partial<Custodia> = {}): Custodia {
-  return {
-    id: titolo,
-    titolo,
-    anno: null,
-    generi: [],
-    poster: null,
-    tipo: 'film',
-    scheda: 'Film',
-    registi: [],
-    attori: [],
-    titoli: [],
-    disco: { videoId: `loc-${titolo}`, file: `${titolo}.mp4`, titoloLettore: titolo, episodio: null, stato: 'nuovo' },
-    ...campi,
-  }
-}
+// Il negozio senza il browser: come si dividono corsie e scaffali, dove
+// stanno le gondole e come ci si cammina in mezzo senza attraversarle. Le
+// custodie stanno in negozioCustodie.test.ts; che la sala si disegni lo prova
+// e2e/negozio.spec.ts.
 
 const GENERI = new Map([
   [27, 'Horror'],
@@ -76,93 +33,9 @@ const GENERI = new Map([
   [35, 'Commedia'],
 ])
 
-describe('custodieDaVideoteca', () => {
-  const saga = { id: 8091, name: 'Alien', posterPath: '/alien.jpg' }
-  const mostrati = [
-    video('loc-a1', 'Alien.1979.mp4', { categoria: 'FILM' }),
-    video('loc-a2', 'Aliens.1986.mp4', { categoria: 'FILM' }),
-    video('loc-p', 'Paprika.2006.mp4', { categoria: 'ANIME' }),
-    video('loc-s1', 'Shogun S01E01.mp4', { categoria: 'SERIE TV' }),
-    video('loc-s2', 'Shogun S01E02.mp4', { categoria: 'SERIE TV' }),
-    video('loc-s3', 'Shogun S01E03.mp4', { categoria: 'SERIE TV' }),
-  ]
-  const episodio = (id: string, n: number, campi: Partial<VoceStreaming> = {}) =>
-    [id, voce(id, { tmdb_id: 126308, media_type: 'tv', titolo: 'Shōgun', poster_path: '/shogun.jpg', stagione: 1, episodio: n, ...campi })] as const
-  const archivio = new Map([
-    ['loc-a1', voce('loc-a1', { tmdb_id: 348, media_type: 'movie', titolo: 'Alien', poster_path: '/a1.jpg', visto_il: '2026-01-01T00:00:00Z' })],
-    ['loc-a2', voce('loc-a2', { tmdb_id: 679, media_type: 'movie', titolo: 'Aliens', poster_path: '/a2.jpg', posizione: 3000, durata: 8000, secondi_visti: 3000 })],
-    episodio('loc-s1', 1, { visto_il: '2026-02-01T00:00:00Z', updated_at: '2026-02-01T00:00:00Z' }),
-    episodio('loc-s2', 2),
-    episodio('loc-s3', 3),
-  ])
-  const info: InfoTitoli = {
-    anni: new Map([['movie-348', '1979'], ['movie-679', '1986'], ['tv-126308', '2024']]),
-    generi: new Map([['movie-348', [27, 28]], ['movie-679', [28]], ['tv-126308', [18]]]),
-    titoli: new Map([['movie-348', ['Alien - Lo straniero']]]),
-    saghe: new Map([['movie-348', saga], ['movie-679', saga]]),
-  }
-  const persone = new Map([
-    ['movie-348', { registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt'] }],
-    ['tv-126308', { registi: ['Rachel Kondo'], attori: ['Hiroyuki Sanada'] }],
-  ])
-  const composta = componiVideoteca(mostrati, archivio, info, [])
-  const custodie = custodieDaVideoteca(composta, archivio, persone)
-  const di = (titolo: string) => custodie.find((c) => c.titolo === titolo) as Custodia
-
-  it('i film di una saga hanno ognuno la sua custodia, non una cartella', () => {
-    expect(custodie.map((c) => c.titolo).sort()).toEqual(['Alien', 'Aliens', 'Paprika.2006', 'Shōgun'])
-    expect(di('Alien')).toMatchObject({ tipo: 'film', anno: '1979', generi: [27, 28], poster: '/a1.jpg' })
-  })
-
-  it('il disco di un film fa partire il suo file, e sa se è visto o lasciato a metà', () => {
-    expect(di('Alien').disco).toMatchObject({ videoId: 'loc-a1', file: 'Alien.1979.mp4', titoloLettore: 'Alien', stato: 'visto' })
-    expect(di('Aliens').disco.stato).toBe('riprendi')
-    expect(di('Paprika.2006').disco.stato).toBe('nuovo')
-  })
-
-  it('una serie è una custodia sola, col prossimo episodio sul disco', () => {
-    const shogun = di('Shōgun')
-    expect(shogun).toMatchObject({ tipo: 'serie', anno: '2024', poster: '/shogun.jpg' })
-    expect(shogun.disco).toMatchObject({ videoId: 'loc-s2', episodio: 'S1E2', titoloLettore: 'Shōgun · S1E2', stato: 'nuovo' })
-  })
-
-  it('finita la serie, sul disco torna il primo episodio, da riguardare', () => {
-    const tutti = new Map([...archivio].map(([id, v]) => [id, v.media_type === 'tv' ? { ...v, visto_il: '2026-03-01T00:00:00Z' } : v]))
-    const finita = custodieDaVideoteca(componiVideoteca(mostrati, tutti, info, []), tutti).find((c) => c.tipo === 'serie') as Custodia
-    expect(finita.disco).toMatchObject({ videoId: 'loc-s1', episodio: 'S1E1', stato: 'visto' })
-    expect(etichettaDisco(finita)).toBe('▶ Riguarda «Shōgun» · S1E1')
-  })
-
-  it('ogni custodia sa in che scheda della videoteca sta: la serie, quella dei suoi episodi', () => {
-    expect(custodie.map((c) => [c.titolo, c.scheda]).sort()).toEqual([
-      ['Alien', 'Film'],
-      ['Aliens', 'Film'],
-      ['Paprika.2006', 'Anime'],
-      ['Shōgun', 'Serie TV'],
-    ])
-    // Senza cartelle di categoria restano «Film» e «Serie».
-    const senza = mostrati.map((v) => ({ ...v, categoria: null }))
-    const sciolte = custodieDaVideoteca(componiVideoteca(senza, archivio, info, []), archivio)
-    expect([...new Set(sciolte.map((c) => c.scheda))].sort()).toEqual(['Film', 'Serie'])
-  })
-
-  it('porta regista, attori e titoli originali, quando il catalogo li ha dati', () => {
-    expect(di('Alien')).toMatchObject({ registi: ['Ridley Scott'], attori: ['Sigourney Weaver', 'Tom Skerritt'], titoli: ['Alien - Lo straniero'] })
-    expect(di('Shōgun')).toMatchObject({ registi: ['Rachel Kondo'], attori: ['Hiroyuki Sanada'] })
-    // Chi non è ancora arrivato (o non è riconosciuto) resta senza nomi, non senza custodia.
-    expect(di('Aliens')).toMatchObject({ registi: [], attori: [] })
-    expect(di('Paprika.2006')).toMatchObject({ registi: [], attori: [] })
-  })
-
-  it('le chiavi da chiedere al catalogo: una per titolo riconosciuto, film e serie', () => {
-    expect(chiaviTitoli(composta, archivio)).toEqual(['movie-348', 'movie-679', 'tv-126308'])
-  })
-
-  it('il disco dice cosa farà', () => {
-    expect(etichettaDisco(di('Aliens'))).toBe('▶ Riprendi «Aliens»')
-    expect(etichettaDisco(di('Paprika.2006'))).toBe('▶ Guarda «Paprika.2006»')
-  })
-})
+const tanti = (n: number, prefisso: string) => Array.from({ length: n }, (_, i) => custodia(`${prefisso} ${i}`))
+const scaffale = (nome: string, n: number): Scaffale => ({ nome, custodie: tanti(n, nome) })
+const sezione = (nome: string, ...scaffali: Scaffale[]): Sezione => ({ nome, scaffali })
 
 describe('scaffaliPer', () => {
   const custodie = [
@@ -172,8 +45,8 @@ describe('scaffaliPer', () => {
     custodia('Èra glaciale', { anno: '2002', generi: [35] }),
     custodia('2001: Odissea nello spazio', { anno: '1968', generi: [999] }),
     custodia('Senza niente'),
-    custodia('Shōgun', { anno: '2024', tipo: 'serie', scheda: 'Serie TV', generi: [28] }),
-    custodia('Paprika', { anno: '2006', scheda: 'Anime' }),
+    custodia('Shōgun', { anno: '2024', tipo: 'serie', generi: [28] }),
+    custodia('Paprika', { anno: '2006' }),
   ]
   const nomi = (reparto: Parameters<typeof scaffaliPer>[1]) => scaffaliPer(custodie, reparto, GENERI).map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)
 
@@ -203,19 +76,14 @@ describe('scaffaliPer', () => {
     expect(nomi('alfabeto')).toEqual(['A: Alien, Aliens', 'E: Èra glaciale', 'P: Paprika', 'S: Senza niente, Shōgun', 'Z: Zombi', '#: 2001: Odissea nello spazio'])
   })
 
-  it('per categoria: le schede della videoteca', () => {
-    expect(nomi('tipo')).toEqual(['Anime: Paprika', 'Film: 2001: Odissea nello spazio, Alien, Aliens, Èra glaciale, Senza niente, Zombi', 'Serie TV: Shōgun'])
-  })
-
-  it('nello stesso scaffale i film vengono prima delle serie, ognuno nel suo ordine', () => {
+  it('nello stesso scaffale i film (e i cofanetti) vengono prima delle serie, ognuno nel suo ordine', () => {
     const misti = [
       custodia('Zeta', { generi: [27] }),
       custodia('Alfa (serie)', { generi: [27], tipo: 'serie', anno: '1990' }),
-      custodia('Beta', { generi: [27], anno: '2001' }),
+      custodia('Beta', { generi: [27], anno: '2001', tipo: 'cofanetto' }),
       custodia('Omega (serie)', { generi: [27], tipo: 'serie', anno: '1985' }),
     ]
     expect(scaffaliPer(misti, 'genere', GENERI)[0].custodie.map((c) => c.titolo)).toEqual(['Beta', 'Zeta', 'Alfa (serie)', 'Omega (serie)'])
-    // Per anno, lo stesso: prima i film in ordine d'anno, poi le serie.
     const anni90 = [custodia('Film 99', { anno: '1999' }), custodia('Serie 91', { anno: '1991', tipo: 'serie' }), custodia('Film 93', { anno: '1993' })]
     expect(scaffaliPer(anni90, 'decennio', GENERI)[0].custodie.map((c) => c.titolo)).toEqual(['Film 93', 'Film 99', 'Serie 91'])
   })
@@ -242,12 +110,12 @@ describe('scaffali per regista e per attore', () => {
   it('ha uno scaffale suo chi ha almeno due titoli, in ordine d’anno; gli altri stanno insieme, per nome del regista', () => {
     expect(nomi('regista')).toEqual([
       'Ridley Scott: Alien, Blade Runner',
-      // Andrew Davis, James Cameron, poi la serie (Rachel Kondo), e in fondo chi non ha regista.
+      // Andrew Davis, James Cameron, poi chi non ha regista, e la serie in fondo.
       'Altri registi: Il fuggitivo, Aliens, Sconosciuto, Shōgun',
     ])
   })
 
-  it('per attore un titolo sta sotto ognuno dei suoi attori che ha uno scaffale, come in una ricerca', () => {
+  it('per attore un titolo sta sotto ognuno dei suoi attori che ha uno scaffale, e gli scaffali sono in ordine alfabetico', () => {
     expect(nomi('attore')).toEqual([
       'Harrison Ford: Blade Runner, Il fuggitivo',
       'Sigourney Weaver: Alien, Aliens',
@@ -255,18 +123,18 @@ describe('scaffali per regista e per attore', () => {
     ])
   })
 
-  it('i più presenti per primi, e mai più scaffali del tetto: gli altri finiscono fra gli «Altri»', () => {
-    const tanti = Array.from({ length: SCAFFALI_PERSONE + 3 }, (_, i) => [
-      custodia(`A${i}`, { registi: [`Regista ${String(i).padStart(2, '0')}`] }),
-      custodia(`B${i}`, { registi: [`Regista ${String(i).padStart(2, '0')}`] }),
-    ]).flat()
-    const conTre = [...tanti, custodia('C', { registi: ['Regista 20'] })]
-    const scaffali = scaffaliPer(conTre, 'regista', GENERI)
+  it('oltre il tetto restano i più presenti, ma sugli scaffali vanno in ordine alfabetico', () => {
+    const nome = (i: number) => `Regista ${String(i).padStart(2, '0')}`
+    const coppie = Array.from({ length: SCAFFALI_PERSONE + 3 }, (_, i) => [custodia(`A${i}`, { registi: [nome(i)] }), custodia(`B${i}`, { registi: [nome(i)] })]).flat()
+    // L'ultimo ha tre titoli: è il più presente, e resta anche se è l'ultimo per nome.
+    const conTre = [...coppie, custodia('C', { registi: [nome(SCAFFALI_PERSONE + 2)] })]
+    const scaffali = scaffaliPer(conTre, 'regista', GENERI).map((s) => s.nome)
     expect(scaffali).toHaveLength(SCAFFALI_PERSONE + 1)
-    expect(scaffali[0].nome).toBe('Regista 20')
-    expect(scaffali[scaffali.length - 1].nome).toBe('Altri registi')
+    expect(scaffali).toContain(nome(SCAFFALI_PERSONE + 2))
+    expect(scaffali.slice(0, -1)).toEqual([...scaffali.slice(0, -1)].sort((a, b) => a.localeCompare(b, 'it')))
+    expect(scaffali[scaffali.length - 1]).toBe('Altri registi')
     // Nessun titolo perso: chi resta fuori dal tetto è fra gli altri.
-    expect(scaffali.flatMap((s) => s.custodie)).toHaveLength(conTre.length)
+    expect(scaffaliPer(conTre, 'regista', GENERI).flatMap((s) => s.custodie)).toHaveLength(conTre.length)
   })
 
   it('finché il catalogo non ha risposto, tutto sta fra gli «Altri» invece di sparire', () => {
@@ -274,133 +142,110 @@ describe('scaffali per regista e per attore', () => {
   })
 })
 
-describe('cosa si mette sugli scaffali', () => {
-  const custodie = [
-    custodia('Alien', { titoli: ['Alien - Lo straniero'], registi: ['Ridley Scott'], attori: ['Sigourney Weaver'] }),
-    custodia('La città incantata', { scheda: 'Anime', titoli: ['Spirited Away', '千と千尋の神隠し'], registi: ['Hayao Miyazaki'] }),
-    custodia('Shōgun', { tipo: 'serie', scheda: 'Serie TV', attori: ['Hiroyuki Sanada'] }),
-    custodia('Arcane', { tipo: 'serie', scheda: 'Serie TV' }),
-  ]
-  const titoli = (filtro: Parameters<typeof filtraCustodie>[1]) => filtraCustodie(custodie, filtro).map((c) => c.titolo)
-
-  it('le schede presenti, nell’ordine della videoteca, con quante custodie', () => {
-    expect(schedeNegozio(custodie, ['Film', 'Serie TV', 'Anime', 'Cartoni'])).toEqual([
-      { nome: 'Film', quante: 1 },
-      { nome: 'Serie TV', quante: 2 },
-      { nome: 'Anime', quante: 1 },
-    ])
-    // Una scheda che la videoteca non elenca va in fondo, non sparisce.
-    expect(schedeNegozio(custodie, ['Anime']).map((c) => c.nome)).toEqual(['Anime', 'Film', 'Serie TV'])
+describe('sezioniPer', () => {
+  it('una corsia per scheda, nell’ordine della videoteca, e dentro gli scaffali del reparto', () => {
+    const custodie = [
+      custodia('Shōgun', { scheda: 'Serie TV', generi: [28] }),
+      custodia('Alien', { generi: [27] }),
+      custodia('Paprika', { scheda: 'Anime', generi: [35] }),
+      custodia('Akira', { scheda: 'Anime', generi: [28] }),
+      custodia('Aliens', { generi: [28] }),
+    ]
+    const sezioni = sezioniPer(custodie, 'genere', GENERI, ['Film', 'Serie TV', 'Anime'])
+    expect(sezioni.map((s) => `${s.nome}: ${s.scaffali.map((c) => c.nome).join(', ')}`)).toEqual(['Film: Azione, Horror', 'Serie TV: Azione', 'Anime: Azione, Commedia'])
   })
 
-  it('una scheda sola separa le serie dai film; nessuna scheda, tutto', () => {
-    expect(titoli({ scheda: 'Serie TV', cerca: '' })).toEqual(['Shōgun', 'Arcane'])
-    expect(titoli({ scheda: 'Film', cerca: '' })).toEqual(['Alien'])
-    expect(titoli({ scheda: null, cerca: '' })).toHaveLength(4)
+  it('un cartello dice in breve cosa c’è: il primo e l’ultimo', () => {
+    expect(intervallo(['A', 'B', 'C', 'H'])).toBe('A – H')
+    expect(intervallo(['Azione', 'Horror'])).toBe('Azione · Horror')
+    expect(intervallo(['Horror'])).toBe('Horror')
+  })
+})
+
+describe('riempiModuli', () => {
+  const forma = (moduli: ReturnType<typeof riempiModuli>) => moduli.map((m) => m.map((b) => `${b.reparto}${b.primo ? '' : '…'}×${b.righe.length}`).join(' + '))
+
+  it('gli scaffali piccoli dividono un modulo, ognuno sui suoi ripiani', () => {
+    expect(forma(riempiModuli([scaffale('Scott', 2), scaffale('Cameron', 7), scaffale('Fincher', 3)]))).toEqual(['Scott×1 + Cameron×2 + Fincher×1'])
   })
 
-  it('si cerca per titolo, anche originale e senza accenti, per regista e per attore', () => {
-    expect(titoli({ scheda: null, cerca: 'shogun' })).toEqual(['Shōgun'])
-    expect(titoli({ scheda: null, cerca: 'spirited' })).toEqual(['La città incantata'])
-    expect(titoli({ scheda: null, cerca: 'miyazaki' })).toEqual(['La città incantata'])
-    expect(titoli({ scheda: null, cerca: 'weaver' })).toEqual(['Alien'])
-    expect(titoli({ scheda: null, cerca: 'niente del genere' })).toEqual([])
+  it('uno scaffale che non ci sta in quello che resta comincia sul modulo dopo, invece di spezzarsi', () => {
+    // Azione: 3 ripiani; Horror: 2. Nel primo modulo ne resta uno: Horror va nel secondo.
+    expect(forma(riempiModuli([scaffale('Azione', 18), scaffale('Horror', 12)]))).toEqual(['Azione×3', 'Horror×2'])
   })
 
-  it('scheda e ricerca insieme restringono entrambe', () => {
-    expect(titoli({ scheda: 'Film', cerca: 'sanada' })).toEqual([])
-    expect(titoli({ scheda: 'Serie TV', cerca: 'sanada' })).toEqual(['Shōgun'])
+  it('uno scaffale più lungo di un modulo continua nel successivo, e lì il nome si ripete', () => {
+    expect(forma(riempiModuli([scaffale('Commedia', 6), scaffale('Dramma', 40)]))).toEqual(['Commedia×1 + Dramma×3', 'Dramma…×4'])
+  })
+
+  it('nessuna custodia persa né doppia, e mai più ripiani di quelli del modulo', () => {
+    const scaffali = [scaffale('A', 1), scaffale('B', 25), scaffale('C', 13), scaffale('D', 6), scaffale('E', 49)]
+    const moduli = riempiModuli(scaffali)
+    const tutte = moduli.flatMap((m) => m.flatMap((b) => b.righe.flat()))
+    expect(tutte).toHaveLength(scaffali.reduce((n, s) => n + s.custodie.length, 0))
+    expect(new Set(tutte.map((c) => c.id)).size).toBe(tutte.length)
+    for (const m of moduli) expect(m.reduce((n, b) => n + b.righe.length, 0)).toBeLessThanOrEqual(MISURE.ripiani)
   })
 })
 
 describe('disponiNegozio', () => {
-  const tanti = (n: number, prefisso: string) => Array.from({ length: n }, (_, i) => custodia(`${prefisso} ${i}`))
+  // Un modulo per scaffale: ogni scaffale riempie i suoi quattro ripiani.
+  const pieni = (prefisso: string, n: number) => Array.from({ length: n }, (_, i) => scaffale(`${prefisso}${i}`, 24))
 
-  it('ogni reparto comincia su un modulo suo, e uno lungo continua sul modulo accanto', () => {
-    const pianta = disponiNegozio([
-      { nome: 'Azione', custodie: tanti(PER_MODULO + 3, 'A') },
-      { nome: 'Horror', custodie: tanti(2, 'H') },
-    ])
-    expect(pianta.moduli.map((m) => [m.reparto, m.primo, m.custodie.length])).toEqual([
-      ['Azione', true, PER_MODULO],
-      ['Azione', false, 3],
-      ['Horror', true, 2],
-    ])
-    // Nessuna custodia persa né doppia.
-    expect(pianta.moduli.flatMap((m) => m.custodie.map((c) => c.titolo))).toHaveLength(PER_MODULO + 5)
-  })
-
-  const reparti = (n: number) => Array.from({ length: n }, (_, i) => ({ nome: `R${i}`, custodie: tanti(1, `R${i}`) }))
-  const centro = (g: { x0: number; x1: number }) => (g.x0 + g.x1) / 2
-
-  it('le gondole corrono dall’ingresso verso il fondo, e sono almeno due: in mezzo c’è la corsia', () => {
-    const pianta = disponiNegozio(reparti(1))
+  it('le gondole corrono dall’ingresso verso il fondo; con una corsia sola sono due, ai suoi lati', () => {
+    const pianta = disponiNegozio([sezione('Film', scaffale('Horror', 2))])
     expect(pianta.gondole).toHaveLength(2)
+    expect(pianta.corsie).toHaveLength(1)
     for (const g of pianta.gondole) expect(g.z1 - g.z0).toBeGreaterThan(g.x1 - g.x0)
     expect(pianta.gondole[1].x0 - pianta.gondole[0].x1).toBe(MISURE.corridoio)
   })
 
-  it('si riempiono prima i due lati della corsia in mezzo: entrando ci sono scaffali da una parte e dall’altra', () => {
-    const [sinistra, destra] = disponiNegozio(reparti(2)).moduli
-    // Il primo sta sulla gondola di sinistra e guarda a destra, verso la
-    // corsia; il secondo gli sta di fronte.
-    expect([sinistra.verso, destra.verso]).toEqual([1, -1])
-    expect(destra.x - sinistra.x).toBe(MISURE.corridoio)
-    expect(destra.z).toBe(sinistra.z)
+  it('ogni sezione ha le sue corsie, col cartello che dice cosa c’è', () => {
+    const pianta = disponiNegozio([sezione('Film', scaffale('Azione', 30), scaffale('Horror', 3)), sezione('Serie TV', scaffale('Dramma', 4))])
+    expect(pianta.corsie.map((c) => [c.sezione, c.reparti])).toEqual([
+      ['Film', ['Azione', 'Horror']],
+      ['Serie TV', ['Dramma']],
+    ])
+    // Una corsia fra ogni due gondole.
+    expect(pianta.gondole).toHaveLength(3)
+    // Nessun modulo di una sezione nella corsia di un'altra.
+    for (const m of pianta.moduli) {
+      const corsia = pianta.corsie.reduce((vicina, c) => (Math.abs(c.x - m.x) < Math.abs(vicina.x - m.x) ? c : vicina))
+      expect(corsia.sezione, `modulo ${m.chiave}`).toBe(m.sezione)
+    }
+  })
+
+  it('in una corsia si legge come si cammina: a sinistra verso il fondo, poi a destra tornando', () => {
+    const pianta = disponiNegozio([sezione('Film', ...pieni('R', 8))])
+    const [corsia] = pianta.corsie
+    const reparto = (m: (typeof pianta.moduli)[number]) => m.blocchi[0].reparto
+    const sinistra = pianta.moduli.filter((m) => m.x < corsia.x)
+    const destra = pianta.moduli.filter((m) => m.x > corsia.x)
+    // A sinistra guardano a destra, verso la corsia; dall'ingresso al fondo.
+    expect(sinistra.every((m) => m.verso === 1)).toBe(true)
+    expect([...sinistra].sort((a, b) => b.z - a.z).map(reparto)).toEqual(['R0', 'R1', 'R2', 'R3'])
+    // A destra dal fondo all'ingresso: chi li guarda ha il fondo a sinistra.
+    expect(destra.every((m) => m.verso === -1)).toBe(true)
+    expect([...destra].sort((a, b) => a.z - b.z).map(reparto)).toEqual(['R4', 'R5', 'R6', 'R7'])
   })
 
   it('con pochi titoli le gondole sono corte; piene, hanno al massimo quattro moduli per lato', () => {
-    const corta = disponiNegozio(reparti(4))
+    const corta = disponiNegozio([sezione('Film', ...pieni('R', 4))])
     expect(corta.gondole[0].z1 - corta.gondole[0].z0).toBe(2 * LARGHEZZA_MODULO + MISURE.stacco)
-    const piena = disponiNegozio(reparti(9))
-    expect(piena.gondole).toHaveLength(2)
-    expect(piena.moduli.map((m) => m.verso)).toEqual([1, 1, 1, 1, -1, -1, -1, -1, -1])
-    // Finita la corsia in mezzo, il nono va sul lato che guarda la parete di sinistra.
-    expect(piena.moduli[8].x).toBe(piena.gondole[0].x0)
-    expect(piena.moduli[4].x).toBe(piena.gondole[1].x0)
-  })
-
-  it('finite le corsie, si aggiunge una gondola a destra', () => {
-    const pianta = disponiNegozio(reparti(4 * MISURE.moduliPerLato + 1))
-    expect(pianta.gondole).toHaveLength(3)
-    // Le facce interne, da sinistra: quattro in tutto; la quinta è la prima che guarda una parete.
-    const facce = [0, 4, 8, 12, 16].map((i) => pianta.moduli[i])
-    expect(facce.map((m) => [pianta.gondole.findIndex((g) => m.x === g.x0 || m.x === g.x1), m.verso])).toEqual([
-      [0, 1],
-      [1, -1],
-      [1, 1],
-      [2, -1],
-      [0, -1],
-    ])
-  })
-
-  it('un reparto lungo continua sul modulo alla destra di chi lo guarda', () => {
-    const pianta = disponiNegozio(reparti(8))
-    const [a, b] = pianta.moduli // guardano a destra: chi li guarda ha l'ingresso a sinistra
-    expect(a.z - b.z).toBe(LARGHEZZA_MODULO + MISURE.stacco)
-    const [c, d] = pianta.moduli.slice(4) // guardano a sinistra: l'ingresso è a destra
-    expect(d.z - c.z).toBe(LARGHEZZA_MODULO + MISURE.stacco)
-  })
-
-  it('il cartello di una gondola dice i reparti che ospita', () => {
-    const pianta = disponiNegozio([
-      { nome: 'Azione', custodie: tanti(PER_MODULO + 1, 'A') },
-      { nome: 'Horror', custodie: tanti(1, 'H') },
-      { nome: 'Western', custodie: tanti(1, 'W') },
-    ])
-    // Quattro moduli, due per lato: Azione a sinistra della corsia, gli altri a destra.
-    expect(pianta.gondole.map((g) => g.reparti)).toEqual([['Azione'], ['Horror', 'Western']])
+    const lunga = disponiNegozio([sezione('Film', ...pieni('R', 9))])
+    expect(lunga.gondole[0].z1 - lunga.gondole[0].z0).toBe(4 * LARGHEZZA_MODULO + 3 * MISURE.stacco)
+    // Nove moduli: una corsia piena e una seconda per il nono.
+    expect(lunga.corsie).toHaveLength(2)
   })
 
   it('i moduli stanno sulle facce delle gondole, e le gondole dentro la stanza', () => {
-    const pianta = disponiNegozio(Array.from({ length: 11 }, (_, i) => ({ nome: `R${i}`, custodie: tanti(30, `R${i}`) })))
+    const pianta = disponiNegozio([sezione('Film', ...pieni('F', 11)), sezione('Anime', scaffale('Azione', 3))])
     for (const m of pianta.moduli) {
       const g = pianta.gondole.find((g) => m.x === (m.verso === 1 ? g.x1 : g.x0))
       expect(g, `modulo ${m.chiave}`).toBeDefined()
       expect(m.z - LARGHEZZA_MODULO / 2).toBeGreaterThanOrEqual(g!.z0)
       expect(m.z + LARGHEZZA_MODULO / 2).toBeLessThanOrEqual(g!.z1)
     }
-    // Due moduli non stanno mai nello stesso posto.
     expect(new Set(pianta.moduli.map((m) => `${m.x}/${m.z}/${m.verso}`)).size).toBe(pianta.moduli.length)
     for (const g of pianta.gondole) {
       expect(g.x0).toBeGreaterThan(pianta.stanza.x0)
@@ -410,15 +255,19 @@ describe('disponiNegozio', () => {
     }
   })
 
-  it('si entra davanti a una corsia, non contro la testa di una gondola', () => {
-    for (const n of [1, 9, 17, 30, 50]) {
-      const pianta = disponiNegozio(reparti(n))
-      const p = posaIniziale(pianta)
-      expect(pianta.gondole.some((g) => p.x > g.x0 - 100 && p.x < g.x1 + 100), `${n} reparti`).toBe(false)
-      // La corsia più vicina al centro della sala.
-      expect(Math.abs(p.x)).toBeLessThanOrEqual((MISURE.corridoio + MISURE.profondita) / 2)
-      expect(Math.abs(p.x - centro(pianta.gondole[0]))).toBeGreaterThan(0)
-    }
+  it('si entra davanti alla prima corsia, guardandola per il lungo', () => {
+    const pianta = disponiNegozio([sezione('Film', ...pieni('F', 9)), sezione('Serie TV', scaffale('Dramma', 4))])
+    const p = posaIniziale(pianta)
+    expect(p.x).toBe(pianta.corsie[0].x)
+    expect(p.direzione).toBe(0)
+    expect(pianta.gondole.some((g) => p.x > g.x0 - 100 && p.x < g.x1 + 100)).toBe(false)
+  })
+
+  it('«Vai al reparto» trova il modulo dove il reparto comincia, nella sua sezione', () => {
+    const pianta = disponiNegozio([sezione('Film', scaffale('Horror', 30)), sezione('Serie TV', scaffale('Horror', 2))])
+    expect(moduloDi(pianta, 'Film', 'Horror')?.sezione).toBe('Film')
+    expect(moduloDi(pianta, 'Serie TV', 'Horror')?.sezione).toBe('Serie TV')
+    expect(moduloDi(pianta, 'Anime', 'Horror')).toBeUndefined()
   })
 
   it('un negozio senza titoli ha comunque una stanza in cui stare', () => {
@@ -431,7 +280,8 @@ describe('disponiNegozio', () => {
 })
 
 describe('camminare nel negozio', () => {
-  const pianta = disponiNegozio(Array.from({ length: 9 }, (_, i) => ({ nome: `R${i}`, custodie: [custodia(`T${i}`)] })))
+  // Una corsia sola, piena: due gondole lunghe, ai lati.
+  const pianta = disponiNegozio([sezione('Film', ...Array.from({ length: 8 }, (_, i) => scaffale(`R${i}`, 24)))])
   const fermo = { avanti: 0, lato: 0, gira: 0 }
   // Tanti passi da un decimo di secondo.
   const cammina = (da: ReturnType<typeof posaIniziale>, comandi: Partial<typeof fermo> & { corsa?: boolean }, secondi: number) => {
@@ -450,9 +300,9 @@ describe('camminare nel negozio', () => {
 
   it('girati a destra, avanti porta a destra; il passo di lato non gira', () => {
     const p = { ...posaIniziale(pianta), direzione: Math.PI / 2 }
-    expect(cammina(p, { avanti: 1 }, 0.5).x).toBeGreaterThan(p.x)
-    const diLato = cammina(posaIniziale(pianta), { lato: 1 }, 0.5)
-    expect(diLato.x).toBeGreaterThan(0)
+    expect(cammina(p, { avanti: 1 }, 0.3).x).toBeGreaterThan(p.x)
+    const diLato = cammina(posaIniziale(pianta), { lato: 1 }, 0.3)
+    expect(diLato.x).toBeGreaterThan(posaIniziale(pianta).x)
     expect(diLato.direzione).toBe(0)
   })
 
@@ -535,8 +385,7 @@ describe('camminare nel negozio', () => {
       expect(p.z).toBe(m.z)
       // Davanti alla faccia, non dietro; e in un punto dove si può stare.
       expect(Math.sign(p.x - m.x)).toBe(m.verso)
-      // Chi guarda una faccia rivolta a destra guarda a sinistra, e viceversa:
-      // un passo avanti avvicina allo scaffale.
+      // Un passo avanti avvicina allo scaffale.
       const avanti = muovi(p, { ...fermo, avanti: 1 }, 0.1, pianta)
       expect(Math.abs(avanti.x - m.x), `davanti a ${m.chiave} un passo avanti avvicina`).toBeLessThan(Math.abs(p.x - m.x))
       expect(avanti.z).toBeCloseTo(p.z)

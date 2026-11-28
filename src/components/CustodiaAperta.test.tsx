@@ -1,28 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CustodiaAperta from './CustodiaAperta'
-import type { Custodia } from '../lib/negozio'
+import type { Custodia, Disco } from '../lib/negozio'
+import { custodia as custodiaDiProva } from '../lib/negozioProva'
 
 // La custodia presa dallo scaffale: prima si apre, poi si clicca il disco. Il
 // disco non deve partire da una custodia chiusa, né due volte.
 
-function custodia(campi: Partial<Custodia> = {}, disco: Partial<Custodia['disco']> = {}): Custodia {
-  return {
-    id: 'loc-alien',
-    titolo: 'Alien',
-    anno: '1979',
-    generi: [27],
-    poster: '/alien.jpg',
-    tipo: 'film',
-    scheda: 'Film',
-    registi: [],
-    attori: [],
-    titoli: [],
-    disco: { videoId: 'loc-alien', file: 'Alien.1979.mp4', titoloLettore: 'Alien', episodio: null, stato: 'nuovo', ...disco },
-    ...campi,
-  }
-}
+const custodia = (campi: Partial<Custodia> = {}, disco: Partial<Disco> = {}) =>
+  custodiaDiProva('Alien', { id: 'loc-alien', anno: '1979', generi: [27], poster: '/alien.jpg', ...campi }, { videoId: 'loc-alien', file: 'Alien.1979.mp4', ...disco })
 
 function prendi(c = custodia()) {
   const onGuarda = vi.fn()
@@ -58,7 +45,7 @@ describe('CustodiaAperta', () => {
 
     await userEvent.click(disco)
     expect(screen.getByRole('status')).toHaveTextContent('Il disco entra nel lettore…')
-    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(c))
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(c.disco))
   })
 
   it('due clic sul disco fanno partire il film una volta sola', async () => {
@@ -85,7 +72,7 @@ describe('CustodiaAperta', () => {
   })
 
   it('una serie dice quale episodio c’è sul disco; un film lasciato a metà si riprende', () => {
-    prendi(custodia({ titolo: 'Shōgun', tipo: 'serie' }, { episodio: 'S1E2' }))
+    prendi(custodia({ titolo: 'Shōgun', tipo: 'serie' }, { titolo: 'Shōgun', episodio: 'S1E2' }))
     expect(screen.getByRole('dialog', { name: 'Shōgun' })).toHaveTextContent('Sul disco: S1E2')
     expect(screen.getByRole('button', { name: '▶ Guarda «Shōgun» · S1E2' })).toBeInTheDocument()
   })
@@ -108,6 +95,28 @@ describe('CustodiaAperta', () => {
   it('senza regista né attori non lascia righe vuote', () => {
     prendi()
     expect(screen.getByRole('dialog')).not.toHaveTextContent(/Regia di|Con /)
+  })
+
+  it('un cofanetto ha un disco per film, e si guarda quello che si sceglie', async () => {
+    const dischi: Disco[] = [
+      { videoId: 'loc-a1', file: 'Alien.mp4', titoloLettore: 'Alien', titolo: 'Alien', anno: '1979', episodio: null, stato: 'visto', poster: '/a1.jpg' },
+      { videoId: 'loc-a2', file: 'Aliens.mp4', titoloLettore: 'Aliens', titolo: 'Aliens', anno: '1986', episodio: null, stato: 'nuovo', poster: null },
+      { videoId: 'loc-a3', file: 'Alien3.mp4', titoloLettore: 'Alien³', titolo: 'Alien³', anno: '1992', episodio: null, stato: 'nuovo', poster: '/a3.jpg' },
+    ]
+    const { onGuarda } = prendi(custodia({ id: 'saga-8091', titolo: 'Alien', tipo: 'cofanetto', dischi, disco: dischi[1] }))
+    const finestra = screen.getByRole('dialog', { name: 'Alien' })
+    expect(finestra).toHaveTextContent('Cofanetto · 3 film · 1979–1992')
+    // L'elenco dei film, coi visti.
+    expect(within(finestra).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Alien · 1979 · ✓ Visto', 'Aliens · 1986', 'Alien³ · 1992'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco del film da guardare.')
+    // Il focus va sul primo film non ancora visto.
+    expect(screen.getByRole('button', { name: '▶ Guarda «Aliens»' })).toHaveFocus()
+    // Ma si può scegliere un altro disco.
+    await userEvent.click(screen.getByRole('button', { name: '▶ Riguarda «Alien»' }))
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[0]))
+    expect(onGuarda).toHaveBeenCalledTimes(1)
   })
 
   it('senza locandina la custodia porta il titolo', () => {
