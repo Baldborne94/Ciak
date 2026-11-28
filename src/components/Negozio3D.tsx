@@ -1,59 +1,21 @@
-import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
+import { memo, type CSSProperties, type FocusEvent } from 'react'
 import { posterUrl } from '../lib/tmdb'
-import {
-  ALTEZZA_MODULO,
-  LARGHEZZA_MODULO,
-  MISURE,
-  davantiA,
-  guarda,
-  muovi,
-  posaIniziale,
-  trasformazioneSala,
-  type Comandi,
-  type Custodia,
-  type Modulo,
-  type Pianta,
-  type Posa,
-} from '../lib/negozio'
+import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, type Custodia, type Modulo, type Pianta, type Posa } from '../lib/negozio'
+import { useCamminata } from '../lib/useCamminata'
 
 // La sala del videonoleggio, in 3D col CSS: ogni parete, scaffale e custodia
 // è un elemento della pagina girato nello spazio, non un disegno su un
 // canvas. Costa meno di una libreria 3D, e soprattutto le custodie restano
 // pulsanti veri: si cliccano, si raggiungono con Tab e i test le trovano per
-// nome come in ogni altra pagina.
-//
-// La posa (dove si sta, dove si guarda) vive in una ref e si scrive
-// direttamente nello stile della sala a ogni fotogramma: passare da React a
-// ogni passo vorrebbe dire riconfrontare centinaia di custodie sessanta volte
-// al secondo.
+// nome come in ogni altra pagina. Come ci si muove sta in useCamminata.
 
-// Tasto → comando. Le frecce camminano e girano, WASD cammina e va di lato.
-const TASTI: Record<string, Partial<Comandi>> = {
-  KeyW: { avanti: 1 },
-  ArrowUp: { avanti: 1 },
-  KeyS: { avanti: -1 },
-  ArrowDown: { avanti: -1 },
-  KeyA: { lato: -1 },
-  KeyD: { lato: 1 },
-  ArrowLeft: { gira: -1 },
-  KeyQ: { gira: -1 },
-  ArrowRight: { gira: 1 },
-  KeyE: { gira: 1 },
-}
-
-function comandiDa(premuti: Set<string>): Comandi {
-  const c: Comandi = { avanti: 0, lato: 0, gira: 0, corsa: premuti.has('ShiftLeft') || premuti.has('ShiftRight') }
-  for (const t of premuti) {
-    const d = TASTI[t]
-    if (!d) continue
-    c.avanti += d.avanti ?? 0
-    c.lato += d.lato ?? 0
-    c.gira += d.gira ?? 0
-  }
-  return c
-}
-
-const fermo = (c: Comandi) => c.avanti === 0 && c.lato === 0 && c.gira === 0
+// Ogni piano dice al browser che la sua trasformazione cambierà: così lo
+// disegna una volta e poi lo sposta soltanto, invece di ridisegnarlo alla
+// nuova grandezza a ogni passo (misurato camminando in una corsia: dieci
+// volte meno ridisegni). Il prezzo è che resta alla risoluzione del primo
+// disegno, e da vicino sfocherebbe: per questo gli scaffali sono disegnati in
+// grande e rimpiccioliti (vedi NITIDEZZA).
+const FERMO_NEL_DISEGNO: CSSProperties = { willChange: 'transform' }
 
 // Un piano nello spazio: centrato in (x, altezza, z), girato di `y` gradi
 // attorno alla verticale e di `x` attorno all'orizzontale.
@@ -65,6 +27,7 @@ function piano(x: number, altezza: number, z: number, larghezza: number, alto: n
     width: larghezza,
     height: alto,
     transform: `translate3d(${x}px, ${-altezza}px, ${z}px) rotateY(${giro.y ?? 0}deg) rotateX(${giro.x ?? 0}deg)`,
+    ...FERMO_NEL_DISEGNO,
   }
 }
 
@@ -96,153 +59,7 @@ export default function Negozio3D({
   inPausa: boolean
   onScegli: (c: Custodia) => void
 }) {
-  const contenitore = useRef<HTMLDivElement>(null)
-  const sala = useRef<HTMLDivElement>(null)
-  const posa = useRef<Posa>(posaIniziale(pianta))
-  const premuti = useRef(new Set<string>())
-  const ciclo = useRef<number | null>(null)
-  const inPausaRef = useRef(inPausa)
-  inPausaRef.current = inPausa
-  const piantaRef = useRef(pianta)
-  piantaRef.current = pianta
-  const [prospettiva, setProspettiva] = useState(() => Math.round((typeof window === 'undefined' ? 700 : window.innerHeight) * 0.85))
-  const prospettivaRef = useRef(prospettiva)
-  prospettivaRef.current = prospettiva
-
-  const disegna = useCallback(() => {
-    if (sala.current) sala.current.style.transform = trasformazioneSala(posa.current, prospettivaRef.current)
-  }, [])
-
-  const passo = useCallback(() => {
-    let prima = performance.now()
-    const avanza = (ora: number) => {
-      const c = comandiDa(premuti.current)
-      if (fermo(c) || inPausaRef.current) {
-        ciclo.current = null
-        return
-      }
-      posa.current = muovi(posa.current, c, (ora - prima) / 1000, piantaRef.current)
-      prima = ora
-      disegna()
-      ciclo.current = requestAnimationFrame(avanza)
-    }
-    if (ciclo.current === null) ciclo.current = requestAnimationFrame(avanza)
-  }, [disegna])
-
-  // Un campo visivo verticale di circa 60°, qualunque sia lo schermo.
-  useEffect(() => {
-    const el = contenitore.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const oss = new ResizeObserver(() => setProspettiva(Math.round(Math.max(300, el.clientHeight) * 0.85)))
-    oss.observe(el)
-    return () => oss.disconnect()
-  }, [])
-  useEffect(disegna, [disegna, prospettiva])
-
-  // Cambiando reparto la sala cambia: si riparte dall'ingresso.
-  useEffect(() => {
-    posa.current = posaIniziale(piantaRef.current)
-    disegna()
-  }, [ingresso, disegna])
-
-  useEffect(() => {
-    if (!destinazione) return
-    posa.current = destinazione.posa
-    disegna()
-  }, [destinazione, disegna])
-
-  useEffect(() => {
-    const giù = (e: KeyboardEvent) => {
-      if (inPausaRef.current || e.altKey || e.ctrlKey || e.metaKey) return
-      const t = e.target as HTMLElement | null
-      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return
-      if (!(e.code in TASTI) && !e.code.startsWith('Shift')) return
-      // Le frecce non devono far scorrere la pagina.
-      e.preventDefault()
-      premuti.current.add(e.code)
-      passo()
-    }
-    const su = (e: KeyboardEvent) => premuti.current.delete(e.code)
-    // Cambiando finestra un tasto può restare «premuto» per sempre.
-    const via = () => premuti.current.clear()
-    window.addEventListener('keydown', giù)
-    window.addEventListener('keyup', su)
-    window.addEventListener('blur', via)
-    return () => {
-      window.removeEventListener('keydown', giù)
-      window.removeEventListener('keyup', su)
-      window.removeEventListener('blur', via)
-      if (ciclo.current !== null) cancelAnimationFrame(ciclo.current)
-    }
-  }, [passo])
-
-  // Trascinare guarda intorno, come in Street View: si afferra la sala.
-  // Un trascinamento finito sopra una custodia non è un clic sulla custodia.
-  const trascinato = useRef(false)
-  function iniziaSguardo(e: ReactPointerEvent) {
-    if (e.button !== 0 || inPausa) return
-    trascinato.current = false
-    let ultimo = { x: e.clientX, y: e.clientY }
-    const partenza = ultimo
-    const sposta = (ev: PointerEvent) => {
-      if (!trascinato.current && Math.hypot(ev.clientX - partenza.x, ev.clientY - partenza.y) < 6) return
-      trascinato.current = true
-      posa.current = guarda(posa.current, -(ev.clientX - ultimo.x) * 0.004, (ev.clientY - ultimo.y) * 0.003)
-      ultimo = { x: ev.clientX, y: ev.clientY }
-      disegna()
-    }
-    const fine = () => {
-      window.removeEventListener('pointermove', sposta)
-      window.removeEventListener('pointerup', fine)
-      window.removeEventListener('pointercancel', fine)
-    }
-    window.addEventListener('pointermove', sposta)
-    window.addEventListener('pointerup', fine)
-    window.addEventListener('pointercancel', fine)
-  }
-
-  // La rotella cammina: avanti verso lo schermo, indietro verso di sé.
-  useEffect(() => {
-    const el = contenitore.current
-    if (!el) return
-    const rotella = (e: WheelEvent) => {
-      if (inPausaRef.current) return
-      e.preventDefault()
-      posa.current = muovi(posa.current, { avanti: -Math.sign(e.deltaY), lato: 0, gira: 0 }, Math.min(Math.abs(e.deltaY), 120) / 1000, piantaRef.current)
-      disegna()
-    }
-    el.addEventListener('wheel', rotella, { passive: false })
-    return () => el.removeEventListener('wheel', rotella)
-  }, [disegna])
-
-  // Con Tab da una custodia all'altra ci si porta davanti al suo scaffale:
-  // altrimenti il focus finirebbe su una custodia alle spalle.
-  const segui = useCallback(
-    (m: Modulo, e: React.FocusEvent) => {
-      let daTastiera = false
-      try {
-        daTastiera = (e.target as HTMLElement).matches(':focus-visible')
-      } catch {
-        // Un browser senza :focus-visible: meglio non spostarsi che spostarsi a ogni clic.
-      }
-      if (!daTastiera) return
-      posa.current = davantiA(m)
-      disegna()
-    },
-    [disegna],
-  )
-
-  // I pulsanti a schermo: per chi non ha la tastiera, si tengono premuti.
-  const tieni = (codice: string) => ({
-    onPointerDown: (e: ReactPointerEvent) => {
-      e.stopPropagation()
-      premuti.current.add(codice)
-      passo()
-    },
-    onPointerUp: () => premuti.current.delete(codice),
-    onPointerLeave: () => premuti.current.delete(codice),
-    onPointerCancel: () => premuti.current.delete(codice),
-  })
+  const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni } = useCamminata({ pianta, ingresso, destinazione, inPausa })
 
   const s = pianta.stanza
   const larghezza = s.x1 - s.x0
@@ -258,19 +75,9 @@ export default function Negozio3D({
       className="relative h-full w-full cursor-grab touch-none select-none overflow-clip bg-black active:cursor-grabbing"
       style={{ perspective: prospettiva }}
       onPointerDown={iniziaSguardo}
-      onClickCapture={(e) => {
-        if (!trascinato.current) return
-        trascinato.current = false
-        e.stopPropagation()
-        e.preventDefault()
-      }}
+      onClickCapture={clic}
     >
-      <div
-        ref={sala}
-        data-testid="sala"
-        className="absolute left-1/2 top-1/2"
-        style={{ transformStyle: 'preserve-3d', transform: trasformazioneSala(posa.current, prospettiva) }}
-      >
+      <div ref={sala} data-testid="sala" className="absolute left-1/2 top-1/2" style={{ transformStyle: 'preserve-3d', transform: trasformazione }}>
         {/* Il pavimento a piastrelle: le righe che corrono verso il fondo sono
             ciò che fa leggere la profondità a colpo d'occhio. */}
         <div
@@ -349,6 +156,21 @@ export default function Negozio3D({
         ))}
       </div>
 
+      {/* Col puntatore catturato: il mirino al centro, e sotto il titolo della
+          custodia che ha davanti. Non devono intercettare nulla: è attraverso
+          di loro che si guarda cosa c'è al centro. */}
+      {bloccato && (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full border-2 ${mirata ? 'border-projector bg-projector/60' : 'border-white/80'}`} />
+          <p role="status" className="absolute top-[calc(50%+1.25rem)] min-h-[1.75rem] rounded-lg bg-black/70 px-3 py-1 text-sm text-zinc-100 empty:hidden">
+            {mirata}
+          </p>
+        </div>
+      )}
+      <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1 text-center text-xs text-zinc-300">
+        {bloccato ? 'Muovi il mouse per guardarti intorno · clic per prendere la custodia al centro · Esc libera il mouse' : 'Clicca nella sala per guardarti intorno col mouse'}
+      </p>
+
       {/* I comandi a schermo, per il tablet e per chi preferisce il mouse. */}
       <div className="absolute bottom-4 right-4 grid grid-cols-3 gap-1" onPointerDown={(e) => e.stopPropagation()}>
         <span />
@@ -376,6 +198,14 @@ export default function Negozio3D({
 // al fondo: camminando scorrono a velocità diverse, ed è questo che dà
 // spessore allo scaffale invece di farlo sembrare un manifesto.
 const SPORGENZA = 14
+// Gli scaffali si disegnano al doppio e si rimpiccioliscono della metà: alla
+// distanza da cui si guarda uno scaffale le copertine sono a schermo circa il
+// doppio della loro misura, e disegnate in piccolo verrebbero sfocate. Più di
+// così costerebbe memoria (cresce col quadrato) senza guadagno: le locandine
+// stesse non hanno più dettaglio.
+const NITIDEZZA = 2
+const u = (n: number) => n * NITIDEZZA
+
 const ModuloScaffale = memo(function ModuloScaffale({
   modulo: m,
   onScegli,
@@ -383,41 +213,45 @@ const ModuloScaffale = memo(function ModuloScaffale({
 }: {
   modulo: Modulo
   onScegli: (c: Custodia) => void
-  onFocus: (m: Modulo, e: React.FocusEvent) => void
+  onFocus: (m: Modulo, e: FocusEvent) => void
 }) {
   const ripiani = Array.from({ length: MISURE.ripiani }, (_, r) => m.custodie.slice(r * MISURE.colonne, (r + 1) * MISURE.colonne))
+  // Un soffio davanti alla faccia della gondola, per non contendersi lo stesso piano.
+  const posto = piano(m.x + m.verso, ALTEZZA_MODULO / 2, m.z, u(LARGHEZZA_MODULO), u(ALTEZZA_MODULO), { y: m.verso * 90 })
   return (
     <section
       aria-label={`Reparto ${m.reparto}`}
       onFocus={(e) => onFocus(m, e)}
       className="flex flex-col"
       style={{
-        // Un soffio davanti alla faccia della gondola, per non contendersi lo stesso piano.
-        ...piano(m.x + m.verso, ALTEZZA_MODULO / 2, m.z, LARGHEZZA_MODULO, ALTEZZA_MODULO, { y: m.verso * 90 }),
+        ...posto,
+        transform: `${posto.transform} scale3d(${1 / NITIDEZZA}, ${1 / NITIDEZZA}, ${1 / NITIDEZZA})`,
         transformStyle: 'preserve-3d',
+        backfaceVisibility: 'hidden',
+        // Il fondo dei ripiani, in ombra sotto il ripiano di sopra: un disegno
+        // solo per tutto il modulo, non uno per ripiano.
+        background: `linear-gradient(#15111c, #2d2638 55%) 0 ${u(MISURE.insegna)}px / 100% ${u(MISURE.ripiano)}px repeat-y, #1c1724`,
       }}
     >
       {/* Il cartello: grande sul primo modulo del reparto, ripetuto sugli altri. */}
       <div
         className="flex shrink-0 items-center justify-center overflow-hidden bg-curtain-dark font-display text-projector"
-        style={{ height: MISURE.insegna, backfaceVisibility: 'hidden', fontSize: 34, letterSpacing: '0.08em', boxShadow: 'inset 0 -3px 0 rgb(var(--colour-projector) / 0.6)' }}
+        style={{ height: u(MISURE.insegna), fontSize: u(34), letterSpacing: '0.08em', boxShadow: `inset 0 -${u(3)}px 0 rgb(var(--colour-projector) / 0.6)` }}
       >
-        {m.primo ? <h2 className="truncate px-2">{m.reparto}</h2> : <span aria-hidden="true" className="truncate px-2 opacity-80">{m.reparto}</span>}
+        {m.primo ? <h2 className="truncate px-4">{m.reparto}</h2> : <span aria-hidden="true" className="truncate px-4 opacity-80">{m.reparto}</span>}
       </div>
       {ripiani.map((fila, r) => (
-        <div
-          key={r}
-          className="relative shrink-0"
-          style={{ height: MISURE.ripiano, transformStyle: 'preserve-3d', backfaceVisibility: 'hidden', background: 'linear-gradient(#15111c, #2d2638 55%)' }}
-        >
+        <div key={r} className="relative shrink-0" style={{ height: u(MISURE.ripiano), transformStyle: 'preserve-3d' }}>
           {/* Le custodie, appoggiate sul bordo del ripiano. */}
           <div
-            className="absolute inset-0 flex items-end border-b-[5px] border-[#72667f]"
+            className="absolute inset-0 flex items-end border-[#72667f]"
             style={{
               backfaceVisibility: 'hidden',
-              transform: `translateZ(${SPORGENZA}px)`,
-              gap: MISURE.passo - MISURE.custodiaL,
-              padding: `0 ${MISURE.bordo + (MISURE.passo - MISURE.custodiaL) / 2}px 1px`,
+              transform: `translateZ(${u(SPORGENZA)}px)`,
+              ...FERMO_NEL_DISEGNO,
+              borderBottomWidth: u(5),
+              gap: u(MISURE.passo - MISURE.custodiaL),
+              padding: `0 ${u(MISURE.bordo + (MISURE.passo - MISURE.custodiaL) / 2)}px ${u(1)}px`,
             }}
           >
             {fila.map((c) => (
@@ -428,11 +262,11 @@ const ModuloScaffale = memo(function ModuloScaffale({
           <div
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0"
-            style={{ height: SPORGENZA, transformOrigin: '50% 100%', transform: 'rotateX(-90deg)', background: '#5b5069' }}
+            style={{ height: u(SPORGENZA), transformOrigin: '50% 100%', transform: 'rotateX(-90deg)', background: '#5b5069', ...FERMO_NEL_DISEGNO }}
           />
         </div>
       ))}
-      <div aria-hidden="true" className="shrink-0" style={{ height: MISURE.base, backfaceVisibility: 'hidden', background: '#1c1724' }} />
+      <div aria-hidden="true" className="shrink-0 bg-[#1c1724]" style={{ height: u(MISURE.base) }} />
     </section>
   )
 })
@@ -444,19 +278,21 @@ function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Custodia;
       type="button"
       aria-label={`${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
       title={c.titolo}
+      // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
+      data-custodia=""
       onClick={() => onScegli(c)}
-      className="relative shrink-0 overflow-hidden rounded-[2px] bg-zinc-800 shadow-[2px_2px_4px_rgba(0,0,0,0.6)] outline-none ring-projector transition-transform hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:ring-2"
-      style={{ width: MISURE.custodiaL, height: MISURE.custodiaA }}
+      className="relative shrink-0 overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector transition-transform hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
+      style={{ width: u(MISURE.custodiaL), height: u(MISURE.custodiaA) }}
     >
       {url ? (
         <img src={url} alt="" draggable={false} className="h-full w-full object-cover" />
       ) : (
-        <span className="flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 p-0.5 text-center text-[7px] font-semibold leading-tight text-zinc-200">
+        <span className="flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 p-1 text-center text-sm font-semibold leading-tight text-zinc-200">
           {c.titolo}
         </span>
       )}
-      {c.tipo === 'serie' && <span className="absolute inset-x-0 top-0 bg-curtain/90 text-[6px] font-bold uppercase tracking-wider text-white">Serie</span>}
-      {c.disco.stato === 'visto' && <span className="absolute bottom-0.5 right-0.5 rounded-full bg-black/70 px-0.5 text-[7px] text-emerald-300">✓</span>}
+      {c.tipo === 'serie' && <span className="absolute inset-x-0 top-0 bg-curtain/90 text-xs font-bold uppercase tracking-wider text-white">Serie</span>}
+      {c.disco.stato === 'visto' && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1 text-sm text-emerald-300">✓</span>}
     </button>
   )
 }

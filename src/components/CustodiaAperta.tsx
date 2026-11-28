@@ -129,6 +129,12 @@ export default function CustodiaAperta({
           <p className="text-zinc-400">
             {[c.tipo === 'serie' ? 'Serie' : 'Film', c.anno?.slice(0, 4), ...generi].filter(Boolean).join(' · ')}
           </p>
+          {c.registi.length > 0 && (
+            <p className="text-zinc-300">
+              {c.tipo === 'serie' ? 'Di' : 'Regia di'} {c.registi.slice(0, 2).join(', ')}
+            </p>
+          )}
+          {c.attori.length > 0 && <p className="text-zinc-400">Con {c.attori.slice(0, 3).join(', ')}</p>}
           {stato && <p className="text-zinc-300">{stato}</p>}
           {c.disco.episodio && <p className="text-zinc-300">Sul disco: {c.disco.episodio}</p>}
           <p role="status" className="text-zinc-500">

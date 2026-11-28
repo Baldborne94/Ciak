@@ -1,0 +1,357 @@
+import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala, type Comandi, type Modulo, type Pianta, type Posa } from './negozio'
+
+// Camminare nel negozio: i tasti, il mouse, la rotella, i pulsanti a schermo.
+// La posa (dove si sta, dove si guarda) vive in una ref e si scrive
+// direttamente nello stile della sala a ogni fotogramma: passare da React a
+// ogni passo vorrebbe dire riconfrontare centinaia di custodie sessanta volte
+// al secondo.
+//
+// Lo sguardo segue il mouse come in un videogioco: un clic nella sala
+// «cattura» il puntatore (Pointer Lock), che sparisce e gira la visuale; Esc
+// lo libera. Senza puntatore non si può cliccare una custodia, quindi al
+// centro c'è un mirino: la custodia che ha davanti è quella «mirata», e il
+// clic prende quella. Dove il puntatore non si può catturare (tablet, o il
+// browser che rifiuta) resta il trascinamento.
+
+// Tasto → comando. Le frecce camminano e girano, WASD cammina e va di lato.
+const TASTI: Record<string, Partial<Comandi>> = {
+  KeyW: { avanti: 1 },
+  ArrowUp: { avanti: 1 },
+  KeyS: { avanti: -1 },
+  ArrowDown: { avanti: -1 },
+  KeyA: { lato: -1 },
+  KeyD: { lato: 1 },
+  ArrowLeft: { gira: -1 },
+  KeyQ: { gira: -1 },
+  ArrowRight: { gira: 1 },
+  KeyE: { gira: 1 },
+}
+
+const FERMO: Comandi = { avanti: 0, lato: 0, gira: 0 }
+const fermo = (c: Comandi) => c.avanti === 0 && c.lato === 0 && c.gira === 0
+
+function comandiDa(premuti: Set<string>): Comandi {
+  const c: Comandi = { avanti: 0, lato: 0, gira: 0, corsa: premuti.has('ShiftLeft') || premuti.has('ShiftRight') }
+  for (const t of premuti) {
+    const d = TASTI[t]
+    if (!d) continue
+    c.avanti += d.avanti ?? 0
+    c.lato += d.lato ?? 0
+    c.gira += d.gira ?? 0
+  }
+  return c
+}
+
+// Radianti per pixel di mouse: un palmo di tappetino fa mezzo giro.
+const SENSIBILITA = 0.0022
+
+export function useCamminata({
+  pianta,
+  ingresso,
+  destinazione,
+  inPausa,
+}: {
+  pianta: Pianta
+  // Cambia quando si cambia reparto: si torna all'ingresso.
+  ingresso: string
+  // «Vai al reparto»: dove portarsi. `n` cambia a ogni richiesta, anche per
+  // lo stesso posto.
+  destinazione: { posa: Posa; n: number } | null
+  // Con una custodia in mano la sala non risponde.
+  inPausa: boolean
+}) {
+  const contenitore = useRef<HTMLDivElement>(null)
+  const sala = useRef<HTMLDivElement>(null)
+  const posa = useRef<Posa>(posaIniziale(pianta))
+  const premuti = useRef(new Set<string>())
+  // I comandi come si stanno eseguendo: inseguono i tasti con un po' d'inerzia.
+  const andatura = useRef<Comandi>(FERMO)
+  const ciclo = useRef<number | null>(null)
+  const ultimoTic = useRef(0)
+  const inPausaRef = useRef(inPausa)
+  inPausaRef.current = inPausa
+  const piantaRef = useRef(pianta)
+  piantaRef.current = pianta
+  const [prospettiva, setProspettiva] = useState(() => Math.round((typeof window === 'undefined' ? 700 : window.innerHeight) * 0.85))
+  const prospettivaRef = useRef(prospettiva)
+  prospettivaRef.current = prospettiva
+
+  // Il puntatore catturato, e la custodia davanti al mirino.
+  const [bloccato, setBloccato] = useState(false)
+  const bloccatoRef = useRef(false)
+  const [mirata, setMirata] = useState<string | null>(null)
+  const mirataEl = useRef<HTMLElement | null>(null)
+  const miraDaRifare = useRef(false)
+
+  const disegna = useCallback(() => {
+    if (sala.current) sala.current.style.transform = trasformazioneSala(posa.current, prospettivaRef.current)
+  }, [])
+
+  // Quale custodia c'è al centro dello schermo. Si chiede al browser, che sa
+  // già cosa copre cosa: rifare i conti a mano vorrebbe dire riscrivere la
+  // prospettiva. Costa un'interrogazione, quindi al più una per fotogramma.
+  const mira = useCallback(() => {
+    const el = contenitore.current
+    let trovata: HTMLElement | null = null
+    if (el && bloccatoRef.current && !inPausaRef.current) {
+      const r = el.getBoundingClientRect()
+      const sotto = document.elementFromPoint?.(r.left + r.width / 2, r.top + r.height / 2)
+      trovata = sotto?.closest<HTMLElement>('[data-custodia]') ?? null
+      if (trovata && !el.contains(trovata)) trovata = null
+    }
+    if (trovata === mirataEl.current) return
+    mirataEl.current?.removeAttribute('data-mirata')
+    trovata?.setAttribute('data-mirata', '')
+    mirataEl.current = trovata
+    setMirata(trovata?.getAttribute('title') ?? null)
+  }, [])
+
+  // Un fotogramma: i comandi inseguono i tasti, la posa i comandi. Il ciclo
+  // si ferma da solo quando non c'è più niente che si muove.
+  const sveglia = useCallback(() => {
+    const tic = (ora: number) => {
+      const dt = Math.max(0, (ora - ultimoTic.current) / 1000)
+      ultimoTic.current = ora
+      const bersaglio = inPausaRef.current ? FERMO : comandiDa(premuti.current)
+      andatura.current = ammorbidisci(andatura.current, bersaglio, dt)
+      const inMoto = !fermo(andatura.current)
+      if (inMoto) {
+        posa.current = muovi(posa.current, andatura.current, dt, piantaRef.current)
+        disegna()
+      }
+      if (inMoto || miraDaRifare.current) {
+        miraDaRifare.current = false
+        mira()
+      }
+      ciclo.current = inMoto || !fermo(bersaglio) ? requestAnimationFrame(tic) : null
+    }
+    if (ciclo.current !== null) return
+    ultimoTic.current = performance.now()
+    ciclo.current = requestAnimationFrame(tic)
+  }, [disegna, mira])
+
+  const rifaiMira = useCallback(() => {
+    miraDaRifare.current = true
+    sveglia()
+  }, [sveglia])
+
+  // Un campo visivo verticale di circa 60°, qualunque sia lo schermo.
+  useEffect(() => {
+    const el = contenitore.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const oss = new ResizeObserver(() => setProspettiva(Math.round(Math.max(300, el.clientHeight) * 0.85)))
+    oss.observe(el)
+    return () => oss.disconnect()
+  }, [])
+  useEffect(disegna, [disegna, prospettiva])
+
+  // Cambiando reparto la sala cambia: si riparte dall'ingresso.
+  useEffect(() => {
+    posa.current = posaIniziale(piantaRef.current)
+    disegna()
+    rifaiMira()
+  }, [ingresso, disegna, rifaiMira])
+
+  useEffect(() => {
+    if (!destinazione) return
+    posa.current = destinazione.posa
+    disegna()
+    rifaiMira()
+  }, [destinazione, disegna, rifaiMira])
+
+  useEffect(() => {
+    const giù = (e: KeyboardEvent) => {
+      if (inPausaRef.current || e.altKey || e.ctrlKey || e.metaKey) return
+      const t = e.target as HTMLElement | null
+      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return
+      if (!(e.code in TASTI) && !e.code.startsWith('Shift')) return
+      // Le frecce non devono far scorrere la pagina.
+      e.preventDefault()
+      premuti.current.add(e.code)
+      sveglia()
+    }
+    const su = (e: KeyboardEvent) => premuti.current.delete(e.code)
+    // Cambiando finestra un tasto può restare «premuto» per sempre.
+    const via = () => premuti.current.clear()
+    window.addEventListener('keydown', giù)
+    window.addEventListener('keyup', su)
+    window.addEventListener('blur', via)
+    return () => {
+      window.removeEventListener('keydown', giù)
+      window.removeEventListener('keyup', su)
+      window.removeEventListener('blur', via)
+      if (ciclo.current !== null) cancelAnimationFrame(ciclo.current)
+      ciclo.current = null
+    }
+  }, [sveglia])
+
+  // ── Lo sguardo col mouse ──────────────────────────────────────────────────
+
+  const blocca = useCallback(() => {
+    const el = contenitore.current
+    if (!el || typeof el.requestPointerLock !== 'function') return
+    try {
+      // Nei browser recenti torna una promessa, negli altri niente.
+      const esito = el.requestPointerLock() as unknown as Promise<void> | undefined
+      esito?.catch?.(() => {
+        // Rifiutato (succede cliccando subito dopo Esc): si resta col
+        // trascinamento, e il prossimo clic riprova.
+      })
+    } catch {
+      // Come sopra, nei browser che lanciano invece di rifiutare.
+    }
+  }, [])
+
+  useEffect(() => {
+    const cambiato = () => {
+      const ora = contenitore.current !== null && document.pointerLockElement === contenitore.current
+      bloccatoRef.current = ora
+      setBloccato(ora)
+      rifaiMira()
+    }
+    const mosso = (e: MouseEvent) => {
+      if (!bloccatoRef.current || inPausaRef.current) return
+      // Mouse a destra, sguardo a destra; mouse in su, sguardo in su.
+      posa.current = guarda(posa.current, e.movementX * SENSIBILITA, -e.movementY * SENSIBILITA)
+      disegna()
+      rifaiMira()
+    }
+    document.addEventListener('pointerlockchange', cambiato)
+    document.addEventListener('mousemove', mosso)
+    return () => {
+      document.removeEventListener('pointerlockchange', cambiato)
+      document.removeEventListener('mousemove', mosso)
+      if (bloccatoRef.current) document.exitPointerLock?.()
+    }
+  }, [disegna, rifaiMira])
+
+  // Presa una custodia il puntatore torna, per aprirla e cliccare il disco;
+  // rimessa a posto, lo sguardo riprende da solo com'era.
+  const daRiprendere = useRef(false)
+  useEffect(() => {
+    if (inPausa) {
+      if (!bloccatoRef.current) return
+      daRiprendere.current = true
+      document.exitPointerLock?.()
+    } else if (daRiprendere.current) {
+      daRiprendere.current = false
+      blocca()
+    }
+  }, [inPausa, blocca])
+
+  // Trascinare guarda intorno, come in Street View: si afferra la sala. È ciò
+  // che resta dove il puntatore non si cattura. Un trascinamento finito sopra
+  // una custodia non è un clic sulla custodia.
+  const trascinato = useRef(false)
+  function iniziaSguardo(e: ReactPointerEvent) {
+    if (e.button !== 0 || inPausa || bloccatoRef.current) return
+    trascinato.current = false
+    let ultimo = { x: e.clientX, y: e.clientY }
+    const partenza = ultimo
+    const sposta = (ev: PointerEvent) => {
+      if (!trascinato.current && Math.hypot(ev.clientX - partenza.x, ev.clientY - partenza.y) < 6) return
+      trascinato.current = true
+      posa.current = guarda(posa.current, -(ev.clientX - ultimo.x) * 0.004, (ev.clientY - ultimo.y) * 0.003)
+      ultimo = { x: ev.clientX, y: ev.clientY }
+      disegna()
+    }
+    const fine = () => {
+      window.removeEventListener('pointermove', sposta)
+      window.removeEventListener('pointerup', fine)
+      window.removeEventListener('pointercancel', fine)
+    }
+    window.addEventListener('pointermove', sposta)
+    window.addEventListener('pointerup', fine)
+    window.addEventListener('pointercancel', fine)
+  }
+
+  // I clic nella sala, prima che arrivino a destinazione.
+  const dalMirino = useRef(false)
+  function clic(e: ReactMouseEvent) {
+    if (trascinato.current) {
+      trascinato.current = false
+      e.stopPropagation()
+      e.preventDefault()
+      return
+    }
+    // Il clic che il mirino stesso manda alla custodia: deve passare.
+    if (dalMirino.current) return
+    if (bloccatoRef.current) {
+      // Col puntatore catturato il clic arriva alla sala, non alla custodia:
+      // lo si gira a quella davanti al mirino.
+      e.stopPropagation()
+      e.preventDefault()
+      const el = mirataEl.current
+      if (!el) return
+      dalMirino.current = true
+      try {
+        el.click()
+      } finally {
+        dalMirino.current = false
+      }
+      return
+    }
+    // Un clic nella sala, non su una custodia né su un comando: si entra
+    // nello sguardo col mouse.
+    if (!(e.target as HTMLElement).closest('button, a, select, input')) blocca()
+  }
+
+  // La rotella cammina: avanti verso lo schermo, indietro verso di sé.
+  useEffect(() => {
+    const el = contenitore.current
+    if (!el) return
+    const rotella = (e: WheelEvent) => {
+      if (inPausaRef.current) return
+      e.preventDefault()
+      posa.current = muovi(posa.current, { avanti: -Math.sign(e.deltaY), lato: 0, gira: 0 }, Math.min(Math.abs(e.deltaY), 120) / 1000, piantaRef.current)
+      disegna()
+      rifaiMira()
+    }
+    el.addEventListener('wheel', rotella, { passive: false })
+    return () => el.removeEventListener('wheel', rotella)
+  }, [disegna, rifaiMira])
+
+  // Con Tab da una custodia all'altra ci si porta davanti al suo scaffale:
+  // altrimenti il focus finirebbe su una custodia alle spalle.
+  const segui = useCallback(
+    (m: Modulo, e: FocusEvent) => {
+      let daTastiera = false
+      try {
+        daTastiera = (e.target as HTMLElement).matches(':focus-visible')
+      } catch {
+        // Un browser senza :focus-visible: meglio non spostarsi che spostarsi a ogni clic.
+      }
+      if (!daTastiera) return
+      posa.current = davantiA(m)
+      disegna()
+    },
+    [disegna],
+  )
+
+  // I pulsanti a schermo: per chi non ha la tastiera, si tengono premuti.
+  const tieni = (codice: string) => ({
+    onPointerDown: (e: ReactPointerEvent) => {
+      e.stopPropagation()
+      premuti.current.add(codice)
+      sveglia()
+    },
+    onPointerUp: () => premuti.current.delete(codice),
+    onPointerLeave: () => premuti.current.delete(codice),
+    onPointerCancel: () => premuti.current.delete(codice),
+  })
+
+  return {
+    contenitore,
+    sala,
+    prospettiva,
+    // La trasformazione al primo disegno; poi la scrive `disegna`.
+    trasformazione: trasformazioneSala(posa.current, prospettiva),
+    bloccato,
+    mirata,
+    iniziaSguardo,
+    clic,
+    segui,
+    tieni,
+  }
+}
