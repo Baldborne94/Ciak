@@ -365,6 +365,14 @@ export async function abbinaAMano(
   return esito
 }
 
+// I file abbinati a mano a una serie senza un numero di episodio nel nome
+// («Common Side Effects S01 1080p…»): sono della serie, ma Ciak non sa dove
+// metterli e restano fra gli «Altri episodi». Contarli serve a dirlo: senza,
+// la scelta sembrava non aver fatto niente.
+export function senzaEpisodio(salvati: Map<string, Partial<VoceStreaming>>): number {
+  return [...salvati.values()].filter((v) => v.media_type === 'tv' && (v.episodio === null || v.episodio === undefined)).length
+}
+
 export function voceVuota(fileId: string, campi: Partial<VoceStreaming> = {}): VoceStreaming {
   return {
     drive_file_id: fileId,

@@ -19,7 +19,7 @@ import { raccolteUtente } from '../lib/lists'
 import { copertinaUrl, type Raccolta } from '../lib/raccolte'
 import Modal from '../components/Modal'
 import SceltaTitolo from '../components/SceltaTitolo'
-import { abbinaAMano, voceVuota } from '../lib/riconoscimento'
+import { abbinaAMano, senzaEpisodio, voceVuota } from '../lib/riconoscimento'
 import { filmDaCercare } from '../lib/sottotitoli'
 import type { MediaItem } from '../lib/types'
 import { dimenticaVideoteca } from '../lib/useVideoteca'
@@ -71,6 +71,8 @@ export default function StreamingPage() {
   const [serieAperte, setSerieAperte] = useState<Set<string>>(new Set())
   // «Scegli il titolo» dalla videoteca: per una serie intera o per un film.
   const [scelta, setScelta] = useState<{ nome: string; ricerca: string; video: VideoFile[] } | null>(null)
+  // Dopo «Scegli il titolo»: i file che sono della serie ma non dicono che episodio sono.
+  const [senzaNumero, setSenzaNumero] = useState<string | null>(null)
   const { info: infoTitoli, nomiGeneri } = useInfoTitoli(archivio)
   // Le «Mie liste», che qui diventano raccolte: cartelle coi titoli della videoteca.
   const [raccolte, setRaccolte] = useState<Raccolta[]>([])
@@ -105,6 +107,12 @@ export default function StreamingPage() {
       })
       // Le schede dei titoli e la Sala devono vedere subito il nuovo «Guarda».
       dimenticaVideoteca()
+      const quanti = senzaEpisodio(salvati)
+      setSenzaNumero(
+        quanti === 0
+          ? null
+          : `${quanti === 1 ? `«${scelta.nome}» ora è` : `${quanti} file ora sono`} di «${item.title}», ma il nome del file non dice che episodio è: resta fra gli «Altri episodi». Rinominalo con stagione ed episodio (per esempio S01E01) e premi «Aggiorna».`,
+      )
       setScelta(null)
     } catch (e) {
       setErrore((e as Error).message)
@@ -337,6 +345,11 @@ export default function StreamingPage() {
           <p className="mb-4 text-center text-sm text-zinc-400">I film del disco attaccato al PC, attraverso Jellyfin: compaiono qui insieme a quelli della cartella.</p>
           <CollegaJellyfin onCollegato={() => void casaCollegataOra()} onAnnulla={() => setModuloCasa(false)} />
         </section>
+      )}
+      {senzaNumero && (
+        <p role="status" className="mb-6 rounded-xl border border-theatre-800 bg-theatre-900/40 px-4 py-3 text-sm text-zinc-300">
+          ℹ️ {senzaNumero}
+        </p>
       )}
       {cancellato && (
         <p role="status" className="mb-6 rounded-xl border border-theatre-800 bg-theatre-900/40 px-4 py-3 text-sm text-zinc-300">

@@ -1613,6 +1613,27 @@ test('dalla videoteca si sceglie il titolo di una serie intera, e di un film', a
   await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-song-0001'])?.abbinato_a_mano).toBe(true)
 })
 
+test('un file senza numero d’episodio, abbinato a una serie, dice perché resta fra gli «Altri episodi»', async ({ page }) => {
+  // «Common Side Effects S01 1080p…»: la serie c'è nel nome, l'episodio no.
+  // Scegliendo la serie il file è suo, ma Ciak non sa dove metterlo: prima
+  // non cambiava niente a schermo e non lo diceva.
+  const db = await mockSupabase(page)
+  await mockCartella(page)
+  const sp = { id: 2190, media_type: 'tv', name: 'Parco del Sud', original_name: 'Parco del Sud', first_air_date: '1997-08-13', poster_path: '/sp.jpg', genre_ids: [16, 35] }
+  await cercaTmdb(page, [sp], movieDetail(2190, 'Parco del Sud', { name: 'Parco del Sud', original_name: 'Parco del Sud' }))
+
+  await page.goto('/streaming')
+  await collega(page)
+  await page.getByRole('listitem').filter({ hasText: 'Song of the Sea' }).getByRole('button', { name: 'Scegli il titolo' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerca', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Parco del Sud/ }).click()
+
+  await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-song-0001'])?.tmdb_id).toBe(2190)
+  const avviso = page.getByRole('status').filter({ hasText: 'Parco del Sud' })
+  await expect(avviso).toContainText('il nome del file non dice che episodio è')
+  await expect(avviso).toContainText('S01E01')
+})
+
 test('un film finito sotto una serie di un altro anno torna il suo film', async ({ page }) => {
   // «Memories of Murder (2003)» compariva come «Gap Dong» (2014), una serie
   // con un episodio senza numero.
