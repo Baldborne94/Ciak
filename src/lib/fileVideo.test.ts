@@ -77,6 +77,17 @@ describe('senzaExtra', () => {
     expect(extra).toBe(3)
   })
 
+  it('anche le cartelle di extra coi nomi lunghi accanto a un film', () => {
+    const conSopra = (name: string, cartella: string, sopra: string) => ({ ...v(name, cartella), sopra, serie: sopra })
+    const { visibili, extra } = senzaExtra([
+      v('Paprika (2006).mp4', 'Paprika (2006)'),
+      conSopra('Making of.mp4', 'DVD Extras Special Features', 'Paprika (2006)'),
+      conSopra('Corto.mp4', 'Shorts & Specials', 'Paprika (2006)'),
+    ])
+    expect(visibili.map((x) => x.name)).toEqual(['Paprika (2006).mp4'])
+    expect(extra).toBe(2)
+  })
+
   it('la cartella «Extras» accanto a un film sono i suoi contenuti speciali, non una serie', () => {
     // «FILM/Lawrence of Arabia (1962)/Extras/…»: nove video diventavano la
     // serie «Lawrence of Arabia (1962)», accanto al film.

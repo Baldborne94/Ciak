@@ -236,6 +236,38 @@ describe('raggruppaSerie', () => {
     expect(prossimoDaGuardare(serie[0].episodi)?.id).toBe('e5')
   })
 
+  it('le cartelle «Golden Kamuy S1» e «Golden Kamuy S2» sono una serie sola', () => {
+    const { serie, sciolti } = raggruppaSerie([
+      { id: 'a', name: 'Golden Kamuy - S01E01.mkv', cartella: 'Golden Kamuy S1', serie: null },
+      { id: 'b', name: 'Golden Kamuy - S01E02.mkv', cartella: 'Golden Kamuy S1', serie: null },
+      { id: 'c', name: 'Golden Kamuy - S01E13.mkv', cartella: 'Golden Kamuy S2', serie: null },
+    ])
+    expect(sciolti).toEqual([])
+    expect(serie.map((g) => [g.titolo, g.ids])).toEqual([['Golden Kamuy', ['a', 'b', 'c']]])
+  })
+
+  it('gli extra e gli episodi doppi di Gumball stanno nella serie, non fuori', () => {
+    // Così li vede la videoteca: gli extra hanno la serie sopra, perché la
+    // loro cartella ora è una cartella di speciali (vedi stagioneDaCartella).
+    const { serie, sciolti } = raggruppaSerie([
+      { id: 'a', name: 'The.Amazing.World.of.Gumball.S01E01.mkv', cartella: 'Season 01', serie: 'The Amazing World of Gumball' },
+      { id: 'b', name: 'The.Amazing.World.of.Gumball.S03E03E04.The.Coach_The.Joy.1080p.WEB-DL.AAC2.0.H.264-iT00NZ.mkv', cartella: 'The.Amazing.World.of.Gumball.S03.1080p.WEB-DL.AAC2.0.H.264-iT00NZ', serie: null },
+      { id: 'c', name: 'Making of.mkv', cartella: 'DVD Extras Special Features', serie: 'The Amazing World of Gumball' },
+      { id: 'd', name: 'Gumball Shorts - The Gumball Chronicles.mkv', cartella: 'Shorts & Specials', serie: 'The Amazing World of Gumball' },
+    ])
+    expect(sciolti).toEqual([])
+    expect(serie).toHaveLength(1)
+    expect(serie[0].titolo).toBe('The Amazing World of Gumball')
+    expect(serie[0].episodi.map((e) => [e.id, e.stagione, e.episodio])).toEqual(
+      expect.arrayContaining([
+        ['a', 1, 1],
+        ['b', 3, 3],
+      ]),
+    )
+    // Gli extra sono speciali: non vanno fra gli «Altri episodi», e la serie non è «da sistemare» per loro.
+    expect(serie[0].episodi.filter((e) => e.id === 'c' || e.id === 'd').map((e) => e.stagione)).toEqual([0, 0])
+  })
+
   it('le stagioni chiamate «Looney Tunes Season 1», «… Season 2» sono una serie sola', () => {
     const { serie, sciolti } = raggruppaSerie([
       { id: 'a', name: '110 Big Top Bunny.mp4', cartella: 'Looney Tunes Season 1', serie: null },

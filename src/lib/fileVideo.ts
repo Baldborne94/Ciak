@@ -1,4 +1,4 @@
-import { analizzaNomeFilm, cartellaRaccolta, filmDaCercare, stagioneDaCartella } from './sottotitoli'
+import { analizzaNomeFilm, cartellaDiExtra, cartellaRaccolta, filmDaCercare, stagioneDaCartella } from './sottotitoli'
 
 // I video della videoteca, da qualunque parte arrivino (la cartella del PC, i
 // file aperti a mano, il server di casa): come si chiamano, in quale scheda
@@ -67,7 +67,9 @@ function scarto(v: Pick<VideoFile, 'cartella' | 'name' | 'size'>): boolean {
 // di una serie, e nove interviste diventavano la serie «Lawrence of Arabia
 // (1962)» accanto al film. Sono extra quando la cartella sopra contiene un film
 // e nessun episodio: gli «Extras» di South Park restano la sua stagione 0.
-const CARTELLA_CONTENUTI = /^\s*(?:extras?|specials?|speciali|special[ ._-]?features|bonus(?:[ ._-]?features)?|contenuti[ ._-]?speciali)\s*$/i
+// Quali cartelle sono di extra lo dice cartellaDiExtra, la stessa regola degli
+// speciali delle serie, coi nomi lunghi delle release («DVD Extras Special
+// Features») compresi.
 
 type DaVagliare = Pick<VideoFile, 'cartella' | 'name' | 'size'> & Partial<Pick<VideoFile, 'categoria' | 'serie' | 'sopra'>>
 
@@ -76,7 +78,7 @@ function contenutiDiFilm(video: DaVagliare[]): (v: DaVagliare) => boolean {
   const conFilm = new Set<string>()
   const conEpisodi = new Set<string>()
   for (const v of video) {
-    if (!v.cartella || CARTELLA_CONTENUTI.test(v.cartella)) continue
+    if (!v.cartella || cartellaDiExtra(v.cartella)) continue
     if (filmDaCercare(v.name, v.cartella, v.serie ?? null).stagione === undefined) conFilm.add(dove(v.categoria, v.cartella))
     else {
       conEpisodi.add(dove(v.categoria, v.cartella))
@@ -84,7 +86,7 @@ function contenutiDiFilm(video: DaVagliare[]): (v: DaVagliare) => boolean {
     }
   }
   return (v) => {
-    if (!v.cartella || !v.sopra || !CARTELLA_CONTENUTI.test(v.cartella)) return false
+    if (!v.cartella || !v.sopra || !cartellaDiExtra(v.cartella)) return false
     const sopra = dove(v.categoria, v.sopra)
     return conFilm.has(sopra) && !conEpisodi.has(sopra)
   }
