@@ -131,6 +131,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   file: tutto ciò che è legato all'id (`user_streaming`, punto di ripresa,
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
   chiama ancora `drive_file_id`, per storia.
+- Chi cambia **come si leggono i nomi dei file** (`sottotitoli.ts`:
+  `filmDaCercare`, `stagioneDaCartella`; `videoteca.ts`: le chiavi delle
+  serie) alza anche `VERSIONE_RICONOSCIMENTO` (`riconoscimento.ts`): è ciò che
+  fa riprovare, una volta, i file rimasti senza titolo. Senza, la regola nuova
+  vale solo per i file nuovi, e sembra non funzionare.
+  `riconoscimentoVersione.test.ts` fallisce se le letture di un campione di
+  nomi veri cambiano e la versione no.
 - Il **negozio** (`/streaming/negozio`, `NegozioPage`) è la stessa videoteca
   come un videonoleggio in cui si cammina: una corsia per scheda (Film, Serie
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
