@@ -18,11 +18,17 @@ import type { UserTitle } from '../lib/types'
 import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
 import Negozio3D from '../components/Negozio3D'
+import SchermoCheSiAllarga from '../components/SchermoCheSiAllarga'
+import { conSalaCinema } from '../lib/salaCinema'
+import { useProiezione } from '../lib/useProiezione'
+import type { Disco } from '../lib/negozio'
 import CustodiaAperta from '../components/CustodiaAperta'
 import ScegliCartella from '../components/ScegliCartella'
 import { EmptyState, Loader } from '../components/States'
 
-// Il negozio: la videoteca come un videonoleggio in cui si entra. Una corsia
+// La cineteca: la videoteca come la collezione di un appassionato, in cui si
+// entra e si cammina, con la sala cinema in fondo. (Nel codice si chiama
+// ancora «negozio»: è nata come videonoleggio.) Una corsia
 // per scheda (Film, Serie TV, Anime…), e dentro gli scaffali per genere, per
 // anno, in ordine alfabetico, per regista o per attore; i film di una saga
 // stanno in un cofanetto. Si sceglie una scheda sola, se si vuole, e si cerca
@@ -88,7 +94,7 @@ export default function NegozioPage() {
   const arredo = useMemo(() => arredoPer({ custodie: mostrate, titoli, nickname }), [mostrate, titoli, nickname])
   const pianta = useMemo(
     () =>
-      arredaSala(disponiNegozio(sezioni), {
+      arredaSala(conSalaCinema(disponiNegozio(sezioni)), {
         consigliati: arredo.consigliati.length,
         novita: arredo.novita.length,
         quadri: arredo.quadri.length,
@@ -99,6 +105,15 @@ export default function NegozioPage() {
     [sezioni, arredo],
   )
   const perPersona = reparto === 'regista' || reparto === 'attore'
+
+  // Il disco preso dalla custodia va in sala: buio, luci basse, tende, conto
+  // alla rovescia, e lo schermo si allarga nel lettore (vedi salaCinema.ts).
+  const { proiezione, proietta } = useProiezione<Disco>({
+    inSala: () => {
+      if (pianta.cinema) setDestinazione((d) => ({ posa: pianta.cinema!.posto, n: (d?.n ?? 0) + 1 }))
+    },
+    alFilm: (d) => navigate(`/streaming/${d.videoId}`, { state: { titolo: d.titoloLettore, file: d.file } }),
+  })
   const chiedeAlCatalogo = perPersona || reparto === 'sottogenere'
 
   // Il sottogenere scelto a mano vale per ogni titolo della custodia (tutti i
@@ -137,7 +152,7 @@ export default function NegozioPage() {
   )
   const uscita = (
     <Link to="/streaming" className="btn-ghost">
-      ← Esci dal negozio
+      ← Esci dalla cineteca
     </Link>
   )
 
@@ -145,16 +160,16 @@ export default function NegozioPage() {
     return (
       <div>
         {elenco.caricando ? (
-          <Loader label="Apro il negozio…" />
+          <Loader label="Apro la cineteca…" />
         ) : (
           <EmptyState
-            title="Il negozio è vuoto"
+            title="La cineteca è vuota"
             message={
               collegato
                 ? 'Nella videoteca non ci sono ancora video da mettere sugli scaffali.'
-                : 'Collega la cartella dei film o il server di casa dalla pagina Streaming: i loro video diventano gli scaffali del negozio.'
+                : 'Collega la cartella dei film o il server di casa dalla pagina Streaming: i loro video diventano gli scaffali della cineteca.'
             }
-            icon="🏬"
+            icon="🎞️"
           />
         )}
         <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -169,7 +184,7 @@ export default function NegozioPage() {
     // A tutto schermo, sopra il menu: si entra in un posto, non in una pagina.
     <div className="fixed inset-0 z-[60] flex flex-col bg-black">
       <header className="flex flex-wrap items-center gap-2 border-b border-theatre-800 bg-theatre-950/95 px-4 py-2">
-        <h1 className="mr-2 font-display text-2xl tracking-wide text-projector">Ciak Video</h1>
+        <h1 className="mr-2 font-display text-2xl tracking-wide text-projector">Cineteca</h1>
         <div role="tablist" aria-label="Scaffali per" className="flex flex-wrap gap-1">
           {REPARTI.map((r) => (
             <button
@@ -201,7 +216,7 @@ export default function NegozioPage() {
         )}
         <input
           type="search"
-          aria-label="Cerca nel negozio"
+          aria-label="Cerca nella cineteca"
           placeholder="Cerca titolo, regista, attore…"
           value={cerca}
           onChange={(e) => setCerca(e.target.value)}
@@ -255,7 +270,29 @@ export default function NegozioPage() {
       )}
       <div className="relative min-h-0 flex-1">
         {/* Cambiando cosa c'è sugli scaffali la sala è un'altra: si riparte dall'ingresso. */}
-        <Negozio3D pianta={pianta} ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} onVai={vaiAlReparto} arredo={arredo} />
+        <Negozio3D
+          pianta={pianta}
+          ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`}
+          destinazione={destinazione}
+          inPausa={presa !== null || proiezione !== null}
+          onScegli={setPresa}
+          onVai={vaiAlReparto}
+          arredo={arredo}
+          proiezione={proiezione}
+        />
+        {/* Il passaggio in sala: il buio, poi le luci basse durante la proiezione. */}
+        {proiezione && (
+          <>
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-black ${proiezione.fase === 'buio' ? 'cinema-buio' : 'cinema-luce'}`} />
+            {proiezione.fase !== 'buio' && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at 50% 40%, transparent 35%, rgba(0,0,0,0.65) 100%)' }} />
+            )}
+            <p role="status" className="sr-only">
+              In sala: {proiezione.titolo}
+            </p>
+          </>
+        )}
+        {proiezione?.fase === 'schermo' && <SchermoCheSiAllarga />}
         {mostrate.length === 0 && (
           <p role="status" className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 rounded-xl bg-black/80 px-5 py-3 text-center text-zinc-200">
             Nessun titolo corrisponde{cerca.trim() ? ` a «${cerca.trim()}»` : ''}: gli scaffali sono vuoti.
@@ -270,7 +307,10 @@ export default function NegozioPage() {
           custodia={presa}
           generi={presa.generi.flatMap((g) => nomiGeneri.get(g) ?? []).slice(0, 3)}
           onChiudi={() => setPresa(null)}
-          onGuarda={(d) => navigate(`/streaming/${d.videoId}`, { state: { titolo: d.titoloLettore, file: d.file } })}
+          onGuarda={(d) => {
+            setPresa(null)
+            proietta(d, d.titolo)
+          }}
           onSottogenere={presa.chiavi.length > 0 && user ? (s) => scegliSottogenere(presa, s) : undefined}
         />
       )}

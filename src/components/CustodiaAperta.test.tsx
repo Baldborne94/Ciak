@@ -60,7 +60,7 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco per guardarlo.')
 
     await userEvent.click(disco)
-    expect(screen.getByRole('status')).toHaveTextContent('Il disco entra nel lettore…')
+    expect(screen.getByRole('status')).toHaveTextContent('Il disco va in sala…')
     await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(c.disco))
   })
 

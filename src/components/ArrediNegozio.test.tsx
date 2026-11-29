@@ -67,7 +67,7 @@ describe('ArrediNegozio', () => {
 
   it('la pianta del negozio dice corsia per corsia cosa c’è, e una voce porta al reparto', async () => {
     const { onVai } = entra()
-    const tabellone = screen.getByRole('region', { name: 'Pianta del negozio' })
+    const tabellone = screen.getByRole('region', { name: 'Pianta della cineteca' })
     expect(tabellone).toHaveTextContent('Corsia 1 · Film')
     expect(tabellone).toHaveTextContent('Corsia 2 · Serie TV')
     // Horror c'è in tutte e due: ognuno porta alla sua sezione.
@@ -106,7 +106,7 @@ describe('ArrediNegozio', () => {
 
   it('senza nickname l’espositore è «del negozio», e senza arredo la sala è nuda ma c’è', () => {
     entra({ ...arredo, proprietario: null })
-    expect(screen.getByRole('region', { name: 'I consigliati del negozio' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'I consigliati della cineteca' })).toBeInTheDocument()
   })
 
   it('senza arredo niente espositore né quadri, e gli scaffali ci sono', () => {

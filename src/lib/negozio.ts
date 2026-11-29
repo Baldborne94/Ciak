@@ -1,5 +1,6 @@
 import type { Custodia } from './negozioCustodie'
 import { sottogenereDi } from './sottogeneri'
+import type { SalaCinemaPianta } from './salaCinema'
 
 // Il negozio: la videoteca come una sala di videonoleggio in cui si cammina.
 // Qui c'è tutto ciò che non ha bisogno di un browser: in quali scaffali vanno
@@ -304,6 +305,8 @@ export interface Pianta {
   quadri?: PostoQuadro[]
   decori?: Decoro[]
   arredi?: Rettangolo[]
+  // La sala cinema dietro la parete di fondo (vedi salaCinema.ts).
+  cinema?: SalaCinemaPianta
 }
 
 // Un oggetto della sala (vedi Tema in negozioArredo): sopra una gondola, in
@@ -590,10 +593,19 @@ function dentro(x: number, z: number, r: Rettangolo, margine: number) {
   return x > r.x0 - margine && x < r.x1 + margine && z > r.z0 - margine && z < r.z1 + margine
 }
 
+// Dentro una stanza, lontani dalle pareti.
+function inStanza(x: number, z: number, s: Rettangolo) {
+  return x > s.x0 + RAGGIO && x < s.x1 - RAGGIO && z > s.z0 + RAGGIO && z < s.z1 - RAGGIO
+}
+
 function libero(x: number, z: number, pianta: Pianta) {
-  const s = pianta.stanza
-  if (x < s.x0 + RAGGIO || x > s.x1 - RAGGIO || z < s.z0 + RAGGIO || z > s.z1 - RAGGIO) return false
-  return !pianta.gondole.some((g) => dentro(x, z, g, RAGGIO)) && !(pianta.arredi ?? []).some((g) => dentro(x, z, g, RAGGIO))
+  const c = pianta.cinema
+  // Nella cineteca, nella sala cinema, o nel varco della porta fra le due
+  // (largo quanto la porta meno le spalle, profondo abbastanza da passare).
+  const varco = c && x > c.porta.x0 + RAGGIO && x < c.porta.x1 - RAGGIO && Math.abs(z - c.porta.z) < 2 * RAGGIO
+  if (!inStanza(x, z, pianta.stanza) && !(c && inStanza(x, z, c.stanza)) && !varco) return false
+  const ostacoli = [...pianta.gondole, ...(pianta.arredi ?? []), ...(c?.arredi ?? [])]
+  return !ostacoli.some((g) => dentro(x, z, g, RAGGIO))
 }
 
 // Un passo di `dt` secondi. Contro uno scaffale si scivola lungo il fianco

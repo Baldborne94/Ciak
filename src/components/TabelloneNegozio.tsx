@@ -21,7 +21,7 @@ export default function TabelloneNegozio({ pianta, onVai }: { pianta: Pianta; on
   const posto = piano(t.x + 3, ALTEZZA, t.z, u(larghezza), u(ALTO), { y: 90 })
   return (
     <section
-      aria-label="Pianta del negozio"
+      aria-label="Pianta della cineteca"
       className="flex flex-col overflow-hidden rounded-md border-projector bg-zinc-950/95 text-zinc-100"
       style={{
         ...posto,
