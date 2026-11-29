@@ -43,7 +43,7 @@ export default function ArrediNegozio({
       <div
         aria-hidden="true"
         className="flex flex-col items-center font-display"
-        style={{ ...piano((s.x0 + s.x1) / 2, altezzaSala - 330, s.z0 + 2, s.x1 - s.x0, 160), backfaceVisibility: 'hidden' }}
+        style={{ ...piano((s.x0 + s.x1) / 2, altezzaSala - 270, s.z0 + 2, s.x1 - s.x0, 160), backfaceVisibility: 'hidden' }}
       >
         {chi && (
           <p style={{ fontSize: 76, lineHeight: 1, color: NEON_2, textShadow: neon(NEON_2), letterSpacing: '0.08em' }}>di {chi}</p>
@@ -143,7 +143,7 @@ export default function ArrediNegozio({
         <Espositore
           x={pianta.espositore.x}
           z={pianta.espositore.z}
-          titolo={chi ? `I consigliati di ${chi}` : 'I consigliati del negozio'}
+          titolo={chi ? `I consigliati di ${chi}` : 'I consigliati della cineteca'}
           motto={arredo.persona?.tagline ?? null}
           custodie={arredo.consigliati}
           onScegli={onScegli}

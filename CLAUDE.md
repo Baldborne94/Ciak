@@ -183,7 +183,14 @@ Due guardie automatiche, oltre ai test veri e propri:
   parole chiave di TMDB (`fetchTitleFacts` le chiede con `keywords`) lette
   con le coppie di `subgenres.ts`, dentro il genere principale
   (`sottogeneri.ts`); quello scelto a mano nella custodia aperta sta in
-  `user_sottogeneri` (`sottogeneriSalvati.ts`) e vince.
+  `user_sottogeneri` (`sottogeneriSalvati.ts`) e vince. Per l'utente si
+  chiama **Cineteca** (`/streaming/cineteca`; il vecchio `/streaming/negozio`
+  ci porta): dietro la parete di fondo c'è la **sala cinema**
+  (`salaCinema.ts`: pianta, porta, poltrone, posto; `SalaCinema.tsx`), dove
+  si entra a piedi dalla porta. Il disco preso da una custodia non apre
+  subito il lettore: segue il copione (`COPIONE`, `useProiezione`: buio, sala
+  con le luci basse, tende, conto alla rovescia, schermo che si allarga), poi
+  il lettore vero. Chi ha chiesto meno animazioni va dritto al film.
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che

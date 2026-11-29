@@ -137,7 +137,7 @@ export default function CustodiaAperta({
                   <p className="font-display text-xl leading-tight">{c.titolo}</p>
                   {c.anno && <p className="text-sm text-zinc-600">{c.anno.slice(0, 4)}</p>}
                 </div>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-500">Ciak Video · noleggio</p>
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500">Cineteca · collezione privata</p>
               </div>
             </div>
           </div>
@@ -168,7 +168,7 @@ export default function CustodiaAperta({
           )}
           {c.disco.episodio && <p className="text-zinc-300">Sul disco: {c.disco.episodio}</p>}
           <p role="status" className="text-zinc-500">
-            {parte ? 'Il disco entra nel lettore…' : !aperta ? 'Clicca la custodia per aprirla.' : cofanetto ? 'Clicca il disco del film da guardare.' : 'Clicca il disco per guardarlo.'}
+            {parte ? 'Il disco va in sala…' : !aperta ? 'Clicca la custodia per aprirla.' : cofanetto ? 'Clicca il disco del film da guardare.' : 'Clicca il disco per guardarlo.'}
           </p>
           <button type="button" onClick={onChiudi} className="btn-ghost">
             Rimetti sullo scaffale

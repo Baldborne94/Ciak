@@ -310,8 +310,8 @@ export default function StreamingPage() {
             )}
             <ApriFilmLocale />
             {video.length > 0 && (
-              <Link to="/streaming/negozio" className="btn-ghost">
-                🏬 Entra nel negozio
+              <Link to="/streaming/cineteca" className="btn-ghost">
+                🎞️ Entra nella cineteca
               </Link>
             )}
             <button onClick={() => void elenco.aggiorna()} disabled={caricando || elenco.scansione !== null} className="btn-ghost">

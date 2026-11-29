@@ -132,16 +132,18 @@ export default function App() {
             </RequireAuth>
           }
         />
-        {/* Il negozio: la videoteca in 3D. Prima di `:fileId`, e comunque un
-            indirizzo fisso vince su uno con un parametro. */}
+        {/* La cineteca: la videoteca in 3D, con la sala cinema. Prima di
+            `:fileId`, e comunque un indirizzo fisso vince su uno con un
+            parametro. Il vecchio indirizzo del negozio porta qui. */}
         <Route
-          path="streaming/negozio"
+          path="streaming/cineteca"
           element={
             <RequireAuth>
               <NegozioPage />
             </RequireAuth>
           }
         />
+        <Route path="streaming/negozio" element={<Navigate to="/streaming/cineteca" replace />} />
         <Route
           path="streaming/:fileId"
           element={

@@ -3,6 +3,8 @@ import { useCamminata } from '../lib/useCamminata'
 import { piano } from './salaNegozio'
 import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
+import SalaCinema from './SalaCinema'
+import { CINEMA, type Fase } from '../lib/salaCinema'
 import type { Arredo } from '../lib/negozioArredo'
 
 // La sala del videonoleggio, in 3D col CSS: ogni parete, scaffale e custodia
@@ -30,6 +32,7 @@ export default function Negozio3D({
   onScegli,
   onVai,
   arredo = null,
+  proiezione = null,
 }: {
   pianta: Pianta
   // L'arredamento: insegna, espositore, quadri. Senza, la sala nuda.
@@ -42,12 +45,15 @@ export default function Negozio3D({
   // Con una custodia in mano la sala non risponde ai tasti.
   inPausa: boolean
   onScegli: (c: Custodia) => void
+  // Il film che sta per cominciare nella sala cinema, e a che punto è.
+  proiezione?: { fase: Fase; titolo: string; numero: number | null } | null
   // Dalla pianta del negozio: portarsi davanti a un reparto.
   onVai?: (sezione: string, reparto: string) => void
 }) {
   const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni } = useCamminata({ pianta, ingresso, destinazione, inPausa })
 
   const s = pianta.stanza
+  const c = pianta.cinema
   const larghezza = s.x1 - s.x0
   const profondita = s.z1 - s.z0
   const cx = (s.x0 + s.x1) / 2
@@ -83,15 +89,47 @@ export default function Negozio3D({
           }}
         />
         {/* Le pareti, con la fascia colorata che gira tutta la sala. In fondo
-            l'insegna: è ciò che si vede in fondo alla corsia entrando. */}
-        <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z0, larghezza, ALTEZZA_SALA), background: PARETE }}>
-          <p
-            className="absolute inset-x-0 text-center font-display text-projector"
-            style={{ top: 40, fontSize: 190, lineHeight: 1, letterSpacing: '0.12em', textShadow: '0 0 24px rgb(var(--colour-projector)), 0 0 70px rgb(var(--colour-projector) / 0.6)' }}
+            l'insegna e, con la sala cinema, la sua porta: è ciò che si vede in
+            fondo alla corsia entrando. La parete di fondo è in pezzi intorno
+            alla porta, e da dietro non si vede: lì c'è la parete della sala. */}
+        {(c
+          ? [
+              { x: (s.x0 + c.porta.x0) / 2, l: c.porta.x0 - s.x0, y: ALTEZZA_SALA / 2, h: ALTEZZA_SALA },
+              { x: (c.porta.x1 + s.x1) / 2, l: s.x1 - c.porta.x1, y: ALTEZZA_SALA / 2, h: ALTEZZA_SALA },
+              { x: (c.porta.x0 + c.porta.x1) / 2, l: c.porta.x1 - c.porta.x0, y: (ALTEZZA_SALA + CINEMA.altezzaPorta) / 2, h: ALTEZZA_SALA - CINEMA.altezzaPorta },
+            ]
+          : [{ x: cx, l: larghezza, y: ALTEZZA_SALA / 2, h: ALTEZZA_SALA }]
+        ).map((p, i) => (
+          <div
+            key={i}
+            aria-hidden="true"
+            // La fascia sta alla stessa altezza su ogni pezzo: lo sfondo è quello della parete intera.
+            style={{ ...piano(p.x, p.y, s.z0, p.l, p.h), backfaceVisibility: 'hidden', background: PARETE, backgroundSize: `100% ${ALTEZZA_SALA}px` }}
+          />
+        ))}
+        <p
+          aria-hidden="true"
+          className="text-center font-display text-projector"
+          style={{ ...piano(cx, ALTEZZA_SALA - 105, s.z0 + 1, larghezza, 160), backfaceVisibility: 'hidden', fontSize: 150, lineHeight: '160px', letterSpacing: '0.12em', textShadow: '0 0 24px rgb(var(--colour-projector)), 0 0 70px rgb(var(--colour-projector) / 0.6)' }}
+        >
+          Cineteca
+        </p>
+        {c && (
+          // Sopra la porta della sala: rossa e accesa quando si proietta.
+          <div
+            aria-hidden="true"
+            className={`flex items-center justify-center rounded font-display transition-colors duration-500 ${proiezione ? 'bg-red-600 text-white' : 'bg-red-950 text-red-300'}`}
+            style={{
+              ...piano((c.porta.x0 + c.porta.x1) / 2, CINEMA.altezzaPorta + 28, s.z0 + 2, 230, 40),
+              backfaceVisibility: 'hidden',
+              fontSize: 24,
+              letterSpacing: '0.18em',
+              boxShadow: proiezione ? '0 0 30px 6px rgba(220,38,38,0.8)' : '0 0 10px rgba(127,29,29,0.6)',
+            }}
           >
-            Ciak Video
-          </p>
-        </div>
+            {proiezione ? 'In proiezione' : 'Sala cinema'}
+          </div>
+        )}
         <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z1, larghezza, ALTEZZA_SALA, { y: 180 }), background: PARETE }}>
           {/* La porta a vetri da cui si è entrati. */}
           <div className="absolute bottom-0 left-1/2 h-[330px] w-[280px] -translate-x-1/2 border-[6px] border-zinc-500 bg-sky-950" />
@@ -141,6 +179,8 @@ export default function Negozio3D({
         {pianta.moduli.map((m) => (
           <ModuloScaffale key={m.chiave} modulo={m} onScegli={onScegli} onFocus={segui} />
         ))}
+
+        {c && <SalaCinema cinema={c} altezza={ALTEZZA_SALA} fase={proiezione?.fase ?? null} titolo={proiezione?.titolo ?? null} numero={proiezione?.numero ?? null} />}
 
         {arredo && <ArrediNegozio pianta={pianta} arredo={arredo} altezzaSala={ALTEZZA_SALA} onScegli={onScegli} onVai={onVai} />}
       </div>
