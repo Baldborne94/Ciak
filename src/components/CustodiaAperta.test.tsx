@@ -135,6 +135,39 @@ describe('CustodiaAperta', () => {
     expect(onGuarda).toHaveBeenCalledTimes(1)
   })
 
+  it('una serie con più stagioni ha un disco per stagione: quello da vedere è segnato, e si può prendere un’altra stagione', async () => {
+    const d = (videoId: string, stagione: number, episodio: string, stato: Disco['stato']): Disco => ({
+      videoId,
+      file: `${videoId}.mkv`,
+      titoloLettore: `The Last Kingdom · ${episodio}`,
+      titolo: 'The Last Kingdom',
+      anno: '2015',
+      episodio,
+      stato,
+      poster: '/tlk.jpg',
+      stagione,
+    })
+    const dischi = [d('t11', 1, 'S1E1', 'visto'), d('t23', 2, 'S2E3', 'riprendi'), d('t31', 3, 'S3E1', 'nuovo')]
+    const { onGuarda } = prendi(custodia({ id: 'tv-63333', titolo: 'The Last Kingdom', anno: '2015', tipo: 'serie', dischi, disco: dischi[1] }))
+    const finestra = screen.getByRole('dialog', { name: 'The Last Kingdom' })
+    expect(finestra).toHaveTextContent('Serie · 3 stagioni · 2015')
+    expect(within(finestra).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Stagione 1 · ✓ Vista',
+      'Stagione 2 · da qui: S2E3, lasciato a metà',
+      'Stagione 3 · da S3E1',
+    ])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco della stagione da guardare.')
+    // Il focus va sul disco da cui continuare: Invio, e si riprende.
+    const daVedere = screen.getByRole('button', { name: '▶ Riprendi «The Last Kingdom» · S2E3' })
+    expect(daVedere).toHaveFocus()
+    expect(daVedere).toHaveAttribute('data-da-vedere')
+    // Ma si può prendere la terza stagione.
+    await userEvent.click(screen.getByRole('button', { name: '▶ Guarda «The Last Kingdom» · S3E1' }))
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[2]))
+  })
+
   it('senza locandina la custodia porta il titolo', () => {
     prendi(custodia({ poster: null }))
     expect(screen.getByRole('button', { name: 'Apri la custodia' })).toHaveTextContent('Alien')

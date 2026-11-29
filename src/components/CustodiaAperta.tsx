@@ -3,7 +3,7 @@ import Modal from './Modal'
 import CopertinaCustodia from './CopertinaCustodia'
 import SottogenereCustodia from './SottogenereCustodia'
 import { posterUrl } from '../lib/tmdb'
-import { etichettaDisco, type Custodia, type Disco } from '../lib/negozio'
+import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
 
 // La custodia presa dallo scaffale: la si apre, dentro c'è il disco, e
 // cliccando il disco parte il film. Un cofanetto ha un disco per film. Il
@@ -49,6 +49,8 @@ export default function CustodiaAperta({
   }, [aperta])
 
   const cofanetto = c.tipo === 'cofanetto'
+  // Una serie con più stagioni: un disco per stagione, quello da vedere segnato.
+  const stagioni = c.tipo === 'serie' && c.dischi.length > 1
   const copertina = <CopertinaCustodia custodia={c} misura="w342" grande />
 
   function avvia(d: Disco) {
@@ -59,7 +61,8 @@ export default function CustodiaAperta({
   }
 
   const statoDi = (d: Disco) => (d.stato === 'visto' ? '✓ Visto' : d.stato === 'riprendi' ? 'Lasciato a metà' : null)
-  const stato = cofanetto ? null : statoDi(c.disco)
+  // Con più stagioni lo dice l'elenco, accanto alla stagione.
+  const stato = cofanetto || stagioni ? null : statoDi(c.disco)
   const anni = c.dischi.map((d) => d.anno?.slice(0, 4)).filter((a): a is string => !!a)
   const periodo = cofanetto && anni.length > 1 && anni[0] !== anni[anni.length - 1] ? `${anni[0]}–${anni[anni.length - 1]}` : c.anno?.slice(0, 4)
   // I dischi più piccoli quando sono tanti: nella vaschetta ne stanno due per fila.
@@ -85,12 +88,13 @@ export default function CustodiaAperta({
                   ref={d.videoId === c.disco.videoId ? disco : undefined}
                   type="button"
                   aria-label={etichettaDisco(d)}
-                  title={cofanetto ? d.titolo : 'Metti il disco nel lettore'}
+                  title={cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : 'Metti il disco nel lettore'}
+                  data-da-vedere={stagioni && d.videoId === c.disco.videoId ? '' : undefined}
                   disabled={!aperta}
                   onClick={() => avvia(d)}
                   className={`relative shrink-0 rounded-full outline-none ring-projector ring-offset-2 ring-offset-black transition duration-500 focus-visible:ring-4 motion-reduce:transition-none ${
                     parte === d.videoId ? 'z-10 -translate-y-6 scale-110 animate-spin' : 'hover:scale-105'
-                  }`}
+                  } ${stagioni && d.videoId === c.disco.videoId ? 'ring-2' : ''}`}
                   style={{
                     width: misura,
                     height: misura,
@@ -106,7 +110,8 @@ export default function CustodiaAperta({
                   <span className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle,transparent_30%,rgba(0,0,0,0.25)_31%,transparent_60%)]" />
                   <span className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-zinc-300/80 bg-zinc-900" />
                   {d.episodio && <span className="absolute inset-x-0 bottom-5 text-center text-xs font-bold text-white drop-shadow-[0_1px_2px_black]">{d.episodio}</span>}
-                  {cofanetto && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
+                  {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
+                  {stagioni && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
                 </button>
               ))}
             </div>
@@ -145,7 +150,7 @@ export default function CustodiaAperta({
 
         <div className="min-w-0 flex-1 space-y-2 text-sm">
           <p className="text-zinc-400">
-            {[c.tipo === 'serie' ? 'Serie' : cofanetto ? `Cofanetto · ${c.dischi.length} film` : 'Film', periodo, ...generi].filter(Boolean).join(' · ')}
+            {[stagioni ? `Serie · ${c.dischi.length} stagioni` : c.tipo === 'serie' ? 'Serie' : cofanetto ? `Cofanetto · ${c.dischi.length} film` : 'Film', periodo, ...generi].filter(Boolean).join(' · ')}
           </p>
           {c.registi.length > 0 && (
             <p className="text-zinc-300">
@@ -166,9 +171,34 @@ export default function CustodiaAperta({
               ))}
             </ol>
           )}
-          {c.disco.episodio && <p className="text-zinc-300">Sul disco: {c.disco.episodio}</p>}
+          {stagioni && (
+            <ol className="space-y-0.5 text-zinc-300">
+              {c.dischi.map((d) => (
+                <li key={d.videoId}>
+                  {nomeStagione(d.stagione)}
+                  <span className={d.videoId === c.disco.videoId ? 'text-projector' : 'text-zinc-500'}>
+                    {' · '}
+                    {d.videoId === c.disco.videoId
+                      ? `da qui: ${d.episodio}${d.stato === 'riprendi' ? ', lasciato a metà' : ''}`
+                      : d.stato === 'visto'
+                        ? '✓ Vista'
+                        : `da ${d.episodio}`}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {c.disco.episodio && !stagioni && <p className="text-zinc-300">Sul disco: {c.disco.episodio}</p>}
           <p role="status" className="text-zinc-500">
-            {parte ? 'Il disco va in sala…' : !aperta ? 'Clicca la custodia per aprirla.' : cofanetto ? 'Clicca il disco del film da guardare.' : 'Clicca il disco per guardarlo.'}
+            {parte
+              ? 'Il disco va in sala…'
+              : !aperta
+                ? 'Clicca la custodia per aprirla.'
+                : cofanetto
+                  ? 'Clicca il disco del film da guardare.'
+                  : stagioni
+                    ? 'Clicca il disco della stagione da guardare.'
+                    : 'Clicca il disco per guardarlo.'}
           </p>
           <button type="button" onClick={onChiudi} className="btn-ghost">
             Rimetti sullo scaffale

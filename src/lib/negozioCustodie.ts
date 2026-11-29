@@ -3,7 +3,7 @@ import { nomeCategoria } from './fileVideo'
 import { copertinaUrl } from './raccolte'
 import { corrispondeRicerca } from './ricercaLista'
 import type { VoceStreaming } from './streaming'
-import { episodioIniziato, prossimoDaGuardare, sigla, type GruppoSerie } from './videoteca'
+import { episodioIniziato, perStagione, prossimoDaGuardare, sigla, type EpisodioVideoteca, type GruppoSerie } from './videoteca'
 import { contaComeVisto } from './fineVisione'
 
 // Le custodie del negozio: una per film, una per serie, una per cofanetto (i
@@ -20,6 +20,8 @@ export interface Disco {
   anno: string | null
   // «S1E3», per le serie: quale episodio c'è sul disco.
   episodio: string | null
+  // Di una serie con più stagioni, la stagione del disco (0: gli speciali).
+  stagione?: number | null
   stato: 'nuovo' | 'riprendi' | 'visto'
   poster: string | null // percorso TMDB
 }
@@ -66,7 +68,8 @@ export interface Custodia {
   // Il disco da proporre: il film, l'episodio da cui continuare, il primo
   // film del cofanetto non ancora visto.
   disco: Disco
-  // Tutti i dischi: uno per un film o una serie, uno per film in un cofanetto.
+  // Tutti i dischi: uno per un film, uno per film in un cofanetto, uno per
+  // stagione in una serie (uno solo se ne ha una).
   dischi: Disco[]
 }
 
@@ -80,8 +83,11 @@ function statoFilm(voce: VoceStreaming | undefined): Disco['stato'] {
 // Sul disco di una serie c'è l'episodio che «▶ Continua» farebbe partire;
 // finita la serie, il primo, per riguardarla.
 function discoSerie(g: GruppoSerie, anno: string | null): Disco {
-  const prossimo = prossimoDaGuardare(g.episodi)
-  const e = prossimo ?? g.episodi[0]
+  return discoEpisodio(g, anno, prossimoDaGuardare(g.episodi), g.episodi[0])
+}
+
+function discoEpisodio(g: GruppoSerie, anno: string | null, prossimo: EpisodioVideoteca | null, primo: EpisodioVideoteca, stagione?: number | null): Disco {
+  const e = prossimo ?? primo
   const s = sigla(e)
   return {
     videoId: e.id,
@@ -92,7 +98,22 @@ function discoSerie(g: GruppoSerie, anno: string | null): Disco {
     episodio: s,
     stato: !prossimo ? 'visto' : episodioIniziato(prossimo) ? 'riprendi' : 'nuovo',
     poster: g.posterPath,
+    ...(stagione !== undefined ? { stagione } : {}),
   }
+}
+
+// Con più stagioni, la serie è un cofanetto: un disco per stagione. Su quello
+// della stagione in corso c'è il disco di «▶ Continua» (lo stesso oggetto: il
+// focus della custodia aperta va lì); sugli altri, il primo episodio non visto
+// della stagione, o il primo se è finita.
+function dischiSerie(g: GruppoSerie, anno: string | null, disco: Disco): Disco[] {
+  const stagioni = perStagione(g.episodi)
+  if (stagioni.length < 2) return [disco]
+  return stagioni.map(({ stagione, episodi }) =>
+    episodi.some((e) => e.id === disco.videoId)
+      ? { ...disco, stagione }
+      : discoEpisodio(g, anno, prossimoDaGuardare(episodi), episodi[0], stagione),
+  )
 }
 
 // Regista (o chi ha creato la serie) e primi attori di un titolo, per chiave
@@ -193,7 +214,9 @@ export function custodieDaVideoteca(
       const info = composta.infoDi(g.tmdb)
       // La scheda della serie è quella dei suoi episodi.
       const categoria = composta.videoPerId.get(g.ids[0])?.categoria
-      const disco = discoSerie(g, info.anno)
+      const proposto = discoSerie(g, info.anno)
+      const dischi = dischiSerie(g, info.anno, proposto)
+      const disco = dischi.find((d) => d.videoId === proposto.videoId) ?? proposto
       return {
         id: g.chiave,
         titolo: g.titolo,
@@ -210,7 +233,7 @@ export function custodieDaVideoteca(
         parole: persone.get(g.tmdb)?.parole,
         titoli: info.titoli,
         disco,
-        dischi: [disco],
+        dischi,
       }
     })
   return [...film.filter((c) => !inCofanetto.has(c.id)), ...cofanetti, ...serie]
@@ -270,6 +293,11 @@ export function chiaviPerLoghi(composta: Partial<Pick<VideotecaComposta, 'saghe'
       return v?.tmdb_id && v.media_type ? [`${v.media_type}-${v.tmdb_id}`] : []
     }))
     .sort()
+}
+
+// Il nome di una stagione sul disco e nell'elenco della custodia.
+export function nomeStagione(stagione: number | null | undefined): string {
+  return stagione === 0 ? 'Speciali' : stagione == null ? 'Altri episodi' : `Stagione ${stagione}`
 }
 
 // Ciò che dice un disco: riprendere, guardare o riguardare, e quale episodio.
