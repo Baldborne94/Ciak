@@ -192,9 +192,14 @@ Due guardie automatiche, oltre ai test veri e propri:
   ci porta): dietro la parete di fondo c'è la **sala cinema**
   (`salaCinema.ts`: pianta, porta, poltrone, posto; `SalaCinema.tsx`), dove
   si entra a piedi dalla porta. Il disco preso da una custodia non apre
-  subito il lettore: segue il copione (`COPIONE`, `useProiezione`: buio, sala
-  con le luci basse, tende, conto alla rovescia, schermo che si allarga), poi
-  il lettore vero. Chi ha chiesto meno animazioni va dritto al film.
+  subito il lettore: segue il copione (`COPIONE`, `useProiezione`: buio, dalla
+  porta si cammina al proprio posto con le luci che si abbassano, il disco va
+  nel lettore DVD sotto lo schermo, tende, conto alla rovescia, schermo che si
+  allarga), poi il lettore vero, già a schermo intero: lo schermo intero si
+  chiede al clic sul disco, perché dopo sei secondi il browser non lo concede
+  più senza un gesto. Le animazioni CSS del lettore DVD (`index.css`) durano
+  quanto la sua fase nel copione. Chi ha chiesto meno animazioni va dritto al
+  film.
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che

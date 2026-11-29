@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala, type Comandi, type Modulo, type Pianta, type Posa } from './negozio'
+import { posaDiViaggio } from './salaCinema'
+
+// Dove portarsi: «Vai al reparto» ci mette lì subito; il disco invece porta
+// dalla porta della sala al posto camminando (`da`, in `ms` millisecondi).
+// `n` cambia a ogni richiesta, anche per lo stesso posto.
+export interface Destinazione {
+  posa: Posa
+  n: number
+  da?: Posa
+  ms?: number
+}
 
 // Camminare nel negozio: i tasti, il mouse, la rotella, i pulsanti a schermo.
 // La posa (dove si sta, dove si guarda) vive in una ref e si scrive
@@ -55,9 +66,8 @@ export function useCamminata({
   pianta: Pianta
   // Cambia quando si cambia reparto: si torna all'ingresso.
   ingresso: string
-  // «Vai al reparto»: dove portarsi. `n` cambia a ogni richiesta, anche per
-  // lo stesso posto.
-  destinazione: { posa: Posa; n: number } | null
+  // «Vai al reparto», o il disco che porta in sala (vedi Destinazione).
+  destinazione: Destinazione | null
   // Con una custodia in mano la sala non risponde.
   inPausa: boolean
 }) {
@@ -155,9 +165,24 @@ export function useCamminata({
 
   useEffect(() => {
     if (!destinazione) return
-    posa.current = destinazione.posa
-    disegna()
-    rifaiMira()
+    const { da, ms, posa: arrivo } = destinazione
+    if (!da || !ms) {
+      posa.current = arrivo
+      disegna()
+      rifaiMira()
+      return
+    }
+    // Il cammino lungo il corridoio: un fotogramma alla volta, scrivendo la
+    // posa nello stile come per i passi, senza passare da React.
+    const inizio = performance.now()
+    let fotogramma = requestAnimationFrame(function passo(ora: number) {
+      const t = (ora - inizio) / ms
+      posa.current = posaDiViaggio(da, arrivo, t)
+      disegna()
+      if (t < 1) fotogramma = requestAnimationFrame(passo)
+      else rifaiMira()
+    })
+    return () => cancelAnimationFrame(fotogramma)
   }, [destinazione, disegna, rifaiMira])
 
   useEffect(() => {

@@ -3,8 +3,8 @@ import { CINEMA, type Fase, type SalaCinemaPianta } from '../lib/salaCinema'
 import { piano } from './salaNegozio'
 
 // La sala cinema dietro la parete di fondo della cineteca, in 3D col CSS come
-// il resto: lo schermo con le tende di velluto, le file di poltrone, le
-// applique alle pareti, la cabina del proiettore. Durante la proiezione le
+// il resto: lo schermo con le tende di velluto, il lettore DVD sotto, le file
+// di poltrone, le applique alle pareti, la cabina del proiettore. Durante la proiezione le
 // applique si spengono, le tende si aprono e sullo schermo scorre il conto
 // alla rovescia della pellicola. Cosa succede e quando lo decide il copione
 // (salaCinema.ts); qui si mette in scena.
@@ -147,6 +147,8 @@ export default memo(function SalaCinema({
         )
       })}
 
+      <LettoreDvd lettore={c.lettore} fase={fase} />
+
       {/* La cabina del proiettore: la finestrella si accende quando proietta. */}
       <div
         className="flex items-center justify-center rounded-sm border-4 border-zinc-700 transition-[background,box-shadow] duration-500"
@@ -163,6 +165,62 @@ export default memo(function SalaCinema({
     </div>
   )
 })
+
+// Il lettore DVD sul mobiletto sotto lo schermo. Nella fase «disco» il
+// cassetto esce, il disco ci si posa, il cassetto rientra e la spia diventa
+// verde; poi resta acceso finché il film non parte. Il movimento è nelle
+// animazioni CSS (index.css): durano quanto la fase nel copione.
+function LettoreDvd({ lettore: l, fase }: { lettore: SalaCinemaPianta['lettore']; fase: Fase | null }) {
+  const carica = fase === 'disco'
+  const acceso = fase === 'tende' || fase === 'conto' || fase === 'schermo'
+  const ALTO = 36
+  const PROFONDO = 110
+  return (
+    <div data-lettore-dvd={carica ? 'carica' : acceso ? 'acceso' : 'spento'} style={{ transformStyle: 'preserve-3d' }}>
+      {/* Il mobiletto. */}
+      <div style={{ ...piano(l.x, (l.y - ALTO / 2) / 2, l.z + 62, 300, l.y - ALTO / 2), background: 'linear-gradient(#2a1a14, #160d0a)', borderRadius: 4 }} />
+      <div style={{ ...piano(l.x, l.y - ALTO / 2, l.z, 300, 124, { x: 90 }), background: '#3a2419' }} />
+      {/* Il coperchio e il frontale, con la fessura del cassetto, il display e la spia. */}
+      <div style={{ ...piano(l.x, l.y + ALTO / 2, l.z, 240, PROFONDO, { x: 90 }), background: 'linear-gradient(90deg, #26262c, #34343c 50%, #26262c)' }} />
+      <div
+        className="flex items-center justify-between px-3"
+        style={{ ...piano(l.x, l.y, l.z + PROFONDO / 2, 240, ALTO), background: 'linear-gradient(#3a3a42, #1e1e24)', borderRadius: 3 }}
+      >
+        <span className="font-display text-zinc-400" style={{ fontSize: 11, letterSpacing: '0.2em' }}>
+          DVD
+        </span>
+        <span className="h-1 w-24 rounded-full bg-black/80" />
+        <span className="rounded-sm bg-black px-1 font-mono text-cyan-300" style={{ fontSize: 10 }}>
+          {carica ? 'LOAD' : acceso ? '▶ 0:00' : '--:--'}
+        </span>
+        <span
+          className={`h-2 w-2 rounded-full ${carica ? 'cinema-spia' : ''}`}
+          style={{ background: acceso ? '#22c55e' : '#7f1d1d', boxShadow: acceso ? '0 0 8px 2px rgba(34,197,94,0.8)' : 'none' }}
+        />
+      </div>
+      {/* Il cassetto: dentro il lettore, esce solo per prendere il disco. */}
+      {carica && (
+        <div style={{ position: 'absolute', left: 0, top: 0, transform: `translate3d(${l.x}px, ${-l.y}px, ${l.z}px)`, transformStyle: 'preserve-3d' }}>
+          <div className="cinema-cassetto" style={{ position: 'absolute', left: -85, top: -50, width: 170, height: 100, transformStyle: 'preserve-3d', background: '#18181d', borderRadius: 4 }}>
+            <div
+              data-disco=""
+              className="cinema-disco rounded-full"
+              style={{
+                position: 'absolute',
+                left: 85 - 44,
+                top: 50 - 44,
+                width: 88,
+                height: 88,
+                background: 'radial-gradient(circle, #18181d 0 9%, #d4d4d8 10% 16%, transparent 17%), conic-gradient(from 30deg, #e0e7ff, #fbcfe8, #bae6fd, #fef9c3, #e9d5ff, #e0e7ff)',
+                boxShadow: '0 0 12px rgba(255,255,255,0.35)',
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 // La coda di una pellicola: il mirino, il settore che gira e il numero.
 function ContoAllaRovescia({ numero }: { numero: number }) {

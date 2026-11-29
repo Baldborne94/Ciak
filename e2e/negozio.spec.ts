@@ -135,6 +135,13 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
   // Chiusa, il disco non si può ancora prendere.
   await expect(custodia.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeDisabled()
   await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
+  // Lo schermo intero, segnato quando cambia: il «film» finto della cartella
+  // non è un video vero, e il lettore, giustamente, ne esce per dirlo.
+  await page.evaluate(() => {
+    const w = window as unknown as { schermoIntero: string[] }
+    w.schermoIntero = []
+    document.addEventListener('fullscreenchange', () => w.schermoIntero.push(document.fullscreenElement === document.documentElement ? `dentro ${location.pathname}` : 'fuori'))
+  })
   await custodia.getByRole('button', { name: '▶ Guarda «Alien»' }).click()
 
   // Il disco va in sala: la porta in fondo dice «In proiezione», il
@@ -142,10 +149,17 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
   await expect(page.getByRole('status').filter({ hasText: 'In sala: Alien' })).toBeAttached()
   await expect(page.locator('[data-sala-cinema]')).toContainText('Stasera in sala')
   await expect(page.locator('[data-sala-cinema]')).toContainText('Alien')
+  // Prima il disco va nel lettore DVD sotto lo schermo.
+  await expect(page.locator('[data-lettore-dvd="carica"] [data-disco]')).toBeAttached()
   await expect(page.locator('[data-conto]')).toHaveText('3')
-  // Poi lo schermo si allarga, ed è il lettore.
-  await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`), { timeout: 10_000 })
-  await expect(page.getByRole('heading', { name: 'Alien' })).toBeVisible()
+  await expect(page.locator('[data-lettore-dvd]')).toHaveAttribute('data-lettore-dvd', 'acceso')
+  // Poi lo schermo si allarga, ed è il lettore: già a schermo intero, chiesto
+  // al clic sul disco (dopo sei secondi il browser non lo concederebbe più).
+  await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`), { timeout: 12_000 })
+  await expect(page.getByRole('heading', { name: 'Alien' })).toBeAttached()
+  // Entrato al clic, ancora nella cineteca, e da lì fino al lettore.
+  const schermoIntero = await page.evaluate(() => (window as unknown as { schermoIntero: string[] }).schermoIntero)
+  expect(schermoIntero[0]).toBe('dentro /streaming/cineteca')
 })
 
 test('una serie è una custodia sola, e sul disco c’è l’episodio da cui continuare', async ({ page }) => {

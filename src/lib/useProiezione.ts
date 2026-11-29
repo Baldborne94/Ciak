@@ -4,7 +4,7 @@ import { COPIONE, DURATA_PROIEZIONE, faseDopo, inizioDi, numeroDelConto, type Fa
 // La regia della proiezione: segue il copione (salaCinema.ts) fase per fase.
 // Quando si entra in sala chiama `inSala` (che porta lì la vista), alla fine
 // `alFilm`, che apre il lettore. Chi ha chiesto meno animazioni va dritto al
-// film: un rito di quattro secondi non deve diventare un ostacolo.
+// film: un rito di sei secondi non deve diventare un ostacolo.
 
 export interface Proiezione<T> {
   cosa: T

@@ -3,9 +3,10 @@ import type { Pianta, Posa, Rettangolo } from './negozio'
 // La sala cinema della cineteca: dietro la parete di fondo, oltre una porta,
 // una sala vera con lo schermo, le tende, le file di poltrone e la cabina del
 // proiettore. Si entra camminando, o ci porta il disco: preso un film dalla
-// libreria, si va in sala, le luci si abbassano, le tende si aprono, parte il
+// libreria, si entra in sala e si va al proprio posto, il disco va nel lettore
+// DVD sotto lo schermo, le luci si abbassano, le tende si aprono, parte il
 // conto alla rovescia della pellicola e lo schermo si allarga fino a diventare
-// il lettore. Qui la pianta e il copione, senza browser; il disegno sta in
+// il lettore (a schermo intero). Qui la pianta e il copione, senza browser; il disegno sta in
 // src/components/SalaCinema.tsx.
 
 export const CINEMA = {
@@ -36,6 +37,10 @@ export interface SalaCinemaPianta {
   poltrone: Poltrona[]
   // La cabina del proiettore, in alto sulla parete della porta.
   proiettore: { x: number; z: number; y: number }
+  // Il lettore DVD, su un mobiletto sotto lo schermo: lì va il disco.
+  lettore: { x: number; z: number; y: number }
+  // Appena dentro la porta, verso lo schermo: da qui il disco porta al posto.
+  entrata: Posa
   // Dove ci si mette per vedere il film: nel corridoio, all'altezza della
   // terza fila, guardando lo schermo.
   posto: Posa
@@ -70,6 +75,8 @@ export function conSalaCinema(pianta: Pianta): Pianta {
       schermo: { x: cx, z: stanza.z0, y: C.schermo.daTerra + C.schermo.altezza / 2, ...C.schermo },
       poltrone,
       proiettore: { x: cx, z: stanza.z1, y: 470 },
+      lettore: { x: cx, z: stanza.z0 + 90, y: 64 },
+      entrata: { x: cx, z: stanza.z1 - 60, direzione: 0, inclinazione: 0 },
       posto: { x: cx, z: terza, direzione: 0, inclinazione: 0.03 },
       arredi,
     },
@@ -78,19 +85,42 @@ export function conSalaCinema(pianta: Pianta): Pianta {
 
 // ── La proiezione ───────────────────────────────────────────────────────────
 
-// Il copione, fase per fase: il buio del passaggio (e intanto si entra in
-// sala), la sala con le luci basse, le tende che si aprono, il conto alla
-// rovescia della pellicola, lo schermo che si allarga. Poi il lettore. Poco
-// più di quattro secondi: un rito, non un'attesa.
-export type Fase = 'buio' | 'sala' | 'tende' | 'conto' | 'schermo'
+// Il copione, fase per fase: il buio del passaggio, poi si entra in sala e si
+// cammina lungo il corridoio fino al proprio posto mentre le luci si
+// abbassano, il disco va nel lettore DVD (il cassetto esce, il disco ci si
+// posa, il cassetto rientra, la spia diventa verde), le tende si aprono, il
+// conto alla rovescia della pellicola, lo schermo che si allarga. Poi il
+// lettore, già a schermo intero. Sei secondi e mezzo: un rito, non un'attesa.
+export type Fase = 'buio' | 'sala' | 'disco' | 'tende' | 'conto' | 'schermo'
 export const COPIONE: { fase: Fase; ms: number }[] = [
   { fase: 'buio', ms: 450 },
-  { fase: 'sala', ms: 650 },
+  { fase: 'sala', ms: 1600 },
+  { fase: 'disco', ms: 1500 },
   { fase: 'tende', ms: 1200 },
   { fase: 'conto', ms: 1200 },
   { fase: 'schermo', ms: 550 },
 ]
 export const DURATA_PROIEZIONE = COPIONE.reduce((n, p) => n + p.ms, 0)
+
+// Quanto dura una fase del copione.
+export function durataDi(fase: Fase): number {
+  return COPIONE.find((p) => p.fase === fase)?.ms ?? 0
+}
+
+// Il tragitto dalla porta al posto: dove si è a una frazione `t` (0–1) del
+// cammino. Si parte e si arriva piano, come chi cammina; lo sguardo gira dalla
+// parte più corta.
+export function posaDiViaggio(da: Posa, a: Posa, t: number): Posa {
+  const k = Math.min(1, Math.max(0, t))
+  const e = k * k * (3 - 2 * k)
+  const giro = Math.atan2(Math.sin(a.direzione - da.direzione), Math.cos(a.direzione - da.direzione))
+  return {
+    x: da.x + (a.x - da.x) * e,
+    z: da.z + (a.z - da.z) * e,
+    direzione: da.direzione + giro * e,
+    inclinazione: da.inclinazione + (a.inclinazione - da.inclinazione) * e,
+  }
+}
 
 // In che fase si è dopo `ms` millisecondi; 'fine' quando parte il film.
 export function faseDopo(ms: number): Fase | 'fine' {

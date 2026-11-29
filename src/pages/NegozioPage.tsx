@@ -5,7 +5,7 @@ import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Reparto } from '../lib/negozio'
 import { raccolteUtente } from '../lib/lists'
 import { logFailure } from '../lib/logFailure'
 import type { Raccolta } from '../lib/raccolte'
@@ -19,7 +19,8 @@ import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
 import Negozio3D from '../components/Negozio3D'
 import SchermoCheSiAllarga from '../components/SchermoCheSiAllarga'
-import { conSalaCinema } from '../lib/salaCinema'
+import { conSalaCinema, durataDi } from '../lib/salaCinema'
+import type { Destinazione } from '../lib/useCamminata'
 import { useProiezione } from '../lib/useProiezione'
 import type { Disco } from '../lib/negozio'
 import CustodiaAperta from '../components/CustodiaAperta'
@@ -46,7 +47,7 @@ export default function NegozioPage() {
   const { info, nomiGeneri } = useInfoTitoli(archivio)
   const [reparto, setReparto] = usePersistedState<Reparto>('ciak:negozio-reparto', 'genere')
   const [presa, setPresa] = useState<Custodia | null>(null)
-  const [destinazione, setDestinazione] = useState<{ posa: Posa; n: number } | null>(null)
+  const [destinazione, setDestinazione] = useState<Destinazione | null>(null)
 
   // Cosa c'è sugli scaffali: una scheda sola (null = tutte), ricordata, e
   // ciò che risponde alla ricerca, che riaprendo il negozio riparte vuota.
@@ -104,11 +105,13 @@ export default function NegozioPage() {
   )
   const perPersona = reparto === 'regista' || reparto === 'attore'
 
-  // Il disco preso dalla custodia va in sala: buio, luci basse, tende, conto
-  // alla rovescia, e lo schermo si allarga nel lettore (vedi salaCinema.ts).
+  // Il disco preso dalla custodia va in sala: dalla porta si cammina al posto,
+  // il disco va nel lettore DVD, tende, conto alla rovescia, e lo schermo si
+  // allarga nel lettore (vedi salaCinema.ts).
   const { proiezione, proietta } = useProiezione<Disco>({
     inSala: () => {
-      if (pianta.cinema) setDestinazione((d) => ({ posa: pianta.cinema!.posto, n: (d?.n ?? 0) + 1 }))
+      const c = pianta.cinema
+      if (c) setDestinazione((d) => ({ da: c.entrata, posa: c.posto, ms: durataDi('sala'), n: (d?.n ?? 0) + 1 }))
     },
     alFilm: (d) => navigate(`/streaming/${d.videoId}`, { state: { titolo: d.titoloLettore, file: d.file } }),
   })
@@ -307,6 +310,9 @@ export default function NegozioPage() {
           onChiudi={() => setPresa(null)}
           onGuarda={(d) => {
             setPresa(null)
+            // Il film parte a schermo intero. Va chiesto ora, col clic: dopo
+            // sei secondi di sala il browser non lo concede più senza un gesto.
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(logFailure('Schermo intero per il film'))
             proietta(d, d.titolo)
           }}
           onSottogenere={presa.chiavi.length > 0 && user ? (s) => scegliSottogenere(presa, s) : undefined}
