@@ -158,14 +158,20 @@ describe('il video per il lettore', () => {
   it('gli indirizzi dei flussi portano il token e, per l’HLS, la lingua scelta', () => {
     const config = { url: 'https://casa.ts.net', token: 'tok en', userId: 'u', utente: 'ale' }
     const info = infoDaSorgente(sorgente)
-    expect(flussoDiretto(`jf-${ID}`, config)).toBe(`https://casa.ts.net/Videos/${ID}/stream?static=true&api_key=tok%20en`)
+    expect(flussoDiretto(`jf-${ID}`, config)).toBe(`https://casa.ts.net/Videos/${ID}/stream?static=true&ApiKey=tok+en&api_key=tok+en`)
     const hls = new URL(flussoHls(`jf-${ID}`, info, 4, 'sess1', config))
     expect(hls.pathname).toBe(`/Videos/${ID}/master.m3u8`)
     expect(hls.searchParams.get('AudioStreamIndex')).toBe('4')
     expect(hls.searchParams.get('MediaSourceId')).toBe(ID)
     expect(hls.searchParams.get('allowVideoStreamCopy')).toBe('true')
+    // Jellyfin 10.11 accetta solo `ApiKey`: con il solo `api_key` il video
+    // tornava 401 e non partiva più niente. `api_key` resta per i server vecchi.
+    for (const url of [hls, new URL(flussoMp4(`jf-${ID}`, info, null, 's', config)), new URL(flussoDiretto(`jf-${ID}`, config))]) {
+      expect(url.searchParams.get('ApiKey')).toBe('tok en')
+      expect(url.searchParams.get('api_key')).toBe('tok en')
+    }
     expect(new URL(flussoHls(`jf-${ID}`, info, null, 's', config)).searchParams.has('AudioStreamIndex')).toBe(false)
-    expect(sottotitoloJellyfin(`jf-${ID}`, info, 0, config)).toBe(`https://casa.ts.net/Videos/${ID}/${ID}/Subtitles/0/0/Stream.vtt?api_key=tok%20en`)
+    expect(sottotitoloJellyfin(`jf-${ID}`, info, 0, config)).toBe(`https://casa.ts.net/Videos/${ID}/${ID}/Subtitles/0/0/Stream.vtt?ApiKey=tok+en&api_key=tok+en`)
     expect(flussoDiretto('1AbCdEfGhIjKlMn', config)).toBe('')
   })
 

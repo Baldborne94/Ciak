@@ -448,10 +448,22 @@ export function riproducibileDirettamente(info: InfoJellyfin): boolean {
   return videoOk && audioOk
 }
 
+// Il token negli indirizzi che il browser apre da sé (<video>, hls.js), dove
+// non si può mettere un'intestazione. Jellyfin 10.11 non accetta più
+// `api_key` (l'«autorizzazione legacy», spenta di serie): il video tornava
+// 401 mentre le informazioni, chieste con l'intestazione, arrivavano, e non
+// partiva più niente. `ApiKey` vale dalla 10.10; `api_key` resta per i
+// server più vecchi, che non conoscono l'altro.
+export function chiaveJellyfin(token: string): Record<string, string> {
+  return { ApiKey: token, api_key: token }
+}
+
+const conChiave = (token: string) => new URLSearchParams(chiaveJellyfin(token)).toString()
+
 export function flussoDiretto(fileId: string, config = leggiJellyfin()): string {
   const id = idJellyfin(fileId)
   if (!config || !id) return ''
-  return `${config.url}/Videos/${id}/stream?static=true&api_key=${encodeURIComponent(config.token)}`
+  return `${config.url}/Videos/${id}/stream?static=true&${conChiave(config.token)}`
 }
 
 // Il video convertito da Jellyfin in HLS (pezzi da 6 secondi), con la lingua
@@ -473,7 +485,7 @@ export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | nu
   if (!config || !id) return ''
   const p = new URLSearchParams({
     MediaSourceId: info.sorgente,
-    api_key: config.token,
+    ...chiaveJellyfin(config.token),
     PlaySessionId: sessione,
     VideoCodec: 'h264',
     AudioCodec: 'aac',
@@ -513,7 +525,7 @@ export function flussoMp4(fileId: string, info: InfoJellyfin, audio: number | nu
   if (!config || !id) return ''
   const p = new URLSearchParams({
     MediaSourceId: info.sorgente,
-    api_key: config.token,
+    ...chiaveJellyfin(config.token),
     PlaySessionId: sessione,
     DeviceId: idDispositivo(),
     Container: 'mp4',
@@ -531,7 +543,7 @@ export function flussoMp4(fileId: string, info: InfoJellyfin, audio: number | nu
 export function sottotitoloJellyfin(fileId: string, info: InfoJellyfin, indice: number, config = leggiJellyfin()): string {
   const id = idJellyfin(fileId)
   if (!config || !id) return ''
-  return `${config.url}/Videos/${id}/${info.sorgente}/Subtitles/${indice}/0/Stream.vtt?api_key=${encodeURIComponent(config.token)}`
+  return `${config.url}/Videos/${id}/${info.sorgente}/Subtitles/${indice}/0/Stream.vtt?${conChiave(config.token)}`
 }
 
 // I video della cartella e quelli del server di casa in un elenco solo. Lo

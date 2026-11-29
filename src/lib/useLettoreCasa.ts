@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { logFailure } from './logFailure'
+import { esitoErroreHls } from './erroriHls'
 import { infoVideoJellyfin, sottotitoliDaChiedere, sottotitoloJellyfin, type InfoJellyfin } from './jellyfin'
 import { nomeLingua } from './sottotitoli'
 import type { StatoSottotitoli, Traccia } from './useSottotitoli'
@@ -159,19 +160,25 @@ export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null
           return
         }
         const hls = new Hls({ maxBufferLength: 60 })
-        // Qualche intoppo di rete si riprova; di fila, vuol dire server spento.
+        // Cosa fare a ogni errore lo decide esitoErroreHls (logica pura).
         let riprese = 0
         hls.on(Hls.Events.ERROR, (_e, dati) => {
-          if (!dati.fatal) return
-          if (dati.type === Hls.ErrorTypes.NETWORK_ERROR && riprese++ < 3) hls.startLoad()
-          else if (dati.type === Hls.ErrorTypes.MEDIA_ERROR && riprese++ < 3) hls.recoverMediaError()
-          else {
+          const esito = esitoErroreHls(dati, riprese)
+          if (esito.azione === 'ignora') return
+          if (esito.azione === 'riprova') {
+            riprese++
+            hls.startLoad()
+          } else if (esito.azione === 'recupera') {
+            riprese++
+            hls.recoverMediaError()
+          } else {
             hls.destroy()
-            errore.current(
-              dati.type === Hls.ErrorTypes.NETWORK_ERROR
-                ? 'Il server di casa non risponde più: il PC è acceso, con Jellyfin aperto?'
-                : `Il server di casa non riesce a convertire questo video (${dati.details}).`,
+            // Nel diario anche il codice e l'indirizzo (senza token): è ciò
+            // che serve per capire un rifiuto di Jellyfin a posteriori.
+            logFailure('Video convertito dal server di casa')(
+              new Error(`${dati.details} HTTP ${dati.response?.code ?? '-'} ${url.replace(/api_key=[^&]+/, 'api_key=…')}`),
             )
+            errore.current(esito.messaggio)
           }
         })
         hls.on(Hls.Events.FRAG_LOADED, () => {

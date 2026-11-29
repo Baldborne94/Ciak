@@ -227,7 +227,9 @@ function LettoreStreaming() {
   // Dal server di casa: il file diretto o convertito da Jellyfin (vedi
   // useFlussoCasa). Un file diretto che non parte passa da solo alla
   // conversione (vedi suErrore e segnala).
-  const flusso = useFlussoCasa({ videoRef, fileId, casa, info: infoCasa, sceltaAudio: audio.scelta, onErrore: setErrore, primaDiCambiare: ricordaPosizione })
+  // Un errore già spiegato non lo copre, dopo, il «PC acceso?» del guardiano dell'avvio.
+  const erroreFlusso = (m: string) => (vigilanzaAvvio.current.fine(), setErrore(m))
+  const flusso = useFlussoCasa({ videoRef, fileId, casa, info: infoCasa, sceltaAudio: audio.scelta, onErrore: erroreFlusso, primaDiCambiare: ricordaPosizione })
   const hlsCasa = flusso.hls
   const direttoCasaRef = flusso.direttoRef
   const srcVideo = casa ? flusso.src : (disco.src ?? undefined)

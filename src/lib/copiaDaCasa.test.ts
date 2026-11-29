@@ -67,7 +67,7 @@ function server(pezzi: number) {
 describe('pianoCopia', () => {
   it('un MP4 che il browser legge si scarica così com’è, col suo nome', () => {
     const piano = pianoCopia(FILE, mp4, 2, 'sess')
-    expect(piano).toEqual({ url: `https://casa.ts.net/Videos/${ID}/stream?static=true&api_key=TOK`, nome: '01 Episodio.mp4', convertito: false })
+    expect(piano).toEqual({ url: `https://casa.ts.net/Videos/${ID}/stream?static=true&ApiKey=TOK&api_key=TOK`, nome: '01 Episodio.mp4', convertito: false })
   })
 
   it('un MKV lo converte Jellyfin in MP4, e il nome lo dice', () => {
