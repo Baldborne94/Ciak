@@ -49,12 +49,16 @@ export interface Arredo {
   // I «consigliati» dell'espositore all'ingresso: custodie vere della
   // videoteca, che si prendono come le altre.
   consigliati: Custodia[]
+  // Gli ultimi arrivati nella videoteca, dal più recente: lo scaffale delle
+  // novità, come all'ingresso di ogni videonoleggio.
+  novita: Custodia[]
   // I quadri alle pareti: i preferiti di tutto l'archivio, anche quelli che
   // nella videoteca non ci sono. Si guardano e basta.
   quadri: Quadro[]
 }
 
 export const MAX_CONSIGLIATI = 12
+export const MAX_NOVITA = 12
 export const MAX_QUADRI = 16
 
 // Un numero da 0 a 1 che dipende solo dal testo (FNV-1a): mescola senza caso.
@@ -115,6 +119,17 @@ export function arredoPer({
   const viste = custodie.filter((c) => c.dischi.some((d) => d.stato === 'visto'))
   const consigliati = (pesate.length > 0 ? pesate : viste).slice(0, MAX_CONSIGLIATI)
 
+  // Le novità: ciò che è arrivato dopo il primo giorno della videoteca, dal
+  // più recente. Se è arrivato tutto lo stesso giorno (una cartella copiata
+  // in blocco) di nuovo non c'è niente, e lo scaffale mostrerebbe dodici
+  // titoli a caso.
+  const giorni = custodie.flatMap((c) => (c.aggiunto ? [c.aggiunto.slice(0, 10)] : [])).sort()
+  const primoGiorno = giorni[0]
+  const novita = custodie
+    .filter((c) => c.aggiunto && c.aggiunto.slice(0, 10) > primoGiorno)
+    .sort((a, b) => (b.aggiunto as string).localeCompare(a.aggiunto as string) || a.titolo.localeCompare(b.titolo, 'it'))
+    .slice(0, MAX_NOVITA)
+
   // I quadri: i preferiti prima, poi i voti più alti; con la locandina, uno
   // per titolo.
   const visti = new Set<string>()
@@ -137,6 +152,7 @@ export function arredoPer({
     persona: persona.id === 'calibrating' ? null : { label: persona.label, tagline: persona.tagline, emoji: persona.emoji },
     tema: TEMI[persona.id] ?? TEMA_DEL_NEGOZIO,
     consigliati,
+    novita,
     quadri,
   }
 }

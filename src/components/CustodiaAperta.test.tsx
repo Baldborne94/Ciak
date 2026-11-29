@@ -26,6 +26,22 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Clicca la custodia per aprirla.')
   })
 
+  it('dice il sottogenere e lo lascia scegliere, se chi la apre sa dove salvarlo', async () => {
+    const onSottogenere = vi.fn().mockResolvedValue(undefined)
+    render(<CustodiaAperta custodia={custodia({ chiavi: ['movie-348'], parole: ['monster'] })} generi={['Horror']} onChiudi={vi.fn()} onGuarda={vi.fn()} onSottogenere={onSottogenere} />)
+    const finestra = screen.getByRole('dialog', { name: 'Alien' })
+    expect(finestra).toHaveTextContent('Sottogenere: Creature (dalle parole chiave di TMDB)')
+    await userEvent.click(within(finestra).getByRole('button', { name: '✎ Scegli' }))
+    await userEvent.click(within(finestra).getByRole('button', { name: 'Body horror' }))
+    await userEvent.click(within(finestra).getByRole('button', { name: 'Salva' }))
+    expect(onSottogenere).toHaveBeenCalledWith('Body horror')
+  })
+
+  it('senza dove salvarlo, il sottogenere non c’è', () => {
+    prendi()
+    expect(screen.queryByText(/Sottogenere:/)).toBeNull()
+  })
+
   it('chiusa, il disco non si prende', async () => {
     const { onGuarda } = prendi()
     const disco = screen.getByRole('button', { name: '▶ Guarda «Alien»' })

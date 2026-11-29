@@ -53,6 +53,9 @@ export interface RawDetail extends RawMedia {
   original_language?: string
   status?: string
   production_companies?: RawCompany[]
+  // Con append_to_response=keywords: i film le mandano in `keywords`, le
+  // serie in `results`.
+  keywords?: { keywords?: { id: number; name: string }[]; results?: { id: number; name: string }[] }
   production_countries?: { iso_3166_1: string; name: string }[]
   budget?: number
   revenue?: number

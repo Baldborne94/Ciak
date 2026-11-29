@@ -13,12 +13,13 @@ import type { TitleFacts, TmdbType } from './types'
 // volta soltanto.
 const CONCORRENZA = 6
 
-const persone = (f: TitleFacts): Persone => ({ registi: f.directors, attori: f.cast, studi: f.studi })
+const persone = (f: TitleFacts): Persone => ({ registi: f.directors, attori: f.cast, studi: f.studi, parole: f.parole })
 
 // `conStudi`: i titoli di cui servono anche gli studi (i film dei cofanetti
-// fatti dalla cartella). Una voce in cache di prima che non li ha si richiede
-// una volta: per gli altri basta quella che c'è.
-export function usePersoneTitoli(chiavi: string[], conStudi: string[] = []): { persone: Map<string, Persone>; mancanti: number } {
+// fatti dalla cartella). `conParole`: servono le parole chiave di tutti (gli
+// scaffali per sottogenere). Una voce in cache di prima che non li ha si
+// richiede una volta: per gli altri basta quella che c'è.
+export function usePersoneTitoli(chiavi: string[], conStudi: string[] = [], conParole = false): { persone: Map<string, Persone>; mancanti: number } {
   const [noti, setNoti] = useState<Map<string, Persone>>(new Map())
   const [mancanti, setMancanti] = useState(0)
   const elenco = chiavi.join(',')
@@ -28,7 +29,7 @@ export function usePersoneTitoli(chiavi: string[], conStudi: string[] = []): { p
     const servonoStudi = new Set(elencoStudi ? elencoStudi.split(',') : [])
     const inCache = getCachedFacts(tutte)
     setNoti(new Map([...inCache].map(([k, f]) => [k, persone(f)])))
-    const daChiedere = tutte.filter((k) => !inCache.has(k) || (servonoStudi.has(k) && !inCache.get(k)?.studi))
+    const daChiedere = tutte.filter((k) => !inCache.has(k) || (servonoStudi.has(k) && !inCache.get(k)?.studi) || (conParole && !inCache.get(k)?.parole))
     setMancanti(daChiedere.length)
     if (daChiedere.length === 0 || !navigator.onLine) return
     let vivo = true
@@ -61,6 +62,6 @@ export function usePersoneTitoli(chiavi: string[], conStudi: string[] = []): { p
     return () => {
       vivo = false
     }
-  }, [elenco, elencoStudi])
+  }, [elenco, elencoStudi, conParole])
   return { persone: noti, mancanti }
 }

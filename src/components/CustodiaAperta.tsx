@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import CopertinaCustodia from './CopertinaCustodia'
+import SottogenereCustodia from './SottogenereCustodia'
 import { posterUrl } from '../lib/tmdb'
 import { etichettaDisco, type Custodia, type Disco } from '../lib/negozio'
 
@@ -22,12 +23,16 @@ export default function CustodiaAperta({
   generi,
   onChiudi,
   onGuarda,
+  onSottogenere,
 }: {
   custodia: Custodia
   // I nomi dei generi, già tradotti.
   generi: string[]
   onChiudi: () => void
   onGuarda: (d: Disco) => void
+  // Scegliere a mano il sottogenere (lo scaffale per sottogenere). Senza, non
+  // si offre.
+  onSottogenere?: (sottogenere: string | null) => Promise<void>
 }) {
   const [aperta, setAperta] = useState(false)
   // Il disco che sta entrando nel lettore.
@@ -148,6 +153,7 @@ export default function CustodiaAperta({
             </p>
           )}
           {c.attori.length > 0 && <p className="text-zinc-400">Con {c.attori.slice(0, 3).join(', ')}</p>}
+          {onSottogenere && <SottogenereCustodia custodia={c} onSalva={onSottogenere} />}
           {stato && <p className="text-zinc-300">{stato}</p>}
           {cofanetto && (
             <ol className="space-y-0.5 text-zinc-300">

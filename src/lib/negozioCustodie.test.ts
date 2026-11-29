@@ -136,6 +136,15 @@ describe('custodieDaVideoteca', () => {
     expect(conLogo.loghi).toEqual([{ nome: 'Studio Ghibli', logo: '/ghibli.png' }])
   })
 
+  it('ogni custodia sa quando è arrivata: una serie o un cofanetto, col video più recente', () => {
+    const datati = mostrati.map((v, i) => ({ ...v, aggiunto: `2026-0${(i % 8) + 1}-01T00:00:00Z` }))
+    const conDate = custodieDaVideoteca(componiVideoteca(datati, archivio, info, []), archivio)
+    const quando = (titolo: string) => conDate.find((c) => c.titolo === titolo)?.aggiunto
+    expect(quando('Blade Runner')).toBe('2026-04-01T00:00:00Z')
+    expect(quando('Alien')).toBe('2026-03-01T00:00:00Z') // il cofanetto: Alien³, il suo ultimo arrivato
+    expect(quando('Shōgun')).toBe('2026-08-01T00:00:00Z')
+  })
+
   it('finito tutto il cofanetto, è visto', () => {
     const tutti = new Map([...archivio].map(([id, v]) => [id, id.startsWith('loc-a') ? { ...v, visto_il: '2026-03-01T00:00:00Z' } : v]))
     const visto = custodieDaVideoteca(componiVideoteca(mostrati, tutti, info, []), tutti).find((c) => c.tipo === 'cofanetto') as Custodia

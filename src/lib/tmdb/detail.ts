@@ -115,7 +115,7 @@ export async function fetchAlternativeTitles(type: TmdbType, id: number): Promis
 }
 
 export async function fetchTitleFacts(type: TmdbType, id: number): Promise<TitleFacts> {
-  const raw = await tmdbFetch<RawDetail>(`/${type}/${id}`, { append_to_response: 'credits' })
+  const raw = await tmdbFetch<RawDetail>(`/${type}/${id}`, { append_to_response: 'credits,keywords' })
   const crew = raw.credits?.crew ?? []
   const directors = crew
     .filter((c) => c.job === 'Director' || c.job === 'Creator')
@@ -135,6 +135,7 @@ export async function fetchTitleFacts(type: TmdbType, id: number): Promise<Title
     episodes: raw.number_of_episodes ?? null,
     lingua: raw.original_language ?? null,
     studi: (raw.production_companies ?? []).map((c) => ({ nome: c.name, logo: c.logo_path ?? null })),
+    parole: (raw.keywords?.keywords ?? raw.keywords?.results ?? []).map((k) => k.name.toLowerCase()),
   }
 }
 

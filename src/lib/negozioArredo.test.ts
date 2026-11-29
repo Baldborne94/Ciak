@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { arredoPer, MAX_CONSIGLIATI, MAX_QUADRI } from './negozioArredo'
+import { arredoPer, MAX_CONSIGLIATI, MAX_NOVITA, MAX_QUADRI } from './negozioArredo'
 import { custodia } from './negozioProva'
 import type { UserTitle } from './types'
 
@@ -79,6 +79,22 @@ describe('arredoPer', () => {
     expect(arredo.tema.oggetti).toContain('💀')
     // Senza profilo, il negozio di sempre: popcorn e pellicole, niente sigilli.
     expect(arredoPer({ custodie, titoli: [titolo(1)], nickname: null }).tema).toMatchObject({ candele: false, ragnatele: false, tappeto: 'rosso' })
+  })
+
+  it('gli ultimi arrivi: dal più recente, dopo il primo giorno della videoteca', () => {
+    const arrivi = [
+      custodia('Vecchio', { aggiunto: '2025-01-01T10:00:00Z' }),
+      custodia('Nuovissimo', { aggiunto: '2026-11-28T10:00:00Z' }),
+      custodia('Senza data'),
+      custodia('Serie con un episodio nuovo', { tipo: 'serie', aggiunto: '2026-11-27T10:00:00Z' }),
+    ]
+    // «Vecchio» è del primo giorno: c'era già. Chi non ha una data non si sa.
+    expect(arredoPer({ custodie: arrivi, titoli: [], nickname: null }).novita.map((c) => c.titolo)).toEqual(['Nuovissimo', 'Serie con un episodio nuovo'])
+    const tante = Array.from({ length: 20 }, (_, i) => custodia(`T${i}`, { aggiunto: `2026-01-${String(i + 1).padStart(2, '0')}` }))
+    expect(arredoPer({ custodie: tante, titoli: [], nickname: null }).novita).toHaveLength(MAX_NOVITA)
+    // Tutto arrivato lo stesso giorno, a ore diverse: niente di nuovo.
+    const inBlocco = Array.from({ length: 5 }, (_, i) => custodia(`B${i}`, { aggiunto: `2026-03-01T1${i}:00:00Z` }))
+    expect(arredoPer({ custodie: inBlocco, titoli: [], nickname: null }).novita).toEqual([])
   })
 
   it('mai più dei posti che ci sono', () => {

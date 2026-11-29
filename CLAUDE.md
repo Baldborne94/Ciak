@@ -172,7 +172,18 @@ Due guardie automatiche, oltre ai test veri e propri:
   della cartella nomina). Per genere un titolo sta sotto il primo genere che
   non hanno quasi tutti nella sua corsia (fra i cartoni l'animazione non
   divide niente); «Da riconoscere» (mai trovato su TMDB) è diverso da «Senza
-  genere» (trovato, ma TMDB non gliene dà).
+  genere» (trovato, ma TMDB non gliene dà). Come in un negozio vero: un
+  reparto in ordine di titolo che prende più moduli dice su ognuno le sue
+  lettere («Horror A–F») e ha le guide delle lettere sui ripiani
+  (`lettereDi`, `guideDi` in `riempiModuli`); all'ingresso gli «Ultimi
+  arrivi» (dal campo `aggiunto`, e solo dopo il primo giorno della
+  videoteca: una cartella copiata in blocco non ha niente di nuovo) e la
+  pianta del negozio (`TabelloneNegozio`), le cui voci portano al reparto.
+  I **sottogeneri** del negozio (scaffali «Horror: Slasher») vengono dalle
+  parole chiave di TMDB (`fetchTitleFacts` le chiede con `keywords`) lette
+  con le coppie di `subgenres.ts`, dentro il genere principale
+  (`sottogeneri.ts`); quello scelto a mano nella custodia aperta sta in
+  `user_sottogeneri` (`sottogeneriSalvati.ts`) e vince.
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak
