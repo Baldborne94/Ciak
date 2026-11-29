@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react'
 import { posterUrl } from '../lib/tmdb'
-import { ALTEZZA_ESPOSITORE, ESPOSITORE, LARGHEZZA_MODULO, MISURE, type Custodia, type Decoro as DecoroSala, type Pianta } from '../lib/negozio'
+import { ALTEZZA_ESPOSITORE, ESPOSITORE, LARGHEZZA_MODULO, MISURE, type Custodia, type Pianta } from '../lib/negozio'
 import type { Arredo } from '../lib/negozioArredo'
 import { NITIDEZZA, piano, u } from './salaNegozio'
 import { Ripiano } from './ScaffaleNegozio'
@@ -97,11 +96,6 @@ export default function ArrediNegozio({
           </p>
         </div>
       )}
-
-      {/* Gli oggetti del tema: sopra le gondole, negli angoli, appesi. */}
-      {(pianta.decori ?? []).map((d, i) => (
-        <Decoro key={i} decoro={d} arredo={arredo} />
-      ))}
 
       {/* I quadri: i film preferiti, incorniciati, con la targhetta. */}
       {(pianta.quadri ?? []).map((posto, i) => {
@@ -225,73 +219,6 @@ function Espositore({
           style={{ ...piano(x + (lato * LARGHEZZA_MODULO) / 2, ALTEZZA_ESPOSITORE / 2, z, ESPOSITORE.profondita, ALTEZZA_ESPOSITORE, { y: lato * 90 }), backfaceVisibility: 'hidden', background: 'rgb(var(--colour-curtain-dark))' }}
         />
       ))}
-    </>
-  )
-}
-
-// Un oggetto in 3D fatto di due piani incrociati con la stessa figura: da
-// qualunque parte lo si guardi ha corpo, senza doverlo girare verso chi
-// guarda a ogni passo.
-function Incrociato({ x, altezza, z, dimensione, children, className = '' }: { x: number; altezza: number; z: number; dimensione: number; children: ReactNode; className?: string }) {
-  return (
-    <>
-      {[0, 90].map((y) => (
-        <div
-          key={y}
-          aria-hidden="true"
-          className={`flex items-end justify-center ${className}`}
-          style={{ ...piano(x, altezza + dimensione / 2, z, dimensione, dimensione, { y }), fontSize: dimensione * 0.8, lineHeight: 1 }}
-        >
-          {children}
-        </div>
-      ))}
-    </>
-  )
-}
-
-function Decoro({ decoro: d, arredo }: { decoro: DecoroSala; arredo: Arredo }) {
-  const tema = arredo.tema
-  if (d.tipo === 'candele') return <Candele x={d.x} z={d.z} altezza={d.altezza} />
-  if (d.tipo === 'ragnatela')
-    return (
-      <div aria-hidden="true" className="flex items-start justify-start opacity-80" style={{ ...piano(d.x, d.altezza, d.z, d.dimensione, d.dimensione, { y: d.giro ?? 0 }), fontSize: d.dimensione }}>
-        🕸️
-      </div>
-    )
-  const figura = d.tipo === 'pianta' ? tema.pianta : d.tipo === 'appeso' ? tema.appesi[d.indice % tema.appesi.length] : tema.oggetti[d.indice % tema.oggetti.length]
-  return (
-    <Incrociato x={d.x} altezza={d.altezza} z={d.z} dimensione={d.dimensione} className={d.tipo === 'appeso' ? 'negozio-dondola' : ''}>
-      {figura}
-    </Incrociato>
-  )
-}
-
-// Tre candele di altezze diverse, con la fiamma che trema e la luce calda
-// intorno. Fatte di piani incrociati come gli oggetti.
-function Candele({ x, z, altezza }: { x: number; z: number; altezza: number }) {
-  return (
-    <>
-      {[
-        { dx: -14, h: 46 },
-        { dx: 0, h: 62 },
-        { dx: 14, h: 38 },
-      ].map((c) =>
-        [0, 90].map((y) => (
-          <div
-            key={`${c.dx}-${y}`}
-            aria-hidden="true"
-            className="flex flex-col items-center justify-end"
-            style={{ ...piano(x + (y === 0 ? c.dx : 0), altezza + (c.h + 24) / 2, z + (y === 90 ? c.dx : 0), 14, c.h + 24, { y }) }}
-          >
-            <span
-              className="negozio-fiamma block rounded-[50%_50%_45%_45%]"
-              style={{ width: 8, height: 16, background: 'radial-gradient(circle at 50% 70%, #fff7c2, #fbbf24 45%, #f97316 75%, transparent)', boxShadow: '0 0 12px 4px rgba(251,191,36,0.6), 0 0 40px 12px rgba(249,115,22,0.25)' }}
-            />
-            <span className="block w-px bg-zinc-800" style={{ height: 4 }} />
-            <span className="block rounded-t-sm" style={{ width: 12, height: c.h, background: 'linear-gradient(90deg, #d6d3c4, #f5f0e1 45%, #c9c3ad)' }} />
-          </div>
-        )),
-      )}
     </>
   )
 }

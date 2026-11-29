@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { logoUrl, posterUrl } from '../lib/tmdb'
 import type { Custodia } from '../lib/negozio'
 
@@ -6,6 +7,7 @@ import type { Custodia } from '../lib/negozio'
 // titolo scritto. Il mosaico c'è perché la locandina del primo film su un
 // cofanetto lo faceva scambiare per quel film da solo.
 export default function CopertinaCustodia({ custodia: c, misura, grande = false }: { custodia: Custodia; misura: 'w185' | 'w342'; grande?: boolean }) {
+  const [rotta, setRotta] = useState(false)
   const mosaico = c.mosaico && c.mosaico.length >= 2 ? c.mosaico : null
   // Il logo dello studio, quando i film lo hanno in comune: «Disney · Pixar»,
   // «Studio Ghibli» in alto, e sotto una fila di locandine. I loghi di TMDB
@@ -50,7 +52,9 @@ export default function CopertinaCustodia({ custodia: c, misura, grande = false 
     )
   }
   const url = c.copertina ?? posterUrl(c.poster, misura)
-  if (url) return <img src={url} alt="" draggable={false} className="h-full w-full object-cover" />
+  // Una locandina che non arriva (tolta da TMDB, rete giù) lasciava sullo
+  // scaffale un buco scuro, come se la custodia mancasse: meglio il titolo.
+  if (url && !rotta) return <img src={url} alt="" draggable={false} onError={() => setRotta(true)} className="h-full w-full object-cover" />
   return (
     <span
       className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 p-1 text-center font-semibold leading-tight text-zinc-200 ${grande ? 'font-display text-2xl' : 'text-sm'}`}

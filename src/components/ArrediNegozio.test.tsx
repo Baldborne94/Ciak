@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Negozio3D from './Negozio3D'
 import CopertinaCustodia from './CopertinaCustodia'
@@ -14,7 +14,7 @@ import type { Arredo } from '../lib/negozioArredo'
 const preferito = custodia('Shining', { poster: '/shining.jpg', anno: '1980' })
 const arredo: Arredo = {
   proprietario: 'Baldborne',
-  tema: { oggetti: ['💀', '🔮'], appesi: ['🦇'], pianta: '🥀', candele: true, tappeto: 'sigillo', ragnatele: true },
+  tema: { tappeto: 'sigillo' },
   persona: { label: 'Anima del Brivido', tagline: 'Vivi per la tensione, il buio e i brividi.', emoji: '👻' },
   consigliati: [preferito, custodia('Zombi')],
   novita: [],
@@ -36,8 +36,6 @@ function entra(a: Arredo | null = arredo) {
     novita: a?.novita.length ?? 0,
     tabellone: true,
     quadri: a?.quadri.length ?? 0,
-    candele: a?.tema.candele,
-    ragnatele: a?.tema.ragnatele,
   })
   const esito = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={onScegli} onVai={onVai} arredo={a} />)
   return { onScegli, onVai, ...esito }
@@ -85,23 +83,17 @@ describe('ArrediNegozio', () => {
     expect(quadri).toEqual([expect.stringContaining('/alien.jpg'), expect.stringContaining('/cosa.jpg')])
   })
 
-  it('gli oggetti del tema: teschi, candele accese, ragnatele e il sigillo all’ingresso', () => {
+  it('a chi vive di brividi il sigillo all’ingresso; niente oggetti sparsi per la sala', () => {
     const { container } = entra()
-    expect(container).toHaveTextContent('💀')
-    expect(container).toHaveTextContent('🕸️')
-    expect(container).toHaveTextContent('🥀')
-    expect(container.querySelector('.negozio-fiamma')).not.toBeNull()
     expect(container.querySelector('svg polygon')).not.toBeNull()
-    // Tutto decorazione: niente che un lettore di schermo debba leggere.
-    for (const e of screen.getAllByText('💀')) expect(e.closest('[aria-hidden="true"]')).not.toBeNull()
+    // Teschi, candele, ragnatele e piante appesantivano il disegno: via.
+    for (const oggetto of ['💀', '🕸️', '🥀', '🕯️', '🦇']) expect(container).not.toHaveTextContent(oggetto)
   })
 
-  it('col tema del negozio niente sigillo né candele, ma il tappeto rosso', () => {
-    const { container } = entra({ ...arredo, tema: { oggetti: ['🍿'], appesi: ['⭐'], pianta: '🪴', candele: false, tappeto: 'rosso', ragnatele: false } })
-    expect(container).toHaveTextContent('🍿')
-    expect(container.querySelector('.negozio-fiamma')).toBeNull()
+  it('per gli altri il tappeto rosso col benvenuto, senza sigillo', () => {
+    const { container } = entra({ ...arredo, tema: { tappeto: 'rosso' } })
     expect(container.querySelector('svg polygon')).toBeNull()
-    expect(container).not.toHaveTextContent('🕸️')
+    expect(container).toHaveTextContent('Benvenuto, Baldborne')
   })
 
   it('senza nickname l’espositore è «del negozio», e senza arredo la sala è nuda ma c’è', () => {
@@ -140,6 +132,13 @@ describe('CopertinaCustodia', () => {
     expect(within(copertina).getByRole('img', { name: 'Walt Disney Pictures' }).getAttribute('src')).toContain('/disney.png')
     expect(within(copertina).getByRole('img', { name: 'Pixar' })).toBeInTheDocument()
     expect(copertina.querySelectorAll('img[alt=""]')).toHaveLength(3)
+  })
+
+  it('una locandina che non si carica lascia il posto al titolo, non a un buco', () => {
+    const { container } = render(<CopertinaCustodia custodia={custodia('Andrej Rublëv', { poster: '/sparita.jpg' })} misura="w185" />)
+    fireEvent.error(container.querySelector('img')!)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container).toHaveTextContent('Andrej Rublëv')
   })
 
   it('con la sua immagine, o con un film solo, la locandina; senza niente, il titolo', () => {

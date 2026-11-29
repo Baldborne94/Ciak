@@ -11,6 +11,7 @@ import {
   disponiNegozio,
   guarda,
   guideDi,
+  GUIDE_DA,
   intervallo,
   lettereDi,
   moduloDi,
@@ -247,9 +248,10 @@ describe('riempiModuli', () => {
     expect(lettereDi(film.slice(0, 2))).toBe('A')
     expect(lettereDi([...film, ...serie])).toBe('A–C, serie A–D')
     expect(guideDi([...film, ...serie])).toEqual({ Alien: 'A', Blade: 'B', Cube: 'C', Atlanta: 'A', Dark: 'D' })
-    // Le guide solo dove servono: da dieci titoli in su.
-    const molti: Scaffale = { nome: 'Horror', custodie: [...film, ...film.map((c) => ({ ...c, id: `${c.id}2` }))], perLettera: true }
-    expect(riempiModuli([molti])[0][0].guide).toMatchObject({ Alien: 'A' })
+    // Le guide solo dove servono: su uno scaffale più lungo di un modulo.
+    const molti: Scaffale = { nome: 'Horror', custodie: Array.from({ length: 5 }, (_, i) => film.map((c) => ({ ...c, id: `${c.id}${i}` }))).flat(), perLettera: true }
+    expect(molti.custodie.length).toBeGreaterThanOrEqual(GUIDE_DA)
+    expect(riempiModuli([molti])[0][0].guide).toMatchObject({ Alien0: 'A' })
     expect(riempiModuli([{ ...molti, custodie: film }])[0][0].guide).toBeUndefined()
   })
 
@@ -403,29 +405,10 @@ describe('arredaSala', () => {
     expect(vestita.arredi).toHaveLength(nuda.arredi!.length + 1)
   })
 
-  it('gli arredi: davanti a ogni gondola uno grande, sopra le gondole altri, piante negli angoli, e non si attraversano', () => {
-    const arredata = arredaSala(pianta, { consigliati: 5, quadri: 0, candele: true, ragnatele: true })
-    const decori = arredata.decori!
-    const aTerra = decori.filter((d) => d.tipo === 'oggetto' && d.altezza === 0)
-    expect(aTerra).toHaveLength(arredata.gondole.length)
-    for (const g of arredata.gondole) expect(aTerra.some((d) => d.x === (g.x0 + g.x1) / 2 && d.z > g.z1)).toBe(true)
-    expect(decori.filter((d) => d.tipo === 'pianta')).toHaveLength(4)
-    expect(decori.filter((d) => d.tipo === 'ragnatela')).toHaveLength(4)
-    expect(decori.some((d) => d.tipo === 'candele')).toBe(true)
-    // Senza candele nel tema, nemmeno una.
-    expect(arredaSala(pianta, { consigliati: 5, quadri: 0 }).decori!.some((d) => d.tipo === 'candele' || d.tipo === 'ragnatela')).toBe(false)
-    // Tutto dentro la sala.
-    for (const d of decori) {
-      expect(d.x).toBeGreaterThanOrEqual(arredata.stanza.x0)
-      expect(d.x).toBeLessThanOrEqual(arredata.stanza.x1)
-      expect(d.z).toBeGreaterThanOrEqual(arredata.stanza.z0)
-      expect(d.z).toBeLessThanOrEqual(arredata.stanza.z1)
-    }
-    // Camminando verso il teschio davanti alla prima gondola, ci si ferma prima.
-    const teschio = aTerra[0]
-    let p = { x: teschio.x, z: arredata.stanza.z1 - 100, direzione: 0, inclinazione: 0 }
-    for (let i = 0; i < 100; i++) p = muovi(p, { ...fermo, avanti: 1 }, 0.1, arredata)
-    expect(p.z).toBeGreaterThan(teschio.z)
+  it('nella sala niente oggetti sparsi: gli unici ostacoli sono gli espositori', () => {
+    const arredata = arredaSala(pianta, { consigliati: 5, novita: 5, quadri: 4 })
+    expect(arredata).not.toHaveProperty('decori')
+    expect(arredata.arredi).toHaveLength(2)
   })
 
   it('i quadri: i primi grandi all’ingresso, alternati sinistra e destra, gli altri in alto lungo le corsie', () => {

@@ -99,8 +99,6 @@ export default function NegozioPage() {
         novita: arredo.novita.length,
         quadri: arredo.quadri.length,
         tabellone: true,
-        candele: arredo.tema.candele,
-        ragnatele: arredo.tema.ragnatele,
       }),
     [sezioni, arredo],
   )

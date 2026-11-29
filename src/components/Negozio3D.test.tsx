@@ -72,10 +72,11 @@ describe('Negozio3D', () => {
   })
 
   it('dove il reparto ha il cartellino, la sua prima guida non ci finisce sotto', () => {
-    const horror = Array.from({ length: 12 }, (_, i) => custodia(`${String.fromCharCode(65 + Math.floor(i / 3))} horror ${i}`))
+    const horror = Array.from({ length: 25 }, (_, i) => custodia(`${String.fromCharCode(65 + Math.floor(i / 3))} horror ${i}`))
     const pianta = disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Azione', custodie: [custodia('Heat')] }, { nome: 'Horror', custodie: horror, perLettera: true }] }])
     const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
-    expect([...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)).toEqual(['B', 'C', 'D'])
+    // La A sta sotto il cartellino; sul modulo dopo, dove il reparto è solo, la G si vede.
+    expect([...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)).toEqual(['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'])
   })
 
   it('un cofanetto dice quanti film ha', () => {
