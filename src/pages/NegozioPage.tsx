@@ -5,11 +5,15 @@ import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { arredaSala, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
 import { raccolteUtente } from '../lib/lists'
 import { logFailure } from '../lib/logFailure'
 import type { Raccolta } from '../lib/raccolte'
 import { usePersoneTitoli } from '../lib/usePersoneTitoli'
+import { arredoPer } from '../lib/negozioArredo'
+import { listAll } from '../lib/userTitles'
+import { useIdentityCtx } from '../lib/identityCtx'
+import type { UserTitle } from '../lib/types'
 import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
 import Negozio3D from '../components/Negozio3D'
@@ -50,6 +54,15 @@ export default function NegozioPage() {
     raccolteUtente(user.id).then(setRaccolte, logFailure('Saghe fatte a mano per il negozio'))
   }, [user])
 
+  // L'archivio (preferiti, voti) e il nickname: arredano il negozio coi tuoi
+  // gusti. Senza, la sala resta nuda ma funziona.
+  const { nickname } = useIdentityCtx()
+  const [titoli, setTitoli] = useState<UserTitle[]>([])
+  useEffect(() => {
+    if (!user) return
+    listAll(user.id).then(setTitoli, logFailure('Archivio per arredare il negozio'))
+  }, [user])
+
   const composta = useMemo(() => componiVideoteca(video, archivio, info, raccolte, vistiNelDiario), [video, archivio, info, raccolte, vistiNelDiario])
   const chiavi = useMemo(() => chiaviTitoli(composta, archivio), [composta, archivio])
   const { persone, mancanti } = usePersoneTitoli(chiavi)
@@ -59,7 +72,11 @@ export default function NegozioPage() {
   const schedaValida = scheda !== null && schede.some((c) => c.nome === scheda) ? scheda : null
   const mostrate = useMemo(() => filtraCustodie(custodie, { scheda: schedaValida, cerca }), [custodie, schedaValida, cerca])
   const sezioni = useMemo(() => sezioniPer(mostrate, reparto, nomiGeneri, schede.map((c) => c.nome)), [mostrate, reparto, nomiGeneri, schede])
-  const pianta = useMemo(() => disponiNegozio(sezioni), [sezioni])
+  const arredo = useMemo(() => arredoPer({ custodie: mostrate, titoli, nickname }), [mostrate, titoli, nickname])
+  const pianta = useMemo(
+    () => arredaSala(disponiNegozio(sezioni), { consigliati: arredo.consigliati.length, quadri: arredo.quadri.length }),
+    [sezioni, arredo],
+  )
   const perPersona = reparto === 'regista' || reparto === 'attore'
 
   // «Film › Horror»: la sezione e il reparto, che da solo non basta (anche le
@@ -193,7 +210,7 @@ export default function NegozioPage() {
       )}
       <div className="relative min-h-0 flex-1">
         {/* Cambiando cosa c'è sugli scaffali la sala è un'altra: si riparte dall'ingresso. */}
-        <Negozio3D pianta={pianta} ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} />
+        <Negozio3D pianta={pianta} ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} arredo={arredo} />
         {mostrate.length === 0 && (
           <p role="status" className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 rounded-xl bg-black/80 px-5 py-3 text-center text-zinc-200">
             Nessun titolo corrisponde{cerca.trim() ? ` a «${cerca.trim()}»` : ''}: gli scaffali sono vuoti.

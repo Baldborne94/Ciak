@@ -157,7 +157,12 @@ Due guardie automatiche, oltre ai test veri e propri:
   volte tanto, misurato), senza il secondo da vicino sfocano. Regista e
   attori vengono dalla cache delle Statistiche (`titleFactsCache`,
   `usePersoneTitoli`). L'elenco è quello di `useElencoVideoteca`: un video
-  nuovo non va aggiunto in due posti.
+  nuovo non va aggiunto in due posti. L'**arredamento** viene dai gusti di
+  chi lo possiede, mai inventato: preferiti e voti dell'archivio, profilo
+  cinefilo e nickname (`negozioArredo.ts`) decidono l'espositore dei
+  consigliati, i quadri e l'insegna; dove stanno lo decide `arredaSala`, che
+  aggiunge anche gli ostacoli da non attraversare. Un cofanetto senza
+  un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`).
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak

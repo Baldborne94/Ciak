@@ -214,6 +214,22 @@ export interface Pianta {
   gondole: Rettangolo[]
   corsie: Corsia[]
   stanza: Rettangolo
+  // L'arredamento (vedi arredaSala): dove stanno l'espositore e i quadri, e
+  // cosa non si attraversa camminando.
+  espositore?: { x: number; z: number } | null
+  quadri?: PostoQuadro[]
+  arredi?: Rettangolo[]
+}
+
+// Un posto per un quadro su una parete di lato: `verso` 1 guarda a destra
+// (parete di sinistra), -1 a sinistra. `grande` all'ingresso, ad altezza
+// d'occhi; più in là in alto, sopra le gondole, dove si vede dalle corsie.
+export interface PostoQuadro {
+  x: number
+  z: number
+  altezza: number
+  verso: 1 | -1
+  grande: boolean
 }
 
 // Le custodie di una sezione nei moduli, ripiano per ripiano. Ogni reparto
@@ -314,6 +330,38 @@ export function disponiNegozio(sezioni: Sezione[]): Pianta {
   return { moduli, gondole, corsie, stanza }
 }
 
+// L'espositore dei consigliati: un modulo basso all'ingresso, davanti alla
+// testa della seconda gondola, girato verso chi entra. Lì non chiude nessuna
+// corsia (la testa di una gondola è già un punto dove non si passa) e chi
+// entra lo vede subito, di fianco alla prima corsia, come i «consigliati dal
+// personale» dei videonoleggi.
+export const ESPOSITORE = { colonne: 6, ripiani: 2, insegna: 70, piede: 110, profondita: 40, daTesta: 230 } as const
+export const ALTEZZA_ESPOSITORE = ESPOSITORE.insegna + ESPOSITORE.ripiani * MISURE.ripiano + ESPOSITORE.piede
+
+// Arreda la sala: l'espositore se ci sono consigliati, e i posti per i quadri
+// alle pareti di lato, alternati sinistra e destra. I primi due per parte
+// stanno all'ingresso, grandi e ad altezza d'occhi; gli altri lungo le
+// corsie, in alto, sopra le gondole: lì in basso la parete non si vede.
+export function arredaSala(pianta: Pianta, { consigliati, quadri }: { consigliati: number; quadri: number }): Pianta {
+  const testa = pianta.gondole[0]?.z1 ?? 0
+  const fondo = pianta.gondole[0]?.z0 ?? pianta.stanza.z0
+  const espositore =
+    consigliati > 0 && pianta.gondole.length > 1 ? { x: (pianta.gondole[1].x0 + pianta.gondole[1].x1) / 2, z: testa + ESPOSITORE.daTesta } : null
+  const arredi: Rettangolo[] = espositore
+    ? [{ x0: espositore.x - LARGHEZZA_MODULO / 2, x1: espositore.x + LARGHEZZA_MODULO / 2, z0: espositore.z - ESPOSITORE.profondita / 2, z1: espositore.z + ESPOSITORE.profondita / 2 }]
+    : []
+  const posti: PostoQuadro[] = []
+  // All'ingresso: fra la porta e la testa delle gondole.
+  for (const z of [pianta.stanza.z1 - 220, testa + 160]) {
+    posti.push({ x: pianta.stanza.x0, z, altezza: 250, verso: 1, grande: true }, { x: pianta.stanza.x1, z, altezza: 250, verso: -1, grande: true })
+  }
+  // Lungo le corsie, in alto.
+  for (let z = testa - 260; z > fondo + 100; z -= 420) {
+    posti.push({ x: pianta.stanza.x0, z, altezza: 545, verso: 1, grande: false }, { x: pianta.stanza.x1, z, altezza: 545, verso: -1, grande: false })
+  }
+  return { ...pianta, espositore, arredi, quadri: posti.slice(0, quadri) }
+}
+
 // Il modulo dove comincia un reparto di una sezione: è dove porta «Vai al
 // reparto».
 export function moduloDi(pianta: Pianta, sezione: string, reparto: string): Modulo | undefined {
@@ -359,7 +407,7 @@ function dentro(x: number, z: number, r: Rettangolo, margine: number) {
 function libero(x: number, z: number, pianta: Pianta) {
   const s = pianta.stanza
   if (x < s.x0 + RAGGIO || x > s.x1 - RAGGIO || z < s.z0 + RAGGIO || z > s.z1 - RAGGIO) return false
-  return !pianta.gondole.some((g) => dentro(x, z, g, RAGGIO))
+  return !pianta.gondole.some((g) => dentro(x, z, g, RAGGIO)) && !(pianta.arredi ?? []).some((g) => dentro(x, z, g, RAGGIO))
 }
 
 // Un passo di `dt` secondi. Contro uno scaffale si scivola lungo il fianco
