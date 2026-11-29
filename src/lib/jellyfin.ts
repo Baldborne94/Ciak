@@ -314,22 +314,27 @@ export interface SottotitoloJellyfin {
   lingua: string | null
   titolo: string
   esterno: boolean
+  // Solo le scritte in lingua straniera (cartelli, dialoghi in un'altra lingua).
+  forzato: boolean
 }
 
-// I sottotitoli da chiedere a Jellyfin: uno per l'italiano e uno per
-// l'inglese (uno in un'altra lingua solo se mancano tutti e due), non tutti.
-// Un sottotitolo dentro un MKV Jellyfin lo estrae leggendo il file intero:
-// Interstellar IMAX, con una dozzina di tracce, teneva il lettore su «Cerco i
-// sottotitoli…» per mezz'ora. Prima il file accanto al video, che si legge
-// subito; i forzati (solo le scritte in lingua straniera) per ultimi.
+// I sottotitoli da chiedere a Jellyfin: tutti quelli in italiano e in inglese
+// (al più quattro per lingua), uno in un'altra lingua solo se mancano tutti e
+// due. Tutti, non uno per lingua: spesso non hanno nome (Chernobyl: tre
+// «eng» dentro l'MP4) e quale sia quello completo lo dice solo il contenuto
+// (qualitaSottotitoli.ts). Non costa di più: Jellyfin li estrae dal file in
+// una lettura sola. Le altre lingue no: Interstellar IMAX, con una dozzina di
+// tracce, teneva il lettore su «Cerco i sottotitoli…» per mezz'ora. Prima il
+// file accanto al video, che si legge subito; i forzati per ultimi.
+const PER_LINGUA = 4
+
 export function sottotitoliDaChiedere(tutti: SottotitoloJellyfin[]): SottotitoloJellyfin[] {
   const codice = (l: string | null) => (l === 'ita' || l === 'it' ? 'it' : l === 'eng' || l === 'en' ? 'en' : null)
-  const forzato = (x: SottotitoloJellyfin) => /forced|forzat/i.test(x.titolo)
-  const migliore = (candidati: SottotitoloJellyfin[]) =>
-    [...candidati].sort((a, b) => Number(forzato(a)) - Number(forzato(b)) || Number(b.esterno) - Number(a.esterno))[0]
-  const scelti = (['it', 'en'] as const).map((l) => migliore(tutti.filter((x) => codice(x.lingua) === l))).filter((x): x is SottotitoloJellyfin => !!x)
+  const ordinati = (candidati: SottotitoloJellyfin[]) =>
+    [...candidati].sort((a, b) => Number(a.forzato) - Number(b.forzato) || Number(b.esterno) - Number(a.esterno))
+  const scelti = (['it', 'en'] as const).flatMap((l) => ordinati(tutti.filter((x) => codice(x.lingua) === l)).slice(0, PER_LINGUA))
   if (scelti.length > 0) return scelti
-  const altro = migliore(tutti)
+  const altro = ordinati(tutti)[0]
   return altro ? [altro] : []
 }
 
@@ -359,6 +364,7 @@ interface StreamGrezzo {
   IsDefault?: boolean
   IsExternal?: boolean
   IsTextSubtitleStream?: boolean
+  IsForced?: boolean
   BitDepth?: number
 }
 
@@ -396,7 +402,16 @@ export function infoDaSorgente(s: SorgenteGrezza): InfoJellyfin {
     // non li disegna, e Ciak nemmeno.
     sottotitoli: flussi
       .filter((f) => f.Type === 'Subtitle' && f.IsTextSubtitleStream)
-      .map((f) => ({ indice: f.Index, lingua: lingua(f.Language), titolo: f.Title ?? f.DisplayTitle ?? '', esterno: !!f.IsExternal })),
+      .map((f) => ({
+        indice: f.Index,
+        lingua: lingua(f.Language),
+        titolo: f.Title ?? f.DisplayTitle ?? '',
+        esterno: !!f.IsExternal,
+        // Il segno nel file (o nel nome del .srt accanto) vale quanto il titolo:
+        // una traccia «English» segnata forzata, accanto al video, vinceva
+        // sull'inglese intero e mostrava solo i cartelli (Chernobyl).
+        forzato: !!f.IsForced || /forced|forzat/i.test(`${f.Title ?? ''} ${f.DisplayTitle ?? ''}`),
+      })),
   }
 }
 

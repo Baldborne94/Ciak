@@ -140,7 +140,7 @@ describe('il video per il lettore', () => {
     ])
     expect(tracciaPredefinita(info)?.indice).toBe(3)
     // Solo i sottotitoli di testo: i PGS il browser non li disegna.
-    expect(info.sottotitoli).toEqual([{ indice: 0, lingua: 'ita', titolo: 'Italian', esterno: true }])
+    expect(info.sottotitoli).toEqual([{ indice: 0, lingua: 'ita', titolo: 'Italian', esterno: true, forzato: false }])
     expect(info.nome).toBe('Song.mp4')
   })
 

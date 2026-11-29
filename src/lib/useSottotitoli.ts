@@ -42,6 +42,7 @@ export interface Traccia {
   lingua: string | null
   etichetta: string // es. «Italiano · da OpenSubtitles»
   vtt: string // il testo, per salvarlo con il film scaricato
+  tipo?: string | null // «per non udenti», «solo cartelli» (vedi qualitaSottotitoli.ts)
 }
 
 export type StatoSottotitoli = 'cerco' | 'pronti' | 'nessuno' | 'errore'

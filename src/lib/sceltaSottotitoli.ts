@@ -17,6 +17,8 @@ const SENZA_LINGUA = 'und'
 
 export interface TracciaConLingua {
   lingua: string | null
+  // Cos'è, quando non è la traccia intera: «per non udenti», «solo cartelli».
+  tipo?: string | null
 }
 
 export function linguaTraccia(t: TracciaConLingua): string {
@@ -87,10 +89,8 @@ export function salvaDimensioneSottotitoli(indice: number): void {
 // I nomi nel menu CC: la lingua, e il numero quando due tracce ne hanno una
 // sola (due italiani: «Italiano 1», «Italiano 2»).
 export function nomiSottotitoli(tracce: TracciaConLingua[]): string[] {
-  return tracce.map((t, i) => {
-    const nome = nomeLingua(t.lingua)
-    return tracce.filter((x) => nomeLingua(x.lingua) === nome).length > 1 ? `${nome} ${i + 1}` : nome
-  })
+  const nome = (t: TracciaConLingua) => (t.tipo ? `${nomeLingua(t.lingua)} · ${t.tipo}` : nomeLingua(t.lingua))
+  return tracce.map((t, i) => (tracce.filter((x) => nome(x) === nome(t)).length > 1 ? `${nome(t)} ${i + 1}` : nome(t)))
 }
 
 // La sigla sul pulsante CC: «off», la lingua in due lettere o il numero.
