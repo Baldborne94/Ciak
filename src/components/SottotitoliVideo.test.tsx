@@ -7,13 +7,13 @@ const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nCongratulazioni a Mark e R
 
 // Un <video> vero di jsdom: non riproduce, ma il tempo si può spostare a mano
 // e gli eventi arrivano come nel browser.
-function monta(vtt: string | null, { altezza = 0, scala = 1 } = {}) {
+function monta(vtt: string | null, { altezza = 0, scala = 1, spostamento = 0 } = {}) {
   const videoRef = createRef<HTMLVideoElement>()
   const contenitore = createRef<HTMLDivElement>()
   const Riquadro = ({ v, s }: { v: string | null; s: number }) => (
     <div ref={contenitore}>
       <video ref={videoRef} />
-      <SottotitoliVideo videoRef={videoRef} contenitore={contenitore} vtt={v} chiaveVideo="a" scala={s} />
+      <SottotitoliVideo videoRef={videoRef} contenitore={contenitore} vtt={v} chiaveVideo="a" scala={s} spostamento={spostamento} />
     </div>
   )
   // jsdom non misura niente: l'altezza del riquadro si finge.
@@ -29,6 +29,15 @@ function monta(vtt: string | null, { altezza = 0, scala = 1 } = {}) {
 }
 
 describe('SottotitoliVideo', () => {
+  it('spostati: le battute arrivano dopo (o prima) di quanto si è scelto', () => {
+    // La prima battuta è da 1 a 3 secondi; ritardata di 2 va da 3 a 5.
+    const { vaiA } = monta(VTT, { spostamento: 2 })
+    vaiA(2)
+    expect(screen.queryByTestId('sottotitoli')).not.toBeInTheDocument()
+    vaiA(4)
+    expect(screen.getByTestId('sottotitoli')).toHaveTextContent('Congratulazioni a Mark e Rebecca,')
+  })
+
   it('mostra la battuta del momento, e niente fra una battuta e l altra', () => {
     const { vaiA } = monta(VTT)
     expect(screen.queryByTestId('sottotitoli')).not.toBeInTheDocument()

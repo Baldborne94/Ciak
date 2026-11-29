@@ -1,4 +1,5 @@
 import { nomeLingua } from '../lib/sottotitoli'
+import { testoSpostamento } from '../lib/sceltaSottotitoli'
 
 // Sotto il lettore: quali sottotitoli ci sono (o perché no), la scelta anche
 // senza aprire il CC, e «Prova un altro» per una traccia fuori sincrono.
@@ -10,6 +11,7 @@ export default function RigaSottotitoli({
   onScegli,
   altri,
   onProvaAltro,
+  sincronia = null,
 }: {
   testo: string
   nomi: string[]
@@ -20,6 +22,9 @@ export default function RigaSottotitoli({
   // Le tracce trovate online che hanno un altro candidato da provare.
   altri: { chiave: string; lingua: string | null }[]
   onProvaAltro: (chiave: string) => void
+  // Con un sottotitolo in vista: quanto è spostato e come cambiarlo (passi di
+  // un quarto di secondo, null per rimetterlo a zero). null se sono spenti.
+  sincronia?: { spostamento: number; onSposta: (passi: number | null) => void } | null
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -40,6 +45,22 @@ export default function RigaSottotitoli({
             ))}
           </select>
         </label>
+      )}
+      {sincronia && (
+        <span className="flex items-center gap-1 text-zinc-400">
+          <button type="button" onClick={() => sincronia.onSposta(-1)} className="btn-ghost px-2 py-1" title="Tasto G">
+            ◀ Sottotitoli prima
+          </button>
+          <span className="min-w-[7.5rem] text-center tabular-nums">{testoSpostamento(sincronia.spostamento)}</span>
+          <button type="button" onClick={() => sincronia.onSposta(1)} className="btn-ghost px-2 py-1" title="Tasto H">
+            Sottotitoli dopo ▶
+          </button>
+          {sincronia.spostamento !== 0 && (
+            <button type="button" onClick={() => sincronia.onSposta(null)} className="btn-ghost px-2 py-1">
+              Rimetti in sincrono
+            </button>
+          )}
+        </span>
       )}
       {altri.map((t) => (
         <button key={t.chiave} type="button" onClick={() => onProvaAltro(t.chiave)} className="btn-ghost px-3 py-1.5">

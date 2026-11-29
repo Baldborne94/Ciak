@@ -5,7 +5,7 @@ import { posterUrl } from './tmdb'
 
 // ── Tastiera ─────────────────────────────────────────────────────────────────
 
-export type AzioneTasto = 'pausa' | 'indietro' | 'avanti' | 'schermo' | 'sigla' | 'prossimo' | 'precedente' | 'audio' | 'sottotitoli'
+export type AzioneTasto = 'pausa' | 'indietro' | 'avanti' | 'schermo' | 'sigla' | 'prossimo' | 'precedente' | 'audio' | 'sottotitoli' | 'sottotitoliPrima' | 'sottotitoliDopo'
 
 // Gli stessi tasti di YouTube, dove ha senso: chi li conosce li ritrova.
 const TASTI: Record<string, AzioneTasto> = {
@@ -21,6 +21,9 @@ const TASTI: Record<string, AzioneTasto> = {
   p: 'precedente',
   m: 'audio',
   c: 'sottotitoli',
+  // Come in VLC: la sincronia dei sottotitoli.
+  g: 'sottotitoliPrima',
+  h: 'sottotitoliDopo',
 }
 
 export const SALTO_TASTIERA = 10

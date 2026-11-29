@@ -54,6 +54,50 @@ export function indiceSottotitolo(tracce: TracciaConLingua[], lingua: string | n
   return tracce.findIndex((t) => linguaTraccia(t) === lingua)
 }
 
+// ── La sincronia ────────────────────────────────────────────────────────────
+// Una traccia può essere fuori sincrono anche dentro lo stesso file (il video
+// che comincia un attimo dopo): di solito di un tanto fisso, che si corregge
+// a mano come in VLC. In secondi: in più, le battute arrivano dopo. Si ricorda
+// per video, e solo per gli ultimi: localStorage è piccolo.
+
+export const PASSO_SINCRONIA = 0.25
+const CHIAVE_SPOSTAMENTI = 'ciak:sottotitoli-spostamento'
+const RICORDATI = 300
+
+function spostamenti(): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHIAVE_SPOSTAMENTI) ?? '{}') as unknown
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, number>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function leggiSpostamento(videoId: string): number {
+  const s = spostamenti()[videoId]
+  return typeof s === 'number' && Number.isFinite(s) ? s : 0
+}
+
+export function salvaSpostamento(videoId: string, secondi: number): void {
+  const tutti = spostamenti()
+  // In fondo, così i più vecchi sono i primi a uscire.
+  delete tutti[videoId]
+  if (secondi !== 0) tutti[videoId] = secondi
+  const chiavi = Object.keys(tutti)
+  for (const k of chiavi.slice(0, Math.max(0, chiavi.length - RICORDATI))) delete tutti[k]
+  try {
+    localStorage.setItem(CHIAVE_SPOSTAMENTI, JSON.stringify(tutti))
+  } catch {
+    /* storage pieno o negato: la sincronia vale per questa visione */
+  }
+}
+
+export function testoSpostamento(secondi: number): string {
+  if (secondi === 0) return 'in sincrono'
+  const quanto = Math.abs(secondi).toFixed(2).replace('.', ',')
+  return `${secondi > 0 ? 'dopo' : 'prima'} di ${quanto} s`
+}
+
 // ── Quanto sono grandi ──────────────────────────────────────────────────────
 // La misura di base segue l'altezza del video (vedi SottotitoliVideo): più
 // piccoli nel riquadro della pagina, più grandi a schermo intero. Questa è la
