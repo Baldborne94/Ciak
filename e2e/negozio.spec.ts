@@ -325,6 +325,29 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`))
 })
 
+test('il negozio è arredato coi tuoi gusti: l’espositore dei tuoi consigliati all’ingresso, coi tuoi preferiti', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cinevault_identity', JSON.stringify({ nickname: 'Baldborne', avatarUrl: '' })))
+  // Nell'archivio: Alien preferito, Aliens votato 4.
+  const titolo = (tmdb_id: number, title: string, extra: Record<string, unknown>) => ({
+    id: `t-${tmdb_id}`, user_id: E2E_USER.id, tmdb_id, media_type: 'movie', title, poster_path: `/poster-${tmdb_id}.jpg`, status: 'watched',
+    is_favorite: false, personal_rating: null, notes: null, watched_at: '2026-01-01', genre_ids: [27], rewatch: false, created_at: '2026-01-01', updated_at: '2026-01-01', ...extra,
+  })
+  await mockSupabase(page, {
+    user_streaming: [voce('alien', 348, 'Alien'), voce('aliens', 679, 'Aliens', { posizione: 3000 }), voce('song', 110416, 'La canzone del mare')],
+    user_titles: [titolo(348, 'Alien', { is_favorite: true }), titolo(679, 'Aliens', { personal_rating: 4 })],
+  })
+  await entra(page)
+
+  const espositore = page.getByRole('region', { name: 'I consigliati di Baldborne' })
+  // Il preferito prima del votato; chi non è nei tuoi gusti non c'è.
+  await expect(espositore.getByRole('button')).toHaveCount(2)
+  await expect(espositore.getByRole('button').first()).toHaveAccessibleName('Alien (1979)')
+  await expect(espositore.getByRole('button').nth(1)).toHaveAccessibleName('Aliens (1986)')
+  // Si prende come una custodia degli scaffali.
+  await espositore.getByRole('button', { name: 'Alien (1979)' }).click()
+  await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
+})
+
 test('senza una videoteca collegata il negozio dice dove collegarla', async ({ page }) => {
   await page.goto('/streaming/negozio')
   await expect(page.getByText('Il negozio è vuoto')).toBeVisible()

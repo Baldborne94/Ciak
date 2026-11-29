@@ -4,6 +4,8 @@ import {
   MISURE,
   SCAFFALI_PERSONE,
   ammorbidisci,
+  arredaSala,
+  ESPOSITORE,
   davantiA,
   decennio,
   disponiNegozio,
@@ -276,6 +278,48 @@ describe('disponiNegozio', () => {
     const p = posaIniziale(pianta)
     expect(p.z).toBeLessThan(pianta.stanza.z1)
     expect(p.z).toBeGreaterThan(pianta.stanza.z0)
+  })
+})
+
+describe('arredaSala', () => {
+  const pianta = disponiNegozio([sezione('Film', ...Array.from({ length: 8 }, (_, i) => scaffale(`R${i}`, 24))), sezione('Serie TV', scaffale('Dramma', 4))])
+  const fermo = { avanti: 0, lato: 0, gira: 0 }
+
+  it('l’espositore sta all’ingresso, davanti alla testa della seconda gondola, e non si attraversa', () => {
+    const arredata = arredaSala(pianta, { consigliati: 5, quadri: 0 })
+    const g = arredata.gondole[1]
+    expect(arredata.espositore).toEqual({ x: (g.x0 + g.x1) / 2, z: g.z1 + ESPOSITORE.daTesta })
+    // Camminando dall'ingresso dritti verso l'espositore ci si ferma davanti.
+    const davanti = { x: arredata.espositore!.x, z: arredata.stanza.z1 - 100, direzione: 0, inclinazione: 0 }
+    let p = davanti
+    for (let i = 0; i < 100; i++) p = muovi(p, { ...fermo, avanti: 1 }, 0.1, arredata)
+    expect(p.z).toBeGreaterThan(arredata.espositore!.z)
+  })
+
+  it('l’espositore non chiude la prima corsia: dall’ingresso ci si entra lo stesso', () => {
+    const arredata = arredaSala(pianta, { consigliati: 5, quadri: 0 })
+    let p = posaIniziale(arredata)
+    for (let i = 0; i < 100; i++) p = muovi(p, { ...fermo, avanti: 1 }, 0.1, arredata)
+    expect(p.z).toBeLessThan(arredata.gondole[0].z1 - 500)
+  })
+
+  it('senza consigliati niente espositore, e niente ostacolo', () => {
+    const nuda = arredaSala(pianta, { consigliati: 0, quadri: 0 })
+    expect(nuda.espositore).toBeNull()
+    expect(nuda.arredi).toEqual([])
+  })
+
+  it('i quadri: i primi grandi all’ingresso, alternati sinistra e destra, gli altri in alto lungo le corsie', () => {
+    const arredata = arredaSala(pianta, { consigliati: 0, quadri: 6 })
+    const quadri = arredata.quadri!
+    expect(quadri).toHaveLength(6)
+    expect(quadri.map((q) => q.verso)).toEqual([1, -1, 1, -1, 1, -1])
+    expect(quadri.map((q) => q.x)).toEqual([pianta.stanza.x0, pianta.stanza.x1, pianta.stanza.x0, pianta.stanza.x1, pianta.stanza.x0, pianta.stanza.x1])
+    expect(quadri.slice(0, 4).every((q) => q.grande && q.z > pianta.gondole[0].z1)).toBe(true)
+    // Più in là, sopra le gondole: lì in basso la parete non si vede.
+    expect(quadri.slice(4).every((q) => !q.grande && q.z < pianta.gondole[0].z1 && q.altezza > 450)).toBe(true)
+    // Mai oltre il fondo della sala.
+    for (const q of arredaSala(pianta, { consigliati: 0, quadri: 50 }).quadri!) expect(q.z).toBeGreaterThan(pianta.stanza.z0)
   })
 })
 

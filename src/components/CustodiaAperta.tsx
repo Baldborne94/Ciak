@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
+import CopertinaCustodia from './CopertinaCustodia'
 import { posterUrl } from '../lib/tmdb'
 import { etichettaDisco, type Custodia, type Disco } from '../lib/negozio'
 
@@ -43,7 +44,7 @@ export default function CustodiaAperta({
   }, [aperta])
 
   const cofanetto = c.tipo === 'cofanetto'
-  const copertina = <Immagine url={c.copertina ?? posterUrl(c.poster, 'w342')} titolo={c.titolo} grande />
+  const copertina = <CopertinaCustodia custodia={c} misura="w342" grande />
 
   function avvia(d: Disco) {
     if (parte) return

@@ -24,6 +24,7 @@ export function custodia(titolo: string, campi: Partial<Custodia> = {}, disco: P
     poster: null,
     tipo: 'film',
     scheda: 'Film',
+    chiavi: [],
     registi: [],
     attori: [],
     titoli: [],

@@ -43,6 +43,13 @@ export interface Custodia {
   // per la ricerca. Vuoti finché il catalogo non ha risposto.
   registi: string[]
   attori: string[]
+  // Le chiavi TMDB (`movie-348`, `tv-126308`) dei titoli che contiene: di un
+  // cofanetto, i suoi film. Vuote se non è riconosciuto.
+  chiavi: string[]
+  // Le locandine dei film di un cofanetto che non ha un'immagine sua (una
+  // saga fatta dalla cartella, o a mano senza copertina): sullo scaffale si
+  // vede il mosaico, non il primo film, che si scambiava per un film solo.
+  mosaico?: string[]
   // Titolo originale e inglese (e, in un cofanetto, i titoli dei suoi film):
   // si cerca anche con quelli.
   titoli: string[]
@@ -109,6 +116,7 @@ export function custodieDaVideoteca(
       poster,
       tipo: 'film',
       scheda: video.categoria ? nomeCategoria(video.categoria) : 'Film',
+      chiavi: chiave ? [chiave] : [],
       ...(persone.get(chiave) ?? NESSUNO),
       titoli: riga.titoli,
       disco,
@@ -134,9 +142,14 @@ export function custodieDaVideoteca(
         titolo: g.saga.name,
         anno: anni[0] ?? null,
         generi: unici(suoi.flatMap((c) => c.generi)),
-        // Una saga fatta dalla cartella non ha una locandina sua: quella del primo film.
+        // La locandina della saga di TMDB, o la copertina scelta per una saga
+        // fatta a mano. Senza (una saga dalla cartella, o a mano senza
+        // copertina) il mosaico dei suoi film, e la prima locandina resta per
+        // chi non sa disegnare un mosaico.
         poster: (!g.saga.daCartella && g.saga.posterPath) || suoi.map((c) => c.poster).find((p) => !!p) || null,
         copertina: g.saga.listaId ? copertinaUrl(g.saga.copertina ?? null, 'w780') : null,
+        mosaico: (!g.saga.daCartella && g.saga.posterPath) || (g.saga.listaId && g.saga.copertina) ? undefined : suoi.flatMap((c) => c.poster ?? []).slice(0, 4),
+        chiavi: unici(suoi.flatMap((c) => c.chiavi)),
         tipo: 'cofanetto',
         scheda: primo.scheda,
         registi: unici(suoi.flatMap((c) => c.registi)),
@@ -164,6 +177,7 @@ export function custodieDaVideoteca(
         poster: g.posterPath,
         tipo: 'serie',
         scheda: categoria ? nomeCategoria(categoria) : 'Serie',
+        chiavi: g.tmdb ? [g.tmdb] : [],
         ...(persone.get(g.tmdb) ?? NESSUNO),
         titoli: info.titoli,
         disco,

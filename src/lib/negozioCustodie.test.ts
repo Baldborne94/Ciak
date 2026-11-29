@@ -102,6 +102,31 @@ describe('custodieDaVideoteca', () => {
     expect(cofanetto.titoli).toEqual(expect.arrayContaining(['Aliens', 'Alien³', 'Alien - Lo straniero']))
   })
 
+  it('il cofanetto di una saga di TMDB ha la sua locandina; le chiavi sono quelle dei suoi film', () => {
+    expect(di('Alien').mosaico).toBeUndefined()
+    expect(di('Alien').chiavi).toEqual(['movie-348', 'movie-679', 'movie-8077'])
+    expect(di('Blade Runner').chiavi).toEqual(['movie-78'])
+    expect(di('Shōgun').chiavi).toEqual(['tv-126308'])
+    expect(di('Paprika.2006').chiavi).toEqual([])
+  })
+
+  it('un cofanetto dalla cartella, senza un’immagine sua, mostra il mosaico dei suoi film', () => {
+    // «Studio Ghibli Collection/…»: la copertina era quella del primo film, e
+    // il cofanetto si scambiava per quel film.
+    const ghibli = [
+      video('loc-g1', 'Grave.of.the.Fireflies.1988.mp4', { categoria: 'FILM', cartella: 'Studio Ghibli Collection' }),
+      video('loc-g2', 'Porco.Rosso.1992.mp4', { categoria: 'FILM', cartella: 'Studio Ghibli Collection' }),
+      video('loc-g3', 'Spirited.Away.2001.mp4', { categoria: 'FILM', cartella: 'Studio Ghibli Collection' }),
+    ]
+    const voci = new Map([
+      ['loc-g1', voce('loc-g1', { tmdb_id: 12477, media_type: 'movie', titolo: 'La tomba delle lucciole', poster_path: '/g1.jpg' })],
+      ['loc-g2', voce('loc-g2', { tmdb_id: 11621, media_type: 'movie', titolo: 'Porco Rosso', poster_path: '/g2.jpg' })],
+      ['loc-g3', voce('loc-g3', { tmdb_id: 129, media_type: 'movie', titolo: 'La città incantata', poster_path: '/g3.jpg' })],
+    ])
+    const cofanetto = custodieDaVideoteca(componiVideoteca(ghibli, voci, { ...info, saghe: new Map() }, []), voci).find((c) => c.tipo === 'cofanetto') as Custodia
+    expect(cofanetto.mosaico).toEqual(['/g1.jpg', '/g2.jpg', '/g3.jpg'])
+  })
+
   it('finito tutto il cofanetto, è visto', () => {
     const tutti = new Map([...archivio].map(([id, v]) => [id, id.startsWith('loc-a') ? { ...v, visto_il: '2026-03-01T00:00:00Z' } : v]))
     const visto = custodieDaVideoteca(componiVideoteca(mostrati, tutti, info, []), tutti).find((c) => c.tipo === 'cofanetto') as Custodia
@@ -120,6 +145,8 @@ describe('custodieDaVideoteca', () => {
     const conLista = custodieDaVideoteca(componiVideoteca(mostrati, archivio, info, [lista]), archivio)
     const fattaAMano = conLista.find((c) => c.tipo === 'cofanetto' && c.titolo === 'Ridley Scott sci-fi')
     expect(fattaAMano?.copertina).toBe('https://esempio.it/copertina.jpg')
+    // Con la copertina scelta, niente mosaico.
+    expect(fattaAMano?.mosaico).toBeUndefined()
     expect(fattaAMano?.dischi.map((d) => d.titolo)).toEqual(['Alien', 'Blade Runner'])
     // Alien è passato alla saga fatta a mano: quella di TMDB ha solo due film.
     expect(conLista.find((c) => c.titolo === 'Alien' && c.tipo === 'cofanetto')?.dischi.map((d) => d.titolo)).toEqual(['Aliens', 'Alien³'])

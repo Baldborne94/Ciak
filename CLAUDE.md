@@ -131,6 +131,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   file: tutto ciò che è legato all'id (`user_streaming`, punto di ripresa,
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
   chiama ancora `drive_file_id`, per storia.
+- Chi cambia **come si leggono i nomi dei file** (`sottotitoli.ts`:
+  `filmDaCercare`, `stagioneDaCartella`; `videoteca.ts`: le chiavi delle
+  serie) alza anche `VERSIONE_RICONOSCIMENTO` (`riconoscimento.ts`): è ciò che
+  fa riprovare, una volta, i file rimasti senza titolo. Senza, la regola nuova
+  vale solo per i file nuovi, e sembra non funzionare.
+  `riconoscimentoVersione.test.ts` fallisce se le letture di un campione di
+  nomi veri cambiano e la versione no.
 - Il **negozio** (`/streaming/negozio`, `NegozioPage`) è la stessa videoteca
   come un videonoleggio in cui si cammina: una corsia per scheda (Film, Serie
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
@@ -150,7 +157,12 @@ Due guardie automatiche, oltre ai test veri e propri:
   volte tanto, misurato), senza il secondo da vicino sfocano. Regista e
   attori vengono dalla cache delle Statistiche (`titleFactsCache`,
   `usePersoneTitoli`). L'elenco è quello di `useElencoVideoteca`: un video
-  nuovo non va aggiunto in due posti.
+  nuovo non va aggiunto in due posti. L'**arredamento** viene dai gusti di
+  chi lo possiede, mai inventato: preferiti e voti dell'archivio, profilo
+  cinefilo e nickname (`negozioArredo.ts`) decidono l'espositore dei
+  consigliati, i quadri e l'insegna; dove stanno lo decide `arredaSala`, che
+  aggiunge anche gli ostacoli da non attraversare. Un cofanetto senza
+  un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`).
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak

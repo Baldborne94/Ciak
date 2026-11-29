@@ -43,6 +43,7 @@ const VIDEO: Record<string, string> = {
   'video-song-extra1': 'FILM/Song of the Sea (2014) [1080p]/Featurettes/Making of Song of the Sea.mp4',
   'video-sp-r-0306': 'SERIE TV/South Park/South Park Season 1 to 26 Mp4 1080p/Season 03/South Park S03E06.mp4',
   'video-snk-fc1': 'ANIME/Shingeki no Kyojin [10bits x265]/Shingeki no Kyojin - The Final Season - S04P03 - THE FINAL CHAPTERS - Special 1.mp4',
+  'video-mashle-01': 'ANIME/Mashle S01/Mashle - S01E01.mp4',
 }
 const peso = (chiave: string) => 6_000_000 + Object.keys(VIDEO).indexOf(chiave) * 1000
 const nome = (percorso: string) => percorso.split('/').pop()!
@@ -64,9 +65,10 @@ const alLettore = (chiave: string) => new RegExp(`/streaming/${ID[chiave]}$`)
 // «📂 Collega la cartella dei film» la sceglie (vedi `collega`).
 async function mockCartella(
   page: Page,
-  { vuota = false, sottotitoliNellaCartella = false, conSerie = false, conAnime = false, conRaccolta = false, conExtra = false, conShogun = false, conShogunPrimo = false, conSaga = false, conPacchetto = false, conFilmAnime = false, conLingueAudio = false, conWebisodes = false, conFinalChapters = false } = {},
+  { vuota = false, sottotitoliNellaCartella = false, conSerie = false, conAnime = false, conRaccolta = false, conExtra = false, conShogun = false, conShogunPrimo = false, conSaga = false, conPacchetto = false, conFilmAnime = false, conLingueAudio = false, conWebisodes = false, conFinalChapters = false, conMashle = false } = {},
 ) {
-  const scelti = vuota
+  const scelti = [
+    ...(vuota
     ? []
     : [
         'video-song-0001',
@@ -83,7 +85,10 @@ async function mockCartella(
         ...(conExtra ? ['video-song-extra1'] : []),
         ...(conRaccolta ? ['video-sp-r-0306'] : []),
         ...(conFinalChapters ? ['video-snk-fc1'] : []),
-      ]
+      ]),
+    // Da sola anche con la cartella «vuota»: un test che guarda solo lei.
+    ...(conMashle ? ['video-mashle-01'] : []),
+  ]
   // I video sono zeri: nessun contenuto, solo il peso.
   const file: [string, string, number][] = scelti.map((k) => [VIDEO[k], '', peso(k)])
   const accanto = 'FILM/Song of the Sea (2014) [1080p]/'
@@ -93,7 +98,7 @@ async function mockCartella(
     file.push([`${accanto}Song.of.the.Sea.2014.1080p.audio-2.m4a`, 'audio', 0])
   }
   // Le cartelle ci sono anche vuote: la scheda SERIE TV esiste sempre.
-  const cartelle = ['FILM', 'SERIE TV', ...(conAnime ? ['ANIME'] : [])]
+  const cartelle = ['FILM', 'SERIE TV', ...(conAnime || conMashle ? ['ANIME'] : [])]
   await page.addInitScript(
     ({ file, cartelle }) => {
       ;(window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () => {
@@ -1501,6 +1506,34 @@ test('un episodio non ancora riconosciuto sta sotto la serie già riconosciuta, 
     episodio: 2,
   })
   expect(cercati.filter((q) => q === 'South Park')).toHaveLength(0)
+})
+
+test('imparato a leggere un nome, il file provato prima senza esito si cerca di nuovo', async ({ page }) => {
+  // «Mashle S01»: si cercava «Mashle S01», che su TMDB non c'è. Ciak ha
+  // imparato a togliere la stagione in coda, ma il file, già provato, non si
+  // ricercava: la versione del riconoscimento non era salita con le regole.
+  const db = await mockSupabase(page, {
+    user_streaming: [{ user_id: E2E_USER.id, drive_file_id: ID['video-mashle-01'], nome_file: 'Mashle - S01E01.mp4', abbinato_a_mano: false, posizione: 0, secondi_visti: 0 }],
+  })
+  // Provato con le regole di prima: alla versione 15.
+  await page.addInitScript((id) => localStorage.setItem(`ciak:riconoscimento-v15:${id}`, '1'), ID['video-mashle-01'])
+  await mockCartella(page, { vuota: true, conMashle: true })
+  const mashle = { id: 204832, media_type: 'tv', name: 'Mashle', original_name: 'マッシュル-MASHLE-', first_air_date: '2023-04-08', poster_path: '/mashle.jpg', genre_ids: [16] }
+  await cercaTmdb(page, [mashle], movieDetail(204832, 'Mashle', { name: 'Mashle', original_name: 'マッシュル-MASHLE-' }))
+
+  const cercati: string[] = []
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    if (u.searchParams.get('path') === '/search/multi') cercati.push(u.searchParams.get('query') ?? '')
+  })
+
+  await page.goto('/streaming')
+  await collega(page)
+
+  await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-mashle-01'])).toMatchObject({ tmdb_id: 204832, media_type: 'tv', stagione: 1, episodio: 1 })
+  // Cercato col nome giusto, senza «S01».
+  expect(cercati).toContain('Mashle')
+  expect(cercati).not.toContain('Mashle S01')
 })
 
 test('una serie dentro una raccolta («South Park Season 1 to 26 Mp4 1080p») si chiama South Park e viene riconosciuta', async ({ page }) => {

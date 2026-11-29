@@ -66,7 +66,11 @@ function segnaControllato(fileId: string): void {
 // («Webisodes»): si cercano di nuovo come episodi.
 // v14: le miniserie con «Part 6» invece degli episodi («Band of Brothers»).
 // v15: le cartelle alla IMDb («Death Note (TV Series 2006–2007)»).
-const VERSIONE_RICONOSCIMENTO = 15
+// v16: la stagione corta in coda alla cartella («Mashle S01», «Golden Kamuy
+// S2»), gli episodi doppi («S03E03E04») e le cartelle di extra coi nomi lunghi
+// («Shorts & Specials»). Le regole erano arrivate senza questo numero, e i
+// file già provati restavano senza titolo.
+export const VERSIONE_RICONOSCIMENTO = 16
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {
