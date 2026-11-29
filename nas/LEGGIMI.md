@@ -172,3 +172,12 @@ email, una «password per le app»). Senza, tutto il resto funziona lo stesso.
   nel `.env`. Dopo averla aggiunta, riavvia il progetto.
 - Dalla rete di casa Ciak si apre anche da `http://<IP del NAS>:8900`, ma senza
   https il browser spegne notifiche e uso offline: meglio l'indirizzo Tailscale.
+- **Un video del server di casa non parte, e Ciak dice che Jellyfin «non
+  riesce a leggere» il file**: è un download non finito. qBittorrent crea il
+  file subito alla dimensione piena e lo riempie a pezzi; se Jellyfin lo trova
+  prima che sia completo, non ci capisce niente. In qBittorrent, tasto destro
+  sul torrent → **Forza ricontrollo**, lascialo arrivare al 100%, poi
+  «🔄 Aggiorna» in Ciak. Perché non succeda più, in qBittorrent → Opzioni →
+  Download: spunta **Conserva i torrent incompleti in** con una cartella fuori
+  dalle librerie di Jellyfin, e **Aggiungi l'estensione .!qB ai file
+  incompleti**. Così un file entra nella libreria solo quando è finito.

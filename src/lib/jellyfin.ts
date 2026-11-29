@@ -407,7 +407,24 @@ export async function infoVideoJellyfin(fileId: string): Promise<InfoJellyfin> {
   const item = await richiesta<{ MediaSources?: SorgenteGrezza[] }>(`/Users/${config.userId}/Items/${id}`, {}, config)
   const sorgente = item.MediaSources?.[0]
   if (!sorgente) throw new ErroreJellyfin('Il server non trova più questo video.')
-  return infoDaSorgente(sorgente)
+  const info = infoDaSorgente(sorgente)
+  if (fileIllegibile(info)) {
+    throw new ErroreJellyfin(
+      `Jellyfin non riesce a leggere «${info.nome}»: il file è incompleto o rovinato, di solito un download non finito. ` +
+        'Ricontrolla il torrent («Forza ricontrollo» in qBittorrent), lascialo arrivare al 100% e poi tocca «🔄 Aggiorna».',
+    )
+  }
+  return info
+}
+
+// Un file in cui Jellyfin non ha trovato né video né audio: ffprobe non l'ha
+// saputo leggere («streams and format are both null»). Succede coi torrent
+// non finiti, che qBittorrent crea subito alla dimensione piena e riempie a
+// pezzi: l'inizio ancora a zeri e nessuno sa cosa ci sia dentro. Chiederne
+// la conversione fallisce sempre allo stesso modo, con un errore che non
+// dice niente: meglio dirlo subito, e dire cosa fare.
+export function fileIllegibile(info: InfoJellyfin): boolean {
+  return !info.video && info.audio.every((a) => a.esterno)
 }
 
 // La traccia che si sente senza scegliere: il browser suona la prima dentro

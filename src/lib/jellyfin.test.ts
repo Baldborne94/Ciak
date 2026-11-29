@@ -19,6 +19,9 @@ import {
   videoDaJellyfin,
   flussoHlsRidotto,
   BITRATE_RIDOTTO,
+  ErroreJellyfin,
+  fileIllegibile,
+  infoVideoJellyfin,
 } from './jellyfin'
 
 beforeEach(() => {
@@ -181,6 +184,33 @@ describe('il video per il lettore', () => {
     for (const url of [flussoHls(`jf-${ID}`, xvid, null, 's', config), flussoMp4(`jf-${ID}`, xvid, null, 's', config)]) {
       expect(Number(new URL(url).searchParams.get('VideoBitrate'))).toBeGreaterThanOrEqual(4_000_000)
     }
+  })
+})
+
+describe('i file che Jellyfin non sa leggere', () => {
+  // Come risponde Jellyfin per un torrent non finito: ffprobe fallisce e la
+  // sorgente resta senza flussi, salvo i sottotitoli accanto al file.
+  const rotto = {
+    Id: ID,
+    Path: '/data/Cartoni/Gumball/Season 1/The.Amazing.World.of.Gumball.S01E06.mkv',
+    Container: 'mkv',
+    MediaStreams: [{ Index: 0, Type: 'Subtitle', Codec: 'subrip', Language: 'ita', IsExternal: true, IsTextSubtitleStream: true }],
+  }
+
+  it('senza video né audio dentro il file è illeggibile; con dentro qualcosa no', () => {
+    expect(fileIllegibile(infoDaSorgente(rotto))).toBe(true)
+    expect(fileIllegibile(infoDaSorgente({ ...rotto, MediaStreams: [] }))).toBe(true)
+    expect(fileIllegibile(infoDaSorgente(sorgente))).toBe(false)
+    // Un file di solo audio si legge, anche se non è un video.
+    expect(fileIllegibile(infoDaSorgente({ ...rotto, MediaStreams: [{ Index: 0, Type: 'Audio', Codec: 'aac' }] }))).toBe(false)
+  })
+
+  it('aprirlo lo dice subito, col nome del file e cosa fare, invece di provare a convertirlo', async () => {
+    localStorage.setItem('ciak:jellyfin', JSON.stringify({ url: 'https://casa.ts.net', token: 't', userId: 'u', utente: 'ale' }))
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ Id: ID, MediaSources: [rotto] }))))
+    const errore = infoVideoJellyfin(`jf-${ID}`)
+    await expect(errore).rejects.toBeInstanceOf(ErroreJellyfin)
+    await expect(errore).rejects.toThrow(/non riesce a leggere «The\.Amazing\.World\.of\.Gumball\.S01E06\.mkv».*Forza ricontrollo/)
   })
 })
 

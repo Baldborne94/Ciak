@@ -212,6 +212,22 @@ test('un MKV si apre già convertito dal server', async ({ page }) => {
   await expect(page.getByText(/Jellyfin converte il video al volo/)).toBeVisible()
 })
 
+test('un file che Jellyfin non sa leggere (torrent non finito) lo si dice, senza provare a convertirlo', async ({ page }) => {
+  await mockSupabase(page)
+  const richieste = await mockJellyfin(page)
+  // Come risponde Jellyfin quando ffprobe fallisce: la sorgente c'è, i flussi no.
+  await page.route(`${SERVER}/Users/utente1/Items/${MKV}`, (route) =>
+    route.fulfill({
+      json: { Id: MKV, MediaSources: [{ Id: MKV, Path: 'E:\\Ciak\\FILM\\The Secret of Kells (2009)\\The.Secret.of.Kells.2009.mkv', Container: 'mkv', MediaStreams: [] }] },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }),
+  )
+  await collega(page)
+  await page.getByRole('button', { name: /The Secret of Kells \(2009\)/ }).click()
+  await expect(page.getByText(/non riesce a leggere «The\.Secret\.of\.Kells\.2009\.mkv».*Forza ricontrollo/)).toBeVisible()
+  expect(richieste.hls).toHaveLength(0)
+})
+
 test('col PC spento lo si dice, invece di una pagina vuota', async ({ page }) => {
   await mockSupabase(page)
   await mockJellyfin(page)
