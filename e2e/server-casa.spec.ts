@@ -416,6 +416,19 @@ test('tre sottotitoli inglesi senza nome: si parte da quello completo, non dai s
   await expect(mostra.locator('option')).toHaveText(['Nessun sottotitolo', 'Inglese', 'Inglese · per non udenti', 'Inglese · solo cartelli'])
   await expect(page.getByRole('button', { name: /^Sottotitoli: / })).toHaveText('CC EN')
   await expect(mostra.locator('option:checked')).toHaveText('Inglese')
+
+  // Fuori sincrono: come in VLC, H li ritarda e G li anticipa, di un quarto
+  // di secondo; la scelta resta per questo video, anche ricaricando.
+  await expect(page.getByText('in sincrono')).toBeVisible()
+  await page.keyboard.press('h')
+  await page.keyboard.press('h')
+  await expect(page.getByText('dopo di 0,50 s')).toBeVisible()
+  await page.keyboard.press('g')
+  await expect(page.getByText('dopo di 0,25 s')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('dopo di 0,25 s')).toBeVisible()
+  await page.getByRole('button', { name: 'Rimetti in sincrono' }).click()
+  await expect(page.getByText('in sincrono')).toBeVisible()
 })
 
 test('con la rete che non tiene il passo passa da solo alla qualità ridotta, e si torna alla piena', async ({ page }) => {

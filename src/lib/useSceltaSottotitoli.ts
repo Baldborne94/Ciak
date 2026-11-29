@@ -1,6 +1,10 @@
 import { useCallback, useState } from 'react'
+import type { AzioneTasto } from './comandiLettore'
 import {
+  PASSO_SINCRONIA,
   indiceSottotitolo,
+  leggiSpostamento,
+  salvaSpostamento,
   leggiDimensioneSottotitoli,
   leggiLinguaSottotitoli,
   linguaTraccia,
@@ -14,7 +18,7 @@ import {
 // Quale sottotitolo si vede (-1: nessuno) e quanto grande: l'inglese finché
 // non se ne sceglie un altro dal CC, poi la stessa lingua anche negli episodi
 // e nei film dopo (vedi lib/sceltaSottotitoli).
-export function useSceltaSottotitoli(tracce: TracciaConLingua[]) {
+export function useSceltaSottotitoli(tracce: TracciaConLingua[], videoId = '') {
   const [lingua, setLingua] = useState(leggiLinguaSottotitoli)
   const [toccato, setToccato] = useState<number | null>(null)
   const scelto = indiceSottotitolo(tracce, lingua, toccato)
@@ -27,19 +31,40 @@ export function useSceltaSottotitoli(tracce: TracciaConLingua[]) {
     },
     [tracce],
   )
+  // La sincronia di questo video (vedi lib/sceltaSottotitoli): `passi` di un
+  // quarto di secondo, in più per ritardare; null la rimette a zero.
+  const [spostamento, setSpostamento] = useState(() => leggiSpostamento(videoId))
+  const sposta = useCallback(
+    (passi: number | null) =>
+      setSpostamento((prima) => {
+        const dopo = passi === null ? 0 : Math.round((prima + passi * PASSO_SINCRONIA) * 100) / 100
+        salvaSpostamento(videoId, dopo)
+        return dopo
+      }),
+    [videoId],
+  )
   const [dimensione, setDimensione] = useState(leggiDimensioneSottotitoli)
   const cambiaDimensione = useCallback((i: number) => {
     setDimensione(i)
     salvaDimensioneSottotitoli(i)
   }, [])
+  // Il pulsante CC (e il tasto C) passa al sottotitolo dopo, e dall'ultimo a nessuno.
+  const prossimo = scelto + 1 >= tracce.length ? -1 : scelto + 1
+  // I tasti dei sottotitoli: C passa al prossimo, G e H spostano quello in vista.
+  const tasto = (azione: AzioneTasto) => {
+    if (azione === 'sottotitoli' && tracce.length > 0) scegli(prossimo)
+    else if ((azione === 'sottotitoliPrima' || azione === 'sottotitoliDopo') && scelto >= 0) sposta(azione === 'sottotitoliDopo' ? 1 : -1)
+  }
   return {
     scelto,
     scegli,
-    // Il pulsante CC (e il tasto C) passa al sottotitolo dopo, e dall'ultimo a nessuno.
-    prossimo: scelto + 1 >= tracce.length ? -1 : scelto + 1,
+    prossimo,
+    tasto,
     nomi: nomiSottotitoli(tracce),
     sigla: siglaSottotitolo(tracce, scelto),
     dimensione,
     cambiaDimensione,
+    spostamento,
+    sposta,
   }
 }

@@ -24,6 +24,9 @@ describe('azioneTasto', () => {
     expect(azioneTasto(tasto('p'), pagina)).toBe('precedente')
     expect(azioneTasto(tasto('m'), pagina)).toBe('audio')
     expect(azioneTasto(tasto('c'), pagina)).toBe('sottotitoli')
+    // Come in VLC: G anticipa i sottotitoli, H li ritarda.
+    expect(azioneTasto(tasto('g'), pagina)).toBe('sottotitoliPrima')
+    expect(azioneTasto(tasto('h'), pagina)).toBe('sottotitoliDopo')
   })
 
   it('anche con le maiuscole (il blocco maiuscole acceso)', () => {

@@ -201,7 +201,7 @@ function LettoreStreaming() {
     v.currentTime = Math.min(fine, Math.max(0, v.currentTime + secondi))
   }, [])
 
-  const cc = useSceltaSottotitoli(tracce)
+  const cc = useSceltaSottotitoli(tracce, fileId)
   // La barra dei comandi di Ciak c'è a video fermo, al tocco e col mouse, e
   // sparisce dopo qualche secondo di visione; con un menu aperto resta.
   const riquadroVideo = useRef<HTMLDivElement>(null)
@@ -331,8 +331,7 @@ function LettoreStreaming() {
       // Con un'altra lingua il video tace già: il muto è quello dell'audio.
       const suono = elementoAudio ?? videoRef.current
       if (suono) suono.muted = !suono.muted
-    }
-    else if (azione === 'sottotitoli' && tracce.length > 0) cc.scegli(cc.prossimo)
+    } else cc.tasto(azione)
   }
 
   function suErrore(v: HTMLVideoElement) {
@@ -441,6 +440,7 @@ function LettoreStreaming() {
           chiaveVideo={hlsCasa ?? 'diretto'}
           scala={DIMENSIONI_SOTTOTITOLI[cc.dimensione].scala}
           sollevate={comandiVisibili}
+          spostamento={cc.spostamento}
         />
         {audio.srcAudio && (
           // Una lingua nuova è un elemento nuovo: riparte allineato al video.
@@ -512,7 +512,7 @@ function LettoreStreaming() {
 
       {!touch && (
         <p className="text-xs text-zinc-500">
-          Dalla tastiera: spazio pausa · ← → 10 secondi · F schermo intero · M audio{tracce.length > 0 && ' · C sottotitoli'}
+          Dalla tastiera: spazio pausa · ← → 10 secondi · F schermo intero · M audio{tracce.length > 0 && ' · C sottotitoli · G/H sottotitoli prima/dopo'}
           {serie && ' · S salta la sigla · N episodio dopo · P episodio prima'}
         </p>
       )}
@@ -590,6 +590,7 @@ function LettoreStreaming() {
         onScegli={cc.scegli}
         altri={!usaSalvati && sub.stato === 'pronti' ? sub.tracce.filter((t) => sub.altri[t.chiave]) : []}
         onProvaAltro={sub.provaAltro}
+        sincronia={cc.scelto < 0 ? null : { spostamento: cc.spostamento, onSposta: cc.sposta }}
       />
 
       <NoteLettore casa={casa} diretto={flusso.diretto} />

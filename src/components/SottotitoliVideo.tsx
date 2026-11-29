@@ -31,9 +31,10 @@ interface Props {
   chiaveVideo: string // il <video> cambia a ogni episodio: si riaggancia
   scala?: number // 1 = medi (vedi DIMENSIONI_SOTTOTITOLI)
   sollevate?: boolean // con la barra dei comandi in vista si alzano sopra di lei
+  spostamento?: number // secondi: in più le battute arrivano dopo (vedi sceltaSottotitoli)
 }
 
-export default function SottotitoliVideo({ videoRef, contenitore, vtt, chiaveVideo, scala = 1, sollevate = false }: Props) {
+export default function SottotitoliVideo({ videoRef, contenitore, vtt, chiaveVideo, scala = 1, sollevate = false, spostamento = 0 }: Props) {
   const battute = useMemo(() => (vtt ? leggiVtt(vtt) : []), [vtt])
   const [righe, setRighe] = useState<RigheInVista>(NIENTE)
   const [altezza, setAltezza] = useState(0)
@@ -60,7 +61,7 @@ export default function SottotitoliVideo({ videoRef, contenitore, vtt, chiaveVid
     // nuovo vorrebbe dire ridisegnare per niente sessanta volte al secondo.
     const aggiorna = () =>
       setRighe((prima) => {
-        const ora = battuteAl(battute, v.currentTime)
+        const ora = battuteAl(battute, v.currentTime - spostamento)
         return ora.basso === prima.basso && ora.centro === prima.centro && ora.alto === prima.alto ? prima : ora
       })
     const segui = () => {
@@ -90,7 +91,7 @@ export default function SottotitoliVideo({ videoRef, contenitore, vtt, chiaveVid
       v.removeEventListener('seeked', aggiorna)
       v.removeEventListener('timeupdate', aggiorna)
     }
-  }, [videoRef, battute, chiaveVideo])
+  }, [videoRef, battute, chiaveVideo, spostamento])
 
   const dimensione = Math.max(MINIMO_PX, altezza * QUOTA_ALTEZZA * scala)
   const posizioni: Posizione[] = ['alto', 'centro', 'basso']

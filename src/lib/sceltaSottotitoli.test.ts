@@ -2,6 +2,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   DIMENSIONI_SOTTOTITOLI,
   indiceSottotitolo,
+  leggiSpostamento,
+  salvaSpostamento,
+  testoSpostamento,
+  PASSO_SINCRONIA,
   leggiDimensioneSottotitoli,
   leggiLinguaSottotitoli,
   nomiSottotitoli,
@@ -82,6 +86,36 @@ describe('la dimensione dei sottotitoli', () => {
     expect(leggiDimensioneSottotitoli()).toBe(1)
     localStorage.setItem('ciak:sottotitoli-dimensione', 'boh')
     expect(leggiDimensioneSottotitoli()).toBe(1)
+  })
+})
+
+describe('la sincronia dei sottotitoli', () => {
+  it('si ricorda per video: un altro video parte in sincrono', () => {
+    expect(leggiSpostamento('jf-a')).toBe(0)
+    salvaSpostamento('jf-a', 1.5)
+    expect(leggiSpostamento('jf-a')).toBe(1.5)
+    expect(leggiSpostamento('jf-b')).toBe(0)
+    // Riportata a zero non resta niente da ricordare.
+    salvaSpostamento('jf-a', 0)
+    expect(localStorage.getItem('ciak:sottotitoli-spostamento')).toBe('{}')
+  })
+
+  it('tiene solo gli ultimi video: localStorage è piccolo', () => {
+    for (let i = 0; i < 400; i++) salvaSpostamento(`v${i}`, PASSO_SINCRONIA)
+    expect(Object.keys(JSON.parse(localStorage.getItem('ciak:sottotitoli-spostamento')!))).toHaveLength(300)
+    expect(leggiSpostamento('v399')).toBe(PASSO_SINCRONIA)
+    expect(leggiSpostamento('v0')).toBe(0)
+  })
+
+  it('un valore rovinato vale come in sincrono', () => {
+    localStorage.setItem('ciak:sottotitoli-spostamento', 'non json')
+    expect(leggiSpostamento('jf-a')).toBe(0)
+  })
+
+  it('dice da che parte sono spostati, in secondi', () => {
+    expect(testoSpostamento(0)).toBe('in sincrono')
+    expect(testoSpostamento(1.5)).toBe('dopo di 1,50 s')
+    expect(testoSpostamento(-0.25)).toBe('prima di 0,25 s')
   })
 })
 
