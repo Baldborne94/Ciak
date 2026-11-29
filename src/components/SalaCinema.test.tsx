@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import Negozio3D from './Negozio3D'
 import { disponiNegozio } from '../lib/negozio'
-import { conSalaCinema } from '../lib/salaCinema'
+import { CINEMA, conSalaCinema } from '../lib/salaCinema'
 import { custodia } from '../lib/negozioProva'
 
 // La sala cinema nella cineteca: a riposo e durante la proiezione.
@@ -21,6 +21,8 @@ describe('SalaCinema', () => {
     expect(container.querySelector('[data-sala-cinema]')).toHaveTextContent('Sala 1')
     expect(container.querySelector('[data-conto]')).toBeNull()
     expect(tende(container).map((t) => t.dataset.tenda)).toEqual(['chiusa', 'chiusa'])
+    // Le poltrone si disegnano a file intere, una per blocco: pochi piani da muovere.
+    expect(container.querySelectorAll('[data-fila]')).toHaveLength(CINEMA.file * 2)
     // Tutta scenografia: niente da leggere col lettore di schermo.
     expect(container.querySelector('[data-sala-cinema]')).toHaveAttribute('aria-hidden', 'true')
   })

@@ -161,10 +161,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   chi lo possiede, mai inventato: preferiti e voti dell'archivio, profilo
   cinefilo e nickname (`negozioArredo.ts`) decidono l'espositore dei
   consigliati, i quadri e l'insegna; dove stanno lo decide `arredaSala`, che
-  aggiunge anche gli ostacoli da non attraversare. Anche gli oggetti della
-  sala vengono dal profilo cinefilo (`Tema` in `negozioArredo.ts`: a chi vive
-  di brividi candele, teschi, ragnatele e il sigillo all'ingresso), fatti di
-  emoji su piani incrociati, senza immagini da scaricare. Fra titoli amati
+  aggiunge anche gli ostacoli da non attraversare. Dal profilo cinefilo
+  viene anche il tappeto all'ingresso (`Tema` in `negozioArredo.ts`: a chi
+  vive di brividi il sigillo). Niente oggetti sparsi per la sala: le emoji su
+  gondole, pavimenti e soffitto erano centinaia di piani, la sala scattava e
+  sembrava piena di soprammobili. Ogni piano in più costa a ogni passo:
+  meglio un piano con un motivo ripetuto (le file di poltrone) che tanti
+  piccoli. Fra titoli amati
   allo stesso modo l'espositore cambia ogni giorno. Un cofanetto senza
   un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`), o,
   se è una raccolta della cartella e tutti i suoi film sono dello stesso

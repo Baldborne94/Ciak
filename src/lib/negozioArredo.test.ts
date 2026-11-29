@@ -74,11 +74,10 @@ describe('arredoPer', () => {
     }
   })
 
-  it('gli oggetti della sala vengono dal profilo: a chi vive di brividi candele, teschi e ragnatele', () => {
-    expect(arredo.tema).toMatchObject({ candele: true, ragnatele: true, tappeto: 'sigillo' })
-    expect(arredo.tema.oggetti).toContain('💀')
-    // Senza profilo, il negozio di sempre: popcorn e pellicole, niente sigilli.
-    expect(arredoPer({ custodie, titoli: [titolo(1)], nickname: null }).tema).toMatchObject({ candele: false, ragnatele: false, tappeto: 'rosso' })
+  it('il tappeto all’ingresso viene dal profilo: a chi vive di brividi il sigillo', () => {
+    expect(arredo.tema).toEqual({ tappeto: 'sigillo' })
+    // Senza profilo, il tappeto rosso.
+    expect(arredoPer({ custodie, titoli: [titolo(1)], nickname: null }).tema).toEqual({ tappeto: 'rosso' })
   })
 
   it('gli ultimi arrivi: dal più recente, dopo il primo giorno della videoteca', () => {

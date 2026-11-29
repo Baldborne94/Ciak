@@ -131,13 +131,21 @@ export default memo(function SalaCinema({
       {/* La mantovana sopra le tende. */}
       <div style={{ ...piano(sc.x, sc.y + sc.altezza / 2 + 20, sc.z + 12, sc.larghezza + 260, 50), background: `${VELLUTO}`, boxShadow: '0 10px 20px rgba(0,0,0,0.6)' }} />
 
-      {/* Le poltrone: lo schienale e la seduta, in velluto rosso. */}
-      {c.poltrone.map((p, i) => (
-        <div key={i} style={{ transformStyle: 'preserve-3d' }}>
-          <div className="rounded-t-[18px]" style={{ ...piano(p.x, 60, p.z + 28, CINEMA.poltrona - 6, 100), background: 'linear-gradient(#a3162a, #5e0a15)', boxShadow: 'inset 0 6px 10px rgba(255,255,255,0.12)' }} />
-          <div className="rounded-md" style={{ ...piano(p.x, 42, p.z, CINEMA.poltrona - 6, 56, { x: 90 }), background: 'linear-gradient(#7d1020, #4c0811)' }} />
-        </div>
-      ))}
+      {/* Le poltrone, una fila per blocco: lo schienale e la seduta disegnati
+          per tutto il blocco con un motivo che si ripete. Un piano per
+          poltrona erano sessantaquattro piani da muovere a ogni passo. */}
+      {c.arredi.map((b, i) => {
+        const x = (b.x0 + b.x1) / 2
+        const z = (b.z0 + b.z1) / 2
+        const largo = b.x1 - b.x0
+        const motivo = (colore: string) => `repeating-linear-gradient(90deg, ${colore} 0 ${CINEMA.poltrona - 6}px, transparent ${CINEMA.poltrona - 6}px ${CINEMA.poltrona}px)`
+        return (
+          <div key={i} data-fila="" style={{ transformStyle: 'preserve-3d' }}>
+            <div style={{ ...piano(x + 3, 60, z + 28, largo, 100), background: `${motivo('#8d1424')}`, borderRadius: '14px 14px 0 0' }} />
+            <div style={{ ...piano(x + 3, 42, z, largo, 56, { x: 90 }), background: `${motivo('#5e0a15')}` }} />
+          </div>
+        )
+      })}
 
       {/* La cabina del proiettore: la finestrella si accende quando proietta. */}
       <div

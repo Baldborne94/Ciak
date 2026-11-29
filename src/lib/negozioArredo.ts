@@ -14,32 +14,17 @@ export interface Quadro {
   poster: string // percorso TMDB
 }
 
-// Gli oggetti della sala, secondo che spettatore sei: chi vive di brividi
-// trova candele, teschi e pipistrelli; chi ama la fantascienza dischi volanti
-// e pianeti. Emoji, perché sono disegnate bene e a colori su ogni
-// dispositivo, senza immagini da scaricare.
+// Il tappeto all'ingresso, secondo che spettatore sei: per chi vive di
+// brividi un cerchio esoterico disegnato sul pavimento, per gli altri il
+// tappeto rosso. (C'erano anche teschi, candele, piante e pipistrelli
+// sparsi per la sala: appesantivano il disegno e non sembravano una
+// collezione. Gli oggetti torneranno in una bacheca vera.)
 export interface Tema {
-  oggetti: string[] // sopra le gondole e sui pavimenti
-  appesi: string[] // dal soffitto, sopra le corsie
-  pianta: string // negli angoli
-  candele: boolean // candele vere, con la fiamma che trema
   tappeto: 'sigillo' | 'rosso'
-  ragnatele: boolean
 }
 
-const TEMI: Record<string, Tema> = {
-  horror: { oggetti: ['💀', '🕯️', '⚰️', '🪦', '🔮', '🦴', '🧪', '📿', '🐈‍⬛'], appesi: ['🦇', '🦇', '🕸️'], pianta: '🥀', candele: true, tappeto: 'sigillo', ragnatele: true },
-  scifi: { oggetti: ['🛸', '🤖', '👽', '🪐', '🔭', '🚀'], appesi: ['🪐', '🛰️', '⭐'], pianta: '🌵', candele: false, tappeto: 'rosso', ragnatele: false },
-  fantasy: { oggetti: ['🐉', '🧙', '🗡️', '🛡️', '🍄', '📜', '🔮'], appesi: ['✨', '🦉'], pianta: '🍄', candele: true, tappeto: 'rosso', ragnatele: false },
-  anime: { oggetti: ['🍙', '🎎', '🐱', '🍜', '🎏', '🦊'], appesi: ['🏮', '🎐'], pianta: '🌸', candele: false, tappeto: 'rosso', ragnatele: false },
-  romance: { oggetti: ['🌹', '💌', '🥂', '💐', '🎁'], appesi: ['💗', '✨'], pianta: '💐', candele: true, tappeto: 'rosso', ragnatele: false },
-  action: { oggetti: ['💥', '🧨', '🏍️', '🥊', '🕶️'], appesi: ['💥', '⚡'], pianta: '🪴', candele: false, tappeto: 'rosso', ragnatele: false },
-  crime: { oggetti: ['🕵️', '💼', '🥃', '🎩', '🔍', '🗝️'], appesi: ['💡'], pianta: '🪴', candele: false, tappeto: 'rosso', ragnatele: false },
-  western: { oggetti: ['🤠', '🐎', '🌵', '🪕', '💰'], appesi: ['⭐'], pianta: '🌵', candele: false, tappeto: 'rosso', ragnatele: false },
-  comedy: { oggetti: ['🎈', '🤡', '🎉', '🦆', '🍌'], appesi: ['🎈', '🎊'], pianta: '🌻', candele: false, tappeto: 'rosso', ragnatele: false },
-  drama: { oggetti: ['🎭', '🍷', '📚', '🎻', '🕰️'], appesi: ['💡'], pianta: '🪴', candele: true, tappeto: 'rosso', ragnatele: false },
-}
-const TEMA_DEL_NEGOZIO: Tema = { oggetti: ['🍿', '🎬', '🎞️', '📼', '🥤'], appesi: ['⭐'], pianta: '🪴', candele: false, tappeto: 'rosso', ragnatele: false }
+const TEMI: Record<string, Tema> = { horror: { tappeto: 'sigillo' } }
+const TEMA_DEL_NEGOZIO: Tema = { tappeto: 'rosso' }
 
 export interface Arredo {
   // Il nome sull'insegna e sull'espositore; null se non c'è un nickname.

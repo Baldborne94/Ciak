@@ -227,9 +227,10 @@ export interface Blocco {
   guide?: Record<string, string>
 }
 
-// Da quanti titoli uno scaffale merita le guide delle lettere: su un ripiano
-// e mezzo si legge tutto a colpo d'occhio.
-export const GUIDE_DA = 10
+// Da quanti titoli uno scaffale merita le guide delle lettere: più di un
+// modulo pieno. Su uno scaffale più corto si legge tutto a colpo d'occhio, e
+// una guida per quasi ogni titolo (A, D, F, I, J…) era solo disordine.
+export const GUIDE_DA = 25
 
 // Le lettere di un pezzo di scaffale: «A–F», o «M» se è una sola. I film
 // vengono prima delle serie, che ricominciano dalla A: quelle si dicono a parte.
@@ -303,24 +304,9 @@ export interface Pianta {
   // posto del primo quadro: dove trovi cosa.
   tabellone?: { x: number; z: number; larghezza: number } | null
   quadri?: PostoQuadro[]
-  decori?: Decoro[]
   arredi?: Rettangolo[]
   // La sala cinema dietro la parete di fondo (vedi salaCinema.ts).
   cinema?: SalaCinemaPianta
-}
-
-// Un oggetto della sala (vedi Tema in negozioArredo): sopra una gondola, in
-// un angolo, appeso al soffitto. `indice` sceglie quale oggetto del tema,
-// `dimensione` quanto è grande (cm).
-export interface Decoro {
-  tipo: 'oggetto' | 'candele' | 'pianta' | 'appeso' | 'ragnatela'
-  x: number
-  z: number
-  altezza: number
-  dimensione: number
-  indice: number
-  // Per le ragnatele: l'angolo, in gradi.
-  giro?: number
 }
 
 // Un posto per un quadro: su una parete di lato `verso` 1 guarda a destra
@@ -457,8 +443,9 @@ export const ALTEZZA_ESPOSITORE = ESPOSITORE.insegna + ESPOSITORE.ripiani * MISU
 // i primi grandi all'ingresso, ad altezza d'occhi; poi lungo le corsie, in
 // alto, sopra le gondole (lì in basso la parete non si vede); poi sulla
 // parete dell'ingresso e su quella in fondo, ai lati dell'insegna.
-// Gli oggetti: sopra le gondole, nei quattro angoli (le piante), appesi sopra
-// le corsie e, se il tema le vuole, le ragnatele negli angoli in alto.
+// Niente oggetti sparsi (emoji su gondole, pavimenti, soffitto): erano
+// centinaia di piani da ridisegnare a ogni passo, la sala scattava, e
+// sembravano soprammobili più che una collezione.
 export function arredaSala(
   pianta: Pianta,
   {
@@ -466,9 +453,7 @@ export function arredaSala(
     quadri,
     novita = 0,
     tabellone = false,
-    candele = false,
-    ragnatele = false,
-  }: { consigliati: number; quadri: number; novita?: number; tabellone?: boolean; candele?: boolean; ragnatele?: boolean },
+  }: { consigliati: number; quadri: number; novita?: number; tabellone?: boolean },
 ): Pianta {
   const s = pianta.stanza
   const testa = pianta.gondole[0]?.z1 ?? 0
@@ -503,52 +488,7 @@ export function arredaSala(
     if (larga > 1800) posti.push({ x: s.x0 + larga * frazione, z: s.z0, altezza: 260, verso: 0, grande: true })
   }
 
-  const decori: Decoro[] = []
-  let n = 0
-  const alto = ALTEZZA_MODULO - MISURE.insegna
-  // Sopra le gondole: ogni 300 cm, alternando gli oggetti e, col tema, le candele.
-  for (const g of pianta.gondole) {
-    const gx = (g.x0 + g.x1) / 2
-    for (let z = g.z1 - 60, i = 0; z > g.z0 + 30; z -= 300, i++) {
-      decori.push({ tipo: candele && i % 2 === 1 ? 'candele' : 'oggetto', x: gx, z, altezza: alto, dimensione: 70, indice: n++ })
-    }
-  }
-  // Davanti alla testa di ogni gondola, sul pavimento, un oggetto grande: è
-  // la prima cosa che si vede entrando, e lì non si passa comunque.
-  for (const g of pianta.gondole) {
-    const gx = (g.x0 + g.x1) / 2
-    decori.push({ tipo: 'oggetto', x: gx, z: g.z1 + 45, altezza: 0, dimensione: 110, indice: n++ })
-    arredi.push({ x0: gx - 45, x1: gx + 45, z0: g.z1, z1: g.z1 + 90 })
-  }
-  // Sopra gli espositori, ai due capi.
-  for (const e of [espositore, scaffaleNovita]) {
-    if (!e) continue
-    for (const dx of [-LARGHEZZA_MODULO / 2 + 50, LARGHEZZA_MODULO / 2 - 50]) {
-      decori.push({ tipo: candele ? 'candele' : 'oggetto', x: e.x + dx, z: e.z, altezza: ALTEZZA_ESPOSITORE, dimensione: 70, indice: n++ })
-    }
-  }
-  // Le piante negli angoli, lontane dal passaggio.
-  for (const [x, z] of [
-    [s.x0 + 55, s.z1 - 55],
-    [s.x1 - 55, s.z1 - 55],
-    [s.x0 + 55, s.z0 + 55],
-    [s.x1 - 55, s.z0 + 55],
-  ]) {
-    decori.push({ tipo: 'pianta', x, z, altezza: 0, dimensione: 120, indice: n++ })
-    arredi.push({ x0: x - 40, x1: x + 40, z0: z - 40, z1: z + 40 })
-  }
-  // Appesi sopra le corsie.
-  for (const c of pianta.corsie) for (let z = testa - 150; z > fondo; z -= 520) decori.push({ tipo: 'appeso', x: c.x, z, altezza: 600, dimensione: 60, indice: n++ })
-  if (ragnatele) {
-    const h = 640
-    decori.push(
-      { tipo: 'ragnatela', x: s.x0 + 50, z: s.z0 + 50, altezza: h, dimensione: 150, indice: n++, giro: 45 },
-      { tipo: 'ragnatela', x: s.x1 - 50, z: s.z0 + 50, altezza: h, dimensione: 150, indice: n++, giro: -45 },
-      { tipo: 'ragnatela', x: s.x0 + 50, z: s.z1 - 50, altezza: h, dimensione: 150, indice: n++, giro: 135 },
-      { tipo: 'ragnatela', x: s.x1 - 50, z: s.z1 - 50, altezza: h, dimensione: 150, indice: n++, giro: -135 },
-    )
-  }
-  return { ...pianta, espositore, novita: scaffaleNovita, tabellone: pannello, arredi, quadri: posti.slice(0, quadri), decori }
+  return { ...pianta, espositore, novita: scaffaleNovita, tabellone: pannello, arredi, quadri: posti.slice(0, quadri) }
 }
 
 // Il modulo dove comincia un reparto di una sezione: è dove porta «Vai al
