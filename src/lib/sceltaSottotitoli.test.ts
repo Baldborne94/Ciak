@@ -91,6 +91,14 @@ describe('nomi e sigla nel menu CC', () => {
     expect(nomiSottotitoli([{ lingua: 'it' }, { lingua: 'it' }, { lingua: 'en' }])).toEqual(['Italiano 1', 'Italiano 2', 'Inglese'])
   })
 
+  it('tre inglesi senza nome (Chernobyl): il menu dice cos’è quella che non è intera', () => {
+    expect(nomiSottotitoli([{ lingua: 'en' }, { lingua: 'en', tipo: 'per non udenti' }, { lingua: 'en', tipo: 'solo cartelli' }])).toEqual([
+      'Inglese',
+      'Inglese · per non udenti',
+      'Inglese · solo cartelli',
+    ])
+  })
+
   it('sul pulsante: off, la lingua in due lettere o il numero', () => {
     expect(siglaSottotitolo(IT_EN, -1)).toBe('off')
     expect(siglaSottotitolo(IT_EN, 1)).toBe('EN')

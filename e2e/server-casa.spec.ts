@@ -376,6 +376,48 @@ test('i sottotitoli del server si chiedono uno per lingua, ognuno si vede appena
   await expect(cc).toHaveText('CC IT')
 })
 
+test('tre sottotitoli inglesi senza nome: si parte da quello completo, non dai soli cartelli', async ({ page }) => {
+  // Chernobyl: tre «eng» senza titolo dentro l'MP4, e il primo erano i
+  // cartelli in russo. Sullo schermo, quasi niente.
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  const cors = { 'Access-Control-Allow-Origin': '*' }
+  const sottotitolo = (Index: number) => ({ Index, Type: 'Subtitle', Codec: 'mov_text', Language: 'eng', IsTextSubtitleStream: true })
+  await page.route(`${SERVER}/Users/utente1/Items/${MKV}`, (route) =>
+    route.fulfill({
+      json: {
+        Id: MKV,
+        MediaSources: [
+          {
+            Id: MKV,
+            Path: 'E:\\Ciak\\FILM\\The Secret of Kells (2009)\\The.Secret.of.Kells.2009.mkv',
+            Container: 'mkv',
+            MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'h264', BitDepth: 8 }, { Index: 1, Type: 'Audio', Codec: 'aac', Language: 'eng' }, sottotitolo(2), sottotitolo(4), sottotitolo(5)],
+          },
+        ],
+      },
+      headers: cors,
+    }),
+  )
+  const vtt = (righe: string[]) => `WEBVTT\n\n${righe.map((r, i) => `00:00:${String(i % 60).padStart(2, '0')}.000 --> 00:00:${String(i % 60).padStart(2, '0')}.900\n${r}\n`).join('\n')}`
+  const testi: Record<string, string> = {
+    '2': vtt(['PRIPYAT', 'KIEV']),
+    '4': vtt(Array.from({ length: 60 }, (_, i) => (i % 4 === 0 ? '[sirene]' : `Line ${i}`))),
+    '5': vtt(Array.from({ length: 50 }, (_, i) => `Line ${i}`)),
+  }
+  await page.route(`${SERVER}/Videos/${MKV}/${MKV}/Subtitles/**`, (route) => {
+    const indice = /\/Subtitles\/(\d+)\//.exec(new URL(route.request().url()).pathname)![1]
+    return route.fulfill({ body: testi[indice], contentType: 'text/vtt', headers: cors })
+  })
+  await collega(page)
+  await page.getByRole('button', { name: /The Secret of Kells \(2009\)/ }).click()
+
+  const mostra = page.getByRole('combobox', { name: 'Mostra' })
+  await expect(mostra.locator('option')).toHaveText(['Nessun sottotitolo', 'Inglese', 'Inglese · per non udenti', 'Inglese · solo cartelli'])
+  await expect(page.getByRole('button', { name: /^Sottotitoli: / })).toHaveText('CC EN')
+  await expect(mostra.locator('option:checked')).toHaveText('Inglese')
+})
+
 test('con la rete che non tiene il passo passa da solo alla qualità ridotta, e si torna alla piena', async ({ page }) => {
   // Il tablet lontano dal router: l'episodio diretto si fermava a caricare
   // ogni tanto. Dopo tre attese in poco tempo il lettore chiede a Jellyfin

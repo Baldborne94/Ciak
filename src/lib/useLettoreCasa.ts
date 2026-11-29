@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { logFailure } from './logFailure'
 import { esitoErroreHls } from './erroriHls'
+import { descriviTraccia, ordinaPerQualita, qualitaVtt, type TracciaDaOrdinare } from './qualitaSottotitoli'
 import { infoVideoJellyfin, sottotitoliDaChiedere, sottotitoloJellyfin, type InfoJellyfin } from './jellyfin'
 import { nomeLingua } from './sottotitoli'
 import type { StatoSottotitoli, Traccia } from './useSottotitoli'
@@ -39,14 +40,15 @@ function linguaCiak(lingua: string | null): 'it' | 'en' | null {
   return null
 }
 
-const ORDINE = ['it', 'en', null]
 const AVVISO_LENTO_MS = 8000
+
+type Arrivata = TracciaDaOrdinare & { traccia: Traccia }
 
 // I sottotitoli che Jellyfin conosce (i .srt accanto al file e quelli di
 // testo dentro il file), già in WebVTT. Con la stessa forma di
 // `useSottotitoli`, così il lettore li tratta allo stesso modo.
 export function useSottotitoliCasa(fileId: string, info: InfoJellyfin | null) {
-  const [tracce, setTracce] = useState<Traccia[]>([])
+  const [arrivate, setArrivate] = useState<Arrivata[]>([])
   const [stato, setStato] = useState<StatoSottotitoli>('cerco')
   const [messaggio, setMessaggio] = useState<string | null>(null)
   const url = useRef<string[]>([])
@@ -59,12 +61,12 @@ export function useSottotitoliCasa(fileId: string, info: InfoJellyfin | null) {
     // insieme voleva dire aspettare il più lento.
     const scelti = sottotitoliDaChiedere(info.sottotitoli)
     if (scelti.length === 0) {
-      setTracce([])
+      setArrivate([])
       setMessaggio('Nessun sottotitolo sul server di casa: li cerco su OpenSubtitles.')
       setStato('nessuno')
       return
     }
-    setTracce([])
+    setArrivate([])
     setMessaggio(null)
     // Uno dentro il file la prima volta può metterci minuti: lo si dice.
     const lento = setTimeout(() => {
@@ -97,7 +99,7 @@ export function useSottotitoliCasa(fileId: string, info: InfoJellyfin | null) {
             vtt,
           }
           arrivati++
-          setTracce((attuali) => [...attuali, traccia].sort((a, b) => ORDINE.indexOf(a.lingua as 'it' | 'en' | null) - ORDINE.indexOf(b.lingua as 'it' | 'en' | null)))
+          setArrivate((attuali) => [...attuali, { lingua: s.lingua, titolo: s.titolo, forzato: s.forzato, ...qualitaVtt(vtt), traccia }])
           // Il primo che arriva basta per sceglierlo dal CC.
           setStato('pronti')
         })
@@ -118,6 +120,18 @@ export function useSottotitoliCasa(fileId: string, info: InfoJellyfin | null) {
       for (const u of url.current) URL.revokeObjectURL(u)
     },
     [],
+  )
+
+  // In ordine di qualità a ogni arrivo: il lettore mostra la prima della
+  // lingua scelta, e finché non la si tocca passa da sé alla migliore appena
+  // arriva (vedi qualitaSottotitoli.ts). Nel menu, cos'è quella che non è intera.
+  const tracce = useMemo(
+    () =>
+      ordinaPerQualita(arrivate).map((x, _, tutte) => {
+        const cosa = descriviTraccia(x, tutte)
+        return cosa ? { ...x.traccia, etichetta: `${x.traccia.etichetta} · ${cosa}`, tipo: cosa } : x.traccia
+      }),
+    [arrivate],
   )
 
   // Quello che il lettore usa di `useSottotitoli`: il nome del file e le
