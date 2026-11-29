@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { disponiNegozio, muovi, type Comandi, type Posa, type Scaffale } from './negozio'
-import { CINEMA, COPIONE, DURATA_PROIEZIONE, conSalaCinema, faseDopo, inizioDi, numeroDelConto } from './salaCinema'
+import { CINEMA, COPIONE, DURATA_PROIEZIONE, conSalaCinema, durataDi, faseDopo, inizioDi, numeroDelConto, posaDiViaggio } from './salaCinema'
 import { custodia } from './negozioProva'
 
 // La sala cinema dietro la parete di fondo: dov'è, come ci si entra, e il
@@ -57,17 +57,51 @@ describe('la sala cinema', () => {
     // Da lì ci si alza e si cammina.
     expect(cammina(c.posto, { avanti: -1 }, 5).z).toBeGreaterThan(c.posto.z)
   })
+
+  it('il disco porta dalla porta al posto lungo il corridoio, senza passare dalle poltrone', () => {
+    // L'entrata è appena dentro la porta, già verso lo schermo.
+    expect(c.entrata.z).toBeLessThan(c.stanza.z1)
+    expect(c.entrata.z).toBeGreaterThan(c.posto.z)
+    expect(c.entrata.x).toBeGreaterThan(c.porta.x0)
+    expect(c.entrata.x).toBeLessThan(c.porta.x1)
+    const tappe = Array.from({ length: 11 }, (_, i) => posaDiViaggio(c.entrata, c.posto, i / 10))
+    expect(tappe[0]).toEqual(c.entrata)
+    expect(tappe[10]).toEqual(c.posto)
+    // Sempre avanti, mai indietro; e mai dentro una fila.
+    for (let i = 1; i < tappe.length; i++) expect(tappe[i].z).toBeLessThanOrEqual(tappe[i - 1].z)
+    const dentroUnaFila = (p: Posa) => c.arredi.some((a) => p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1)
+    expect(tappe.some(dentroUnaFila)).toBe(false)
+    // Si parte e si arriva piano: il primo passo è più corto di quello a metà.
+    expect(c.entrata.z - tappe[1].z).toBeLessThan(tappe[5].z - tappe[6].z)
+  })
+
+  it('il tragitto gira lo sguardo dalla parte più corta', () => {
+    const da: Posa = { x: 0, z: 0, direzione: 3, inclinazione: 0 }
+    const a: Posa = { x: 0, z: 0, direzione: -3, inclinazione: 0 }
+    // Da 3 a -3 radianti la via corta passa per π, non per lo zero.
+    expect(Math.abs(posaDiViaggio(da, a, 0.5).direzione)).toBeGreaterThan(3)
+  })
+
+  it('il lettore DVD sta sul mobiletto davanti allo schermo, sotto il suo bordo', () => {
+    expect(c.lettore.x).toBe(c.schermo.x)
+    expect(c.lettore.z).toBeGreaterThan(c.schermo.z)
+    expect(c.lettore.z).toBeLessThan(Math.min(...c.poltrone.map((p) => p.z)))
+    expect(c.lettore.y).toBeLessThan(c.schermo.y - c.schermo.altezza / 2)
+  })
 })
 
 describe('il copione della proiezione', () => {
-  it('buio, sala, tende, conto alla rovescia, schermo, e poi il film', () => {
-    expect(COPIONE.map((p) => p.fase)).toEqual(['buio', 'sala', 'tende', 'conto', 'schermo'])
+  it('buio, sala, il disco nel lettore, tende, conto alla rovescia, schermo, e poi il film', () => {
+    expect(COPIONE.map((p) => p.fase)).toEqual(['buio', 'sala', 'disco', 'tende', 'conto', 'schermo'])
+    expect(faseDopo(inizioDi('disco'))).toBe('disco')
+    // Le animazioni CSS del lettore (index.css) durano 1,5 s: quanto la fase.
+    expect(durataDi('disco')).toBe(1500)
     expect(faseDopo(0)).toBe('buio')
     expect(faseDopo(inizioDi('tende'))).toBe('tende')
     expect(faseDopo(inizioDi('schermo') - 1)).toBe('conto')
     expect(faseDopo(DURATA_PROIEZIONE)).toBe('fine')
-    // Un rito, non un'attesa: meno di cinque secondi.
-    expect(DURATA_PROIEZIONE).toBeLessThan(5000)
+    // Un rito, non un'attesa: meno di sette secondi.
+    expect(DURATA_PROIEZIONE).toBeLessThan(7000)
   })
 
   it('il conto alla rovescia: 3, 2, 1, solo durante la sua fase', () => {

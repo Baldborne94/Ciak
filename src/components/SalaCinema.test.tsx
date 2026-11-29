@@ -38,6 +38,22 @@ describe('SalaCinema', () => {
     expect(tende(container).map((t) => t.style.transform)).not.toEqual(chiuse)
   })
 
+  it('il lettore DVD: spento a riposo, prende il disco nella sua fase, poi resta acceso', () => {
+    const lettore = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-lettore-dvd]')!
+    const riposo = entra().container
+    expect(lettore(riposo).dataset.lettoreDvd).toBe('spento')
+    expect(riposo.querySelector('[data-disco]')).toBeNull()
+    const carica = entra({ fase: 'disco', titolo: 'Alien', numero: null }).container
+    expect(lettore(carica).dataset.lettoreDvd).toBe('carica')
+    expect(carica.querySelector('[data-disco]')).not.toBeNull()
+    expect(lettore(carica)).toHaveTextContent('LOAD')
+    // Dentro, il disco non si vede più: il cassetto è chiuso, la spia verde.
+    const acceso = entra({ fase: 'conto', titolo: 'Alien', numero: 3 }).container
+    expect(lettore(acceso).dataset.lettoreDvd).toBe('acceso')
+    expect(acceso.querySelector('[data-disco]')).toBeNull()
+    expect(lettore(acceso)).toHaveTextContent('▶')
+  })
+
   it('senza sala cinema la parete di fondo è intera, senza porta', () => {
     const { container } = render(<Negozio3D pianta={disponiNegozio([])} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
     expect(container.querySelector('[data-sala-cinema]')).toBeNull()

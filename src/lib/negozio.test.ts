@@ -86,6 +86,27 @@ describe('scaffaliPer', () => {
     expect(scaffaliPer(cartoni.slice(0, 2), 'genere', nomiGeneri).map((s) => s.nome)).toEqual(['Animazione'])
   })
 
+  it('per genere: fra i film un titolo animato sta in Animazione, anche se per TMDB il primo genere è un altro', () => {
+    // Flow, Fantastic Mr. Fox e L'isola dei cani: per TMDB prima Avventura,
+    // e finivano accanto a Interstellar. Chi li cerca, li cerca fra i film
+    // d'animazione.
+    const film = [
+      custodia('Flow', { generi: [12, 16, 14] }),
+      custodia('Fantastic Mr. Fox', { generi: [12, 16, 35] }),
+      custodia('Interstellar', { generi: [12, 878] }),
+      custodia('Lawrence d’Arabia', { generi: [12, 18] }),
+      custodia('Alien', { generi: [27, 878] }),
+      custodia('Shrek', { generi: [16, 35] }),
+    ]
+    const nomiGeneri = new Map([...GENERI, [12, 'Avventura'], [16, 'Animazione'], [14, 'Fantasy'], [18, 'Dramma'], [878, 'Fantascienza']])
+    const scaffali = scaffaliPer(film, 'genere', nomiGeneri).map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)
+    expect(scaffali).toEqual([
+      'Animazione: Fantastic Mr. Fox, Flow, Shrek',
+      'Avventura: Interstellar, Lawrence d’Arabia',
+      'Horror: Alien',
+    ])
+  })
+
   it('per sottogenere: «Horror: Slasher» dentro il genere principale; chi non ne ha resta nel genere', () => {
     const horror = [
       custodia('Halloween', { generi: [27], chiavi: ['movie-948'], parole: ['slasher'] }),

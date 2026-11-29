@@ -1,5 +1,5 @@
-import { ALTEZZA_MODULO, MISURE, intervallo, type Custodia, type Pianta, type Posa } from '../lib/negozio'
-import { useCamminata } from '../lib/useCamminata'
+import { ALTEZZA_MODULO, MISURE, intervallo, type Custodia, type Pianta } from '../lib/negozio'
+import { useCamminata, type Destinazione } from '../lib/useCamminata'
 import { piano } from './salaNegozio'
 import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
@@ -41,7 +41,7 @@ export default function Negozio3D({
   ingresso: string
   // «Vai al reparto»: dove portarsi. `n` cambia a ogni richiesta, anche per
   // lo stesso posto.
-  destinazione: { posa: Posa; n: number } | null
+  destinazione: Destinazione | null
   // Con una custodia in mano la sala non risponde ai tasti.
   inPausa: boolean
   onScegli: (c: Custodia) => void
