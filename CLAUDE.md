@@ -192,8 +192,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   ci porta): dietro la parete di fondo c'è la **sala cinema**
   (`salaCinema.ts`: pianta, porta, poltrone, posto; `SalaCinema.tsx`), dove
   si entra a piedi dalla porta. Il disco preso da una custodia non apre
-  subito il lettore: segue il copione (`COPIONE`, `useProiezione`: buio, dalla
-  porta si cammina al proprio posto con le luci che si abbassano, il disco va
+  subito il lettore: segue il copione (`COPIONE`, `useProiezione`: ci si gira
+  verso la porta della sala con un passo mentre scende il buio, così il
+  viaggio non comincia con uno stacco; poi dalla porta si cammina al proprio
+  posto con le luci che si abbassano, il disco va
   nel lettore DVD sotto lo schermo, tende, conto alla rovescia, schermo che si
   allarga), poi il lettore vero, già a schermo intero: lo schermo intero si
   chiede al clic sul disco, perché dopo sei secondi il browser non lo concede

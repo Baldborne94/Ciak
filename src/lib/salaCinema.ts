@@ -1,4 +1,4 @@
-import type { Pianta, Posa, Rettangolo } from './negozio'
+import { muovi, type Pianta, type Posa, type Rettangolo } from './negozio'
 
 // La sala cinema della cineteca: dietro la parete di fondo, oltre una porta,
 // una sala vera con lo schermo, le tende, le file di poltrone e la cabina del
@@ -85,7 +85,9 @@ export function conSalaCinema(pianta: Pianta): Pianta {
 
 // ── La proiezione ───────────────────────────────────────────────────────────
 
-// Il copione, fase per fase: il buio del passaggio, poi si entra in sala e si
+// Il copione, fase per fase: il buio del passaggio (intanto ci si gira verso la
+// porta della sala e si fa un passo: il viaggio comincia nella cineteca, non
+// con uno stacco), poi si entra in sala e si
 // cammina lungo il corridoio fino al proprio posto mentre le luci si
 // abbassano, il disco va nel lettore DVD (il cassetto esce, il disco ci si
 // posa, il cassetto rientra, la spia diventa verde), le tende si aprono, il
@@ -93,7 +95,7 @@ export function conSalaCinema(pianta: Pianta): Pianta {
 // lettore, già a schermo intero. Sei secondi e mezzo: un rito, non un'attesa.
 export type Fase = 'buio' | 'sala' | 'disco' | 'tende' | 'conto' | 'schermo'
 export const COPIONE: { fase: Fase; ms: number }[] = [
-  { fase: 'buio', ms: 450 },
+  { fase: 'buio', ms: 900 },
   { fase: 'sala', ms: 1600 },
   { fase: 'disco', ms: 1500 },
   { fase: 'tende', ms: 1200 },
@@ -105,6 +107,19 @@ export const DURATA_PROIEZIONE = COPIONE.reduce((n, p) => n + p.ms, 0)
 // Quanto dura una fase del copione.
 export function durataDi(fase: Fase): number {
   return COPIONE.find((p) => p.fase === fase)?.ms ?? 0
+}
+
+// Al clic sul disco: girati verso la porta della sala, e un passo verso di lei,
+// mentre si fa buio. Il passo è quello della camminata (`muovi`): uno scaffale
+// davanti ferma, non si attraversa.
+export function versoLaPorta(qui: Posa, pianta: Pianta): Posa {
+  const c = pianta.cinema
+  if (!c) return qui
+  const porta = { x: (c.porta.x0 + c.porta.x1) / 2, z: c.porta.z }
+  // «Avanti» è (sin, −cos) della direzione.
+  let via: Posa = { ...qui, direzione: Math.atan2(porta.x - qui.x, -(porta.z - qui.z)), inclinazione: 0 }
+  for (let i = 0; i < 3; i++) via = muovi(via, { avanti: 1, lato: 0, gira: 0 }, 0.06, pianta)
+  return via
 }
 
 // Il tragitto dalla porta al posto: dove si è a una frazione `t` (0–1) del

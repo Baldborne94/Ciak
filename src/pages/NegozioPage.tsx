@@ -19,7 +19,7 @@ import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
 import Negozio3D from '../components/Negozio3D'
 import SchermoCheSiAllarga from '../components/SchermoCheSiAllarga'
-import { conSalaCinema, durataDi } from '../lib/salaCinema'
+import { conSalaCinema, durataDi, versoLaPorta } from '../lib/salaCinema'
 import type { Destinazione } from '../lib/useCamminata'
 import { useProiezione } from '../lib/useProiezione'
 import type { Disco } from '../lib/negozio'
@@ -109,6 +109,7 @@ export default function NegozioPage() {
   // il disco va nel lettore DVD, tende, conto alla rovescia, e lo schermo si
   // allarga nel lettore (vedi salaCinema.ts).
   const { proiezione, proietta } = useProiezione<Disco>({
+    allaPartenza: () => setDestinazione((d) => ({ da: 'qui', posa: (qui) => versoLaPorta(qui, pianta), ms: durataDi('buio'), n: (d?.n ?? 0) + 1 })),
     inSala: () => {
       const c = pianta.cinema
       if (c) setDestinazione((d) => ({ da: c.entrata, posa: c.posto, ms: durataDi('sala'), n: (d?.n ?? 0) + 1 }))
