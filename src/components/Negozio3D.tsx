@@ -4,6 +4,7 @@ import { piano } from './salaNegozio'
 import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
 import SalaCinema from './SalaCinema'
+import { posterUrl } from '../lib/tmdb'
 import { CINEMA, type Fase } from '../lib/salaCinema'
 import type { Arredo } from '../lib/negozioArredo'
 
@@ -46,7 +47,8 @@ export default function Negozio3D({
   inPausa: boolean
   onScegli: (c: Custodia) => void
   // Il film che sta per cominciare nella sala cinema, e a che punto è.
-  proiezione?: { fase: Fase; titolo: string; numero: number | null } | null
+  // `cosa`: il disco, per la sua etichetta (la locandina del film).
+  proiezione?: { fase: Fase; titolo: string; numero: number | null; cosa?: { poster: string | null } } | null
   // Dalla pianta del negozio: portarsi davanti a un reparto.
   onVai?: (sezione: string, reparto: string) => void
 }) {
@@ -54,6 +56,7 @@ export default function Negozio3D({
 
   const s = pianta.stanza
   const c = pianta.cinema
+  const inSala = !!c && !!proiezione && proiezione.fase !== 'buio'
   const larghezza = s.x1 - s.x0
   const profondita = s.z1 - s.z0
   const cx = (s.x0 + s.x1) / 2
@@ -69,7 +72,11 @@ export default function Negozio3D({
       onPointerDown={iniziaSguardo}
       onClickCapture={clic}
     >
-      <div ref={sala} data-testid="sala" className="absolute left-1/2 top-1/2" style={{ transformStyle: 'preserve-3d', transform: trasformazione }}>
+      {/* In sala, la cineteca alle spalle si nasconde (index.css, `data-in-sala`):
+          il browser non compone più a ogni fotogramma le sue centinaia di
+          piani, e il cammino in sala è fluido. Succede nel buio del passaggio,
+          quando non la si vede comunque. */}
+      <div ref={sala} data-testid="sala" data-in-sala={inSala ? '' : undefined} className="absolute left-1/2 top-1/2" style={{ transformStyle: 'preserve-3d', transform: trasformazione }}>
         {/* Il pavimento a piastrelle: le righe che corrono verso il fondo sono
             ciò che fa leggere la profondità a colpo d'occhio. */}
         <div
@@ -180,7 +187,16 @@ export default function Negozio3D({
           <ModuloScaffale key={m.chiave} modulo={m} onScegli={onScegli} onFocus={segui} />
         ))}
 
-        {c && <SalaCinema cinema={c} altezza={ALTEZZA_SALA} fase={proiezione?.fase ?? null} titolo={proiezione?.titolo ?? null} numero={proiezione?.numero ?? null} />}
+        {c && (
+          <SalaCinema
+            cinema={c}
+            altezza={ALTEZZA_SALA}
+            fase={proiezione?.fase ?? null}
+            titolo={proiezione?.titolo ?? null}
+            numero={proiezione?.numero ?? null}
+            copertina={posterUrl(proiezione?.cosa?.poster ?? null, 'w185')}
+          />
+        )}
 
         {arredo && <ArrediNegozio pianta={pianta} arredo={arredo} altezzaSala={ALTEZZA_SALA} onScegli={onScegli} onVai={onVai} />}
       </div>

@@ -54,6 +54,22 @@ describe('SalaCinema', () => {
     expect(lettore(acceso)).toHaveTextContent('▶')
   })
 
+  it('in sala la cineteca alle spalle si nasconde: il cammino resta fluido', () => {
+    // La regola che nasconde il resto sta in index.css: qui il segno sulla sala.
+    const inSala = (container: HTMLElement) => container.querySelector('[data-testid="sala"]')!.hasAttribute('data-in-sala')
+    expect(inSala(entra().container)).toBe(false)
+    // Nel buio del passaggio c'è ancora: non la si vede sparire.
+    expect(inSala(entra({ fase: 'buio', titolo: 'Alien', numero: null }).container)).toBe(false)
+    expect(inSala(entra({ fase: 'sala', titolo: 'Alien', numero: null }).container)).toBe(true)
+    // La sala cinema resta: è lei che si guarda.
+    expect(entra({ fase: 'sala', titolo: 'Alien', numero: null }).container.querySelector('[data-testid="sala"] > [data-sala-cinema]')).not.toBeNull()
+  })
+
+  it('sull’etichetta del disco c’è la locandina del film', () => {
+    const { container } = entra({ fase: 'disco', titolo: 'Alien', numero: null, cosa: { poster: '/alien.jpg' } })
+    expect(container.querySelector('[data-disco] img')).toHaveAttribute('src', expect.stringContaining('/w185/alien.jpg'))
+  })
+
   it('senza sala cinema la parete di fondo è intera, senza porta', () => {
     const { container } = render(<Negozio3D pianta={disponiNegozio([])} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
     expect(container.querySelector('[data-sala-cinema]')).toBeNull()

@@ -18,6 +18,7 @@ export default memo(function SalaCinema({
   fase,
   titolo,
   numero,
+  copertina = null,
 }: {
   cinema: SalaCinemaPianta
   altezza: number
@@ -26,6 +27,8 @@ export default memo(function SalaCinema({
   titolo: string | null
   // Il numero del conto alla rovescia sullo schermo (3, 2, 1), o null.
   numero: number | null
+  // La locandina del film, per l'etichetta del disco.
+  copertina?: string | null
 }) {
   const s = c.stanza
   const larghezza = s.x1 - s.x0
@@ -147,7 +150,7 @@ export default memo(function SalaCinema({
         )
       })}
 
-      <LettoreDvd lettore={c.lettore} fase={fase} />
+      <LettoreDvd lettore={c.lettore} fase={fase} copertina={copertina} />
 
       {/* La cabina del proiettore: la finestrella si accende quando proietta. */}
       <div
@@ -166,58 +169,93 @@ export default memo(function SalaCinema({
   )
 })
 
-// Il lettore DVD sul mobiletto sotto lo schermo. Nella fase «disco» il
-// cassetto esce, il disco ci si posa, il cassetto rientra e la spia diventa
-// verde; poi resta acceso finché il film non parte. Il movimento è nelle
-// animazioni CSS (index.css): durano quanto la fase nel copione.
-function LettoreDvd({ lettore: l, fase }: { lettore: SalaCinemaPianta['lettore']; fase: Fase | null }) {
+// Il lettore DVD sul mobiletto sotto lo schermo: un apparecchio con i fianchi,
+// il cassetto col suo frontalino (da chiuso combacia col frontale), il display
+// e la spia. Nella fase «disco» il cassetto esce, il disco arriva da davanti
+// come posato da una mano e ci si adagia con la sua ombra, il cassetto rientra
+// e la spia diventa verde. L'etichetta del disco è la locandina del film. Il
+// movimento è nelle animazioni CSS (index.css), lunghe quanto la fase.
+const LETTORE = { largo: 240, alto: 40, profondo: 120 }
+const CASSETTO = { largo: 150, profondo: 110, dx: -30, dy: 4 }
+
+function LettoreDvd({ lettore: l, fase, copertina }: { lettore: SalaCinemaPianta['lettore']; fase: Fase | null; copertina: string | null }) {
   const carica = fase === 'disco'
   const acceso = fase === 'tende' || fase === 'conto' || fase === 'schermo'
-  const ALTO = 36
-  const PROFONDO = 110
+  const { largo, alto, profondo } = LETTORE
+  const sotto = l.y - alto / 2
+  const fianco = { background: 'linear-gradient(#2c2c33, #17171c)' }
+  // Il cassetto chiuso: dentro il lettore, col frontalino appena davanti al frontale.
+  const zCassetto = l.z + profondo / 2 + 1 - CASSETTO.profondo / 2
   return (
     <div data-lettore-dvd={carica ? 'carica' : acceso ? 'acceso' : 'spento'} style={{ transformStyle: 'preserve-3d' }}>
       {/* Il mobiletto. */}
-      <div style={{ ...piano(l.x, (l.y - ALTO / 2) / 2, l.z + 62, 300, l.y - ALTO / 2), background: 'linear-gradient(#2a1a14, #160d0a)', borderRadius: 4 }} />
-      <div style={{ ...piano(l.x, l.y - ALTO / 2, l.z, 300, 124, { x: 90 }), background: '#3a2419' }} />
-      {/* Il coperchio e il frontale, con la fessura del cassetto, il display e la spia. */}
-      <div style={{ ...piano(l.x, l.y + ALTO / 2, l.z, 240, PROFONDO, { x: 90 }), background: 'linear-gradient(90deg, #26262c, #34343c 50%, #26262c)' }} />
-      <div
-        className="flex items-center justify-between px-3"
-        style={{ ...piano(l.x, l.y, l.z + PROFONDO / 2, 240, ALTO), background: 'linear-gradient(#3a3a42, #1e1e24)', borderRadius: 3 }}
-      >
-        <span className="font-display text-zinc-400" style={{ fontSize: 11, letterSpacing: '0.2em' }}>
+      <div style={{ ...piano(l.x, sotto / 2, l.z + 64, 320, sotto), background: 'linear-gradient(#3a2419, #1f130d)', borderRadius: 3 }} />
+      <div style={{ ...piano(l.x, sotto, l.z, 320, 128, { x: 90 }), background: 'linear-gradient(#4a2e20, #2e1c13)' }} />
+      {/* Il corpo: coperchio, fianchi e frontale. */}
+      <div style={{ ...piano(l.x, l.y + alto / 2, l.z, largo, profondo, { x: 90 }), background: 'linear-gradient(90deg, #232329, #34343c 50%, #232329)' }} />
+      <div style={{ ...piano(l.x - largo / 2, l.y, l.z, profondo, alto, { y: -90 }), ...fianco }} />
+      <div style={{ ...piano(l.x + largo / 2, l.y, l.z, profondo, alto, { y: 90 }), ...fianco }} />
+      <div className="relative" style={{ ...piano(l.x, l.y, l.z + profondo / 2, largo, alto), background: 'linear-gradient(#3b3b44, #1c1c22)', borderRadius: 4, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }}>
+        <span className="absolute left-2 top-1.5 font-display text-zinc-400" style={{ fontSize: 9, letterSpacing: '0.2em' }}>
           DVD
         </span>
-        <span className="h-1 w-24 rounded-full bg-black/80" />
-        <span className="rounded-sm bg-black px-1 font-mono text-cyan-300" style={{ fontSize: 10 }}>
+        <span className="absolute bottom-1.5 left-2.5 h-2.5 w-2.5 rounded-full border border-zinc-500 bg-zinc-800" />
+        <span className="absolute right-12 top-2 rounded-sm bg-black px-1 font-mono text-cyan-300" style={{ fontSize: 9, textShadow: '0 0 4px rgba(103,232,249,0.8)' }}>
           {carica ? 'LOAD' : acceso ? '▶ 0:00' : '--:--'}
         </span>
+        <span className="absolute bottom-2 right-12 flex gap-1">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="h-1.5 w-3 rounded-sm bg-zinc-600" />
+          ))}
+        </span>
         <span
-          className={`h-2 w-2 rounded-full ${carica ? 'cinema-spia' : ''}`}
+          className={`absolute right-3 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full ${carica ? 'cinema-spia' : ''}`}
           style={{ background: acceso ? '#22c55e' : '#7f1d1d', boxShadow: acceso ? '0 0 8px 2px rgba(34,197,94,0.8)' : 'none' }}
         />
       </div>
-      {/* Il cassetto: dentro il lettore, esce solo per prendere il disco. */}
-      {carica && (
-        <div style={{ position: 'absolute', left: 0, top: 0, transform: `translate3d(${l.x}px, ${-l.y}px, ${l.z}px)`, transformStyle: 'preserve-3d' }}>
-          <div className="cinema-cassetto" style={{ position: 'absolute', left: -85, top: -50, width: 170, height: 100, transformStyle: 'preserve-3d', background: '#18181d', borderRadius: 4 }}>
-            <div
-              data-disco=""
-              className="cinema-disco rounded-full"
-              style={{
-                position: 'absolute',
-                left: 85 - 44,
-                top: 50 - 44,
-                width: 88,
-                height: 88,
-                background: 'radial-gradient(circle, #18181d 0 9%, #d4d4d8 10% 16%, transparent 17%), conic-gradient(from 30deg, #e0e7ff, #fbcfe8, #bae6fd, #fef9c3, #e9d5ff, #e0e7ff)',
-                boxShadow: '0 0 12px rgba(255,255,255,0.35)',
-              }}
-            />
-          </div>
+      {/* Il cassetto, sempre lì: da chiuso se ne vede solo il frontalino. */}
+      <div style={{ position: 'absolute', left: 0, top: 0, transform: `translate3d(${l.x + CASSETTO.dx}px, ${-(l.y + CASSETTO.dy)}px, ${zCassetto}px)`, transformStyle: 'preserve-3d' }}>
+        <div
+          className={carica ? 'cinema-cassetto' : undefined}
+          style={{
+            position: 'absolute',
+            left: -CASSETTO.largo / 2,
+            top: -CASSETTO.profondo / 2,
+            width: CASSETTO.largo,
+            height: CASSETTO.profondo,
+            transform: 'rotateX(90deg)',
+            transformStyle: 'preserve-3d',
+            background: 'radial-gradient(circle at 50% 48%, #09090c 0 30%, #26262c 31% 33%, #141418 34%)',
+          }}
+        >
+          {/* Il frontalino: pende dal bordo davanti, verso chi guarda. */}
+          <div style={{ position: 'absolute', left: 0, top: '100%', width: '100%', height: 14, transformOrigin: 'top', transform: 'rotateX(-90deg)', background: 'linear-gradient(#34343c, #1e1e24)', borderRadius: '0 0 3px 3px', boxShadow: 'inset 0 0 0 1px rgba(0,0,0,0.6)' }} />
+          {carica && (
+            <>
+              <div className="cinema-ombra rounded-full" style={{ position: 'absolute', left: 27, top: 4, width: 96, height: 96, background: 'radial-gradient(circle, rgba(0,0,0,0.7), transparent 70%)', transform: 'translateZ(1px)' }} />
+              <div
+                data-disco=""
+                className="cinema-disco overflow-hidden rounded-full"
+                style={{
+                  position: 'absolute',
+                  left: 27,
+                  top: 4,
+                  width: 96,
+                  height: 96,
+                  // Il bordo argentato coi riflessi dell'iride.
+                  background: 'conic-gradient(from 30deg, #e0e7ff, #fbcfe8, #bae6fd, #fef9c3, #e9d5ff, #e0e7ff)',
+                  boxShadow: '0 0 6px rgba(255,255,255,0.35)',
+                }}
+              >
+                {/* L'etichetta: la locandina del film. */}
+                {copertina && <img src={copertina} alt="" className="absolute left-[6%] top-[6%] h-[88%] w-[88%] rounded-full object-cover" />}
+                {/* Il foro e l'anello di plastica trasparente intorno. */}
+                <div className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, #09090c 0 7%, #e4e4e7 7.5% 15%, transparent 15.5%)' }} />
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </div>
     </div>
   )
 }

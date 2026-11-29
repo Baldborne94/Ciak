@@ -170,25 +170,37 @@
 .cinema-buio { animation: cinema-buio 0.45s ease-in forwards; }
 .cinema-luce { animation: cinema-luce 0.6s ease-out forwards; }
 
+/* In sala durante la proiezione: della cineteca resta solo la sala cinema
+   (vedi Negozio3D, `data-in-sala`). */
+[data-in-sala] > :not([data-sala-cinema]) { display: none; }
+
 /* Il disco nel lettore DVD (fase «disco», 1,5 s nel copione): il cassetto esce,
-   il disco ci si posa, il cassetto rientra, la spia diventa verde. */
+   il disco arriva da davanti (come posato da una mano) e ci si adagia con la sua
+   ombra, il cassetto rientra, la spia diventa verde. Dentro il cassetto ruotato
+   l'asse Y punta verso chi guarda e lo Z verso l'alto. */
 @keyframes cinema-cassetto {
   0% { transform: translateZ(0) rotateX(90deg); }
-  22%, 62% { transform: translateZ(95px) rotateX(90deg); }
-  85%, 100% { transform: translateZ(0) rotateX(90deg); }
+  20%, 64% { transform: translateZ(100px) rotateX(90deg); }
+  88%, 100% { transform: translateZ(0) rotateX(90deg); }
 }
 @keyframes cinema-disco {
-  0%, 22% { opacity: 0; transform: translateZ(70px); }
-  27% { opacity: 1; transform: translateZ(70px); }
-  45%, 100% { opacity: 1; transform: translateZ(1px); }
+  0%, 18% { opacity: 0; transform: translate3d(0, 160px, 40px) rotateX(-18deg); }
+  26% { opacity: 1; transform: translate3d(0, 125px, 34px) rotateX(-14deg); }
+  44% { transform: translate3d(0, 20px, 14px) rotateX(-3deg); }
+  54%, 100% { opacity: 1; transform: translate3d(0, 0, 2px) rotateX(0); }
+}
+@keyframes cinema-ombra {
+  0%, 26% { opacity: 0; }
+  52%, 100% { opacity: 1; }
 }
 @keyframes cinema-spia {
-  0%, 85% { background: #7f1d1d; box-shadow: none; }
-  90%, 100% { background: #22c55e; box-shadow: 0 0 8px 2px rgba(34, 197, 94, 0.8); }
+  0%, 88% { background: #7f1d1d; box-shadow: none; }
+  92%, 100% { background: #22c55e; box-shadow: 0 0 8px 2px rgba(34, 197, 94, 0.8); }
 }
-.cinema-cassetto { animation: cinema-cassetto 1.5s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
-.cinema-disco { animation: cinema-disco 1.5s ease-in forwards; }
+.cinema-cassetto { animation: cinema-cassetto 1.5s cubic-bezier(0.45, 0, 0.25, 1) forwards; }
+.cinema-disco { animation: cinema-disco 1.5s cubic-bezier(0.3, 0, 0.2, 1) forwards; }
+.cinema-ombra { animation: cinema-ombra 1.5s ease-out forwards; }
 .cinema-spia { animation: cinema-spia 1.5s linear forwards; }
 @media (prefers-reduced-motion: reduce) {
-  .cinema-cassetto, .cinema-disco, .cinema-spia { animation: none; }
+  .cinema-cassetto, .cinema-disco, .cinema-ombra, .cinema-spia { animation: none; }
 }
