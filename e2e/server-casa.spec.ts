@@ -96,10 +96,18 @@ async function mockJellyfin(page: Page): Promise<Richieste> {
     if (sottotitolo) richieste.sottotitoli.push(sottotitolo[1])
     if (sottotitolo && sottotitolo[1] !== '0') return void richieste.estrazioni.push(route)
     if (/\/Subtitles\/0\/0\/Stream\.vtt$/.test(p)) return route.fulfill({ body: VTT, contentType: 'text/vtt', headers: { 'Access-Control-Allow-Origin': '*' } })
+    // L'HLS come lo manda Jellyfin: l'indice porta a una traccia, la traccia
+    // ai pezzi, che restano «in arrivo» come una conversione appena partita.
+    // Un indice vuoto, ora, Ciak lo tratta da errore (lo è).
+    const m3u8 = (body: string) => route.fulfill({ body, contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' } })
     if (p.endsWith('/master.m3u8')) {
       richieste.hls.push(url)
-      return route.fulfill({ body: '#EXTM3U\n', contentType: 'application/vnd.apple.mpegurl', headers: { 'Access-Control-Allow-Origin': '*' } })
+      return m3u8(`#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=8000000,CODECS="avc1.640028,mp4a.40.2"\nmain.m3u8?${url.searchParams.toString()}\n`)
     }
+    if (p.endsWith('/main.m3u8')) {
+      return m3u8('#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:6\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-MAP:URI="pezzi/init.mp4"\n#EXTINF:6.0,\npezzi/0.mp4\n#EXT-X-ENDLIST\n')
+    }
+    if (p.includes('/pezzi/')) return
     if (p === '/Videos/ActiveEncodings') {
       richieste.fermate.push(url)
       return route.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } })
@@ -167,7 +175,7 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
 
   // Il file così com'è, col token: niente Drive, niente iframe.
   const video = page.locator('video')
-  await expect(video).toHaveAttribute('src', `${SERVER}/Videos/${FILM}/stream?static=true&api_key=TOKEN-CASA`)
+  await expect(video).toHaveAttribute('src', `${SERVER}/Videos/${FILM}/stream?static=true&ApiKey=TOKEN-CASA&api_key=TOKEN-CASA`)
   await expect(page.locator('iframe')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Usa il lettore di Drive/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Scarica per l'offline/ })).toHaveCount(0)
@@ -184,6 +192,7 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   const hls = richieste.hls[0]
   expect(hls.pathname).toBe(`/Videos/${FILM}/master.m3u8`)
   expect(hls.searchParams.get('AudioStreamIndex')).toBe('3')
+  expect(hls.searchParams.get('ApiKey')).toBe('TOKEN-CASA')
   expect(hls.searchParams.get('api_key')).toBe('TOKEN-CASA')
   await expect(video).toHaveAttribute('src', /^blob:/)
   await expect(page.getByRole('button', { name: 'Audio: Italiano. Cambia lingua' })).toBeVisible()
@@ -226,6 +235,20 @@ test('un file che Jellyfin non sa leggere (torrent non finito) lo si dice, senza
   await page.getByRole('button', { name: /The Secret of Kells \(2009\)/ }).click()
   await expect(page.getByText(/non riesce a leggere «The\.Secret\.of\.Kells\.2009\.mkv».*Forza ricontrollo/)).toBeVisible()
   expect(richieste.hls).toHaveLength(0)
+})
+
+test('l’indice del video rifiutato da Jellyfin si dice subito col codice, senza incolpare il PC spento', async ({ page }) => {
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  // Jellyfin 10.11 che non accetta la chiave: 401 sull'indice, e basta.
+  await page.route(`${SERVER}/Videos/${MKV}/master.m3u8**`, (route) =>
+    route.fulfill({ status: 401, body: '', headers: { 'Access-Control-Allow-Origin': '*' } }),
+  )
+  await collega(page)
+  await page.getByRole('button', { name: /The Secret of Kells \(2009\)/ }).click()
+  // Ben prima dei venti secondi del guardiano dell'avvio.
+  await expect(page.getByText(/HTTP 401/)).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText(/il PC è acceso/)).toHaveCount(0)
 })
 
 test('col PC spento lo si dice, invece di una pagina vuota', async ({ page }) => {
