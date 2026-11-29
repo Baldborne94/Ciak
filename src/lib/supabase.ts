@@ -1,6 +1,7 @@
 import { AuthClient } from '@supabase/auth-js'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import { configurazione } from './configurazione'
+import { scriviFacendoPosto } from './spazioLocale'
 
 // Dalla build (Vercel) o dalla pagina scritta dal server del NAS.
 const url = configurazione.supabaseUrl
@@ -21,6 +22,22 @@ export const isSupabaseConfigured = Boolean(url && anonKey)
 // entrato si ritroverebbe fuori), le intestazioni, e il token della sessione
 // su ogni richiesta alle tabelle, rinnovato da auth-js quando scade. Il resto
 // di quel costruttore (realtime, storage) qui non serve.
+// Dove auth-js tiene la sessione: localStorage, ma con la precedenza sulle
+// copie che Ciak sa rifare. Senza, a spazio finito la sessione restava solo in
+// memoria e ricaricando si era fuori (vedi spazioLocale.ts).
+const memoriaSessione = {
+  getItem: (k: string) => localStorage.getItem(k),
+  removeItem: (k: string) => localStorage.removeItem(k),
+  setItem: (k: string, v: string) => {
+    const tolte = scriviFacendoPosto(localStorage, k, v)
+    if (tolte.length > 0) {
+      const motivo = new Error(`Spazio del browser finito: per salvare l'accesso ho tolto ${tolte.length} copie da rifare (${tolte.slice(0, 5).join(', ')}${tolte.length > 5 ? '…' : ''}).`)
+      // Import dinamico: logFailure scrive su Supabase, che è questo modulo.
+      void import('./logFailure').then(({ logFailure }) => logFailure('Spazio del browser')(motivo))
+    }
+  },
+}
+
 export function creaClient(supabaseUrl: string, chiave: string) {
   const base = new URL(supabaseUrl.endsWith('/') ? supabaseUrl : `${supabaseUrl}/`)
   const auth = new AuthClient({
@@ -29,6 +46,8 @@ export function creaClient(supabaseUrl: string, chiave: string) {
     storageKey: `sb-${base.hostname.split('.')[0]}-auth-token`,
     autoRefreshToken: true,
     persistSession: true,
+    // Fuori dal browser (i test su node) auth-js tiene la sessione in memoria da sé.
+    storage: typeof globalThis.localStorage === 'undefined' ? undefined : memoriaSessione,
     detectSessionInUrl: true,
     flowType: 'implicit',
   })

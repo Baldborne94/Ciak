@@ -184,6 +184,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   con le coppie di `subgenres.ts`, dentro il genere principale
   (`sottogeneri.ts`); quello scelto a mano nella custodia aperta sta in
   `user_sottogeneri` (`sottogeneriSalvati.ts`) e vince.
+- **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
+  copie: quando finiva, la sessione del login non si salvava e ricaricando si
+  era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che
+  toglie i rimasugli delle versioni vecchie e poi le copie ricostruibili,
+  mai le scelte dell'utente. Una cache nuova in localStorage aggiunge il suo
+  prefisso a `RICOSTRUIBILI`, e tiene solo ciò che serve (delle parole chiave
+  di TMDB, solo quelle dei sottogeneri).
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak

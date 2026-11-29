@@ -61,3 +61,46 @@ test('dal link dell’email si entra e si sceglie subito la password nuova', asy
   await expect(finestra).toHaveCount(0)
   await expect(page.getByText(/Password salvata/)).toBeVisible()
 })
+
+test('con lo spazio del browser pieno di copie, l’accesso si salva lo stesso e resta dopo aver ricaricato', async ({ page }) => {
+  // Le copie di Ciak (l'archivio offline, i dati dei titoli…) avevano riempito
+  // i 5 MB del sito: la sessione restava in memoria e ricaricando si era fuori.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('riempito')) return
+    sessionStorage.setItem('riempito', '1')
+    let n = 0
+    for (const pezzo of [1_000_000, 100_000, 10_000, 1_000, 100]) {
+      const testo = 'x'.repeat(pezzo)
+      for (;;) {
+        try {
+          localStorage.setItem(`ciak:offline:copia-${n++}`, testo)
+        } catch {
+          break
+        }
+      }
+    }
+  })
+  // Il login risponde con una sessione vera, lontana dalla scadenza.
+  await page.route('https://e2e-fake.supabase.co/auth/v1/token**', (route) =>
+    route.fulfill({
+      json: {
+        access_token: 'e2e-access-token',
+        refresh_token: 'e2e-refresh-token',
+        token_type: 'bearer',
+        expires_in: 3600,
+        expires_at: Math.floor(Date.now() / 1000) + 3600,
+        user: { id: 'e2e-user', aud: 'authenticated', role: 'authenticated', email: 'spettatore@ciak.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+      },
+    }),
+  )
+  await page.goto('/login')
+  await page.getByPlaceholder('tu@esempio.com').fill('spettatore@ciak.test')
+  await page.getByPlaceholder('••••••••').fill('popcorn-1979')
+  await page.getByRole('button', { name: '🎟️ Accedi' }).click()
+  await expect(page.getByRole('button', { name: 'Esci' })).toBeVisible()
+
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Esci' })).toBeVisible()
+  // Per farle posto se n'è andata una copia, non l'accesso.
+  expect(await page.evaluate(() => localStorage.getItem('sb-e2e-fake-auth-token'))).toContain('e2e-access-token')
+})

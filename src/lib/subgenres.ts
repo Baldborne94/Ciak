@@ -212,6 +212,11 @@ export const SUBGENRES: Record<number, Subgenre[]> = {
   ],
 }
 
+// Tutte le parole chiave che un sottogenere usa: delle parole chiave di un
+// titolo il negozio tiene solo queste. Un film ne ha decine, e in
+// localStorage (titleFactsCache) lo spazio è poco.
+export const PAROLE_SOTTOGENERI: ReadonlySet<string> = new Set(Object.values(SUBGENRES).flatMap((l) => l.flatMap((s) => s.keywords)))
+
 // I sottogeneri disponibili per un genere (lista vuota se non ne abbiamo curati).
 export function subgenresFor(genreId: number): Subgenre[] {
   return SUBGENRES[genreId] ?? []

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { proposteSottogeneri, sottogenereAutomatico, sottogenereDi } from './sottogeneri'
+import { PAROLE_SOTTOGENERI } from './subgenres'
 
 // Il sottogenere di un titolo: dalle parole chiave di TMDB dentro il suo
 // genere, o scelto a mano, che vince.
@@ -32,5 +33,11 @@ describe('sottogeneri', () => {
     expect(proposte).toContain('Serial killer')
     expect(proposte.filter((p) => p === 'Spionaggio')).toHaveLength(1)
     expect(proposteSottogeneri([999])).toEqual([])
+  })
+
+  it('delle parole chiave di un titolo si tengono solo quelle che dicono un sottogenere', () => {
+    expect(PAROLE_SOTTOGENERI.has('slasher')).toBe(true)
+    expect(PAROLE_SOTTOGENERI.has('spaghetti western')).toBe(true)
+    expect(PAROLE_SOTTOGENERI.has('feudal japan')).toBe(false)
   })
 })
