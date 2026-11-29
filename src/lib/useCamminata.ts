@@ -3,12 +3,13 @@ import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala
 import { posaDiViaggio } from './salaCinema'
 
 // Dove portarsi: «Vai al reparto» ci mette lì subito; il disco invece porta
-// dalla porta della sala al posto camminando (`da`, in `ms` millisecondi).
-// `n` cambia a ogni richiesta, anche per lo stesso posto.
+// camminando (`da`, in `ms` millisecondi): da dove si è (`'qui'`) verso la
+// porta della sala, poi dalla porta al posto. `posa` può dipendere da dove si
+// è. `n` cambia a ogni richiesta, anche per lo stesso posto.
 export interface Destinazione {
-  posa: Posa
+  posa: Posa | ((qui: Posa) => Posa)
   n: number
-  da?: Posa
+  da?: Posa | 'qui'
   ms?: number
 }
 
@@ -165,7 +166,10 @@ export function useCamminata({
 
   useEffect(() => {
     if (!destinazione) return
-    const { da, ms, posa: arrivo } = destinazione
+    const qui = posa.current
+    const arrivo = typeof destinazione.posa === 'function' ? destinazione.posa(qui) : destinazione.posa
+    const da = destinazione.da === 'qui' ? qui : destinazione.da
+    const ms = destinazione.ms
     if (!da || !ms) {
       posa.current = arrivo
       disegna()

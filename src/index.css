@@ -165,10 +165,11 @@
 }
 
 /* Il passaggio in sala: si fa buio, poi la sala si accende piano. */
-@keyframes cinema-buio { from { opacity: 0; } to { opacity: 1; } }
+/* Il buio comincia dopo che ci si è già girati verso la porta: prima il gesto, poi il passaggio. */
+@keyframes cinema-buio { 0%, 25% { opacity: 0; } 100% { opacity: 1; } }
 @keyframes cinema-luce { from { opacity: 1; } to { opacity: 0; } }
-.cinema-buio { animation: cinema-buio 0.45s ease-in forwards; }
-.cinema-luce { animation: cinema-luce 0.6s ease-out forwards; }
+.cinema-buio { animation: cinema-buio 0.9s cubic-bezier(0.45, 0, 0.55, 1) forwards; }
+.cinema-luce { animation: cinema-luce 1s cubic-bezier(0.2, 0, 0.2, 1) forwards; }
 
 /* In sala durante la proiezione: della cineteca resta solo la sala cinema
    (vedi Negozio3D, `data-in-sala`). */

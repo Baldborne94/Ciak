@@ -22,11 +22,11 @@ function menoMovimento(): boolean {
 const PASSO_CONTO = COPIONE.find((p) => p.fase === 'conto')!.ms / 3
 const MOMENTI = [...new Set([...COPIONE.map((p) => inizioDi(p.fase)), ...[1, 2].map((i) => inizioDi('conto') + i * PASSO_CONTO)])].sort((a, b) => a - b)
 
-export function useProiezione<T>({ inSala, alFilm }: { inSala: () => void; alFilm: (cosa: T) => void }) {
+export function useProiezione<T>({ inSala, alFilm, allaPartenza }: { inSala: () => void; alFilm: (cosa: T) => void; allaPartenza?: () => void }) {
   const [proiezione, setProiezione] = useState<Proiezione<T> | null>(null)
   const timer = useRef<number[]>([])
-  const chiamate = useRef({ inSala, alFilm })
-  chiamate.current = { inSala, alFilm }
+  const chiamate = useRef({ inSala, alFilm, allaPartenza })
+  chiamate.current = { inSala, alFilm, allaPartenza }
 
   const ferma = useCallback(() => {
     for (const t of timer.current) window.clearTimeout(t)
@@ -43,6 +43,8 @@ export function useProiezione<T>({ inSala, alFilm }: { inSala: () => void; alFil
       }
       const a = (ms: number) => setProiezione({ cosa, titolo, fase: faseDopo(ms) as Fase, numero: numeroDelConto(ms) })
       a(0)
+      // Subito, mentre si fa buio: ci si gira verso la sala.
+      chiamate.current.allaPartenza?.()
       for (const ms of MOMENTI.filter((m) => m > 0)) timer.current.push(window.setTimeout(() => a(ms), ms))
       timer.current.push(window.setTimeout(() => chiamate.current.inSala(), inizioDi('sala')))
       timer.current.push(

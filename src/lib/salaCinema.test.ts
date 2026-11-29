@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { disponiNegozio, muovi, type Comandi, type Posa, type Scaffale } from './negozio'
-import { CINEMA, COPIONE, DURATA_PROIEZIONE, conSalaCinema, durataDi, faseDopo, inizioDi, numeroDelConto, posaDiViaggio } from './salaCinema'
+import { CINEMA, COPIONE, DURATA_PROIEZIONE, conSalaCinema, durataDi, faseDopo, inizioDi, numeroDelConto, posaDiViaggio, versoLaPorta } from './salaCinema'
 import { custodia } from './negozioProva'
 
 // La sala cinema dietro la parete di fondo: dov'è, come ci si entra, e il
@@ -75,6 +75,26 @@ describe('la sala cinema', () => {
     expect(c.entrata.z - tappe[1].z).toBeLessThan(tappe[5].z - tappe[6].z)
   })
 
+  it('al clic sul disco ci si gira verso la porta della sala e si fa un passo: il viaggio comincia qui', () => {
+    const porta = { x: (c.porta.x0 + c.porta.x1) / 2, z: c.porta.z }
+    const distanza = (p: Posa) => Math.hypot(porta.x - p.x, porta.z - p.z)
+    // Di spalle alla porta, all'ingresso della cineteca.
+    const qui: Posa = { x: pianta.corsie[0].x, z: pianta.stanza.z1 - 140, direzione: Math.PI, inclinazione: 0.2 }
+    const via = versoLaPorta(qui, pianta)
+    // Ora la porta è davanti: «avanti» è (sin, −cos).
+    const avanti = { x: Math.sin(via.direzione), z: -Math.cos(via.direzione) }
+    const versoPorta = { x: (porta.x - via.x) / distanza(via), z: (porta.z - via.z) / distanza(via) }
+    expect(avanti.x * versoPorta.x + avanti.z * versoPorta.z).toBeGreaterThan(0.99)
+    expect(distanza(via)).toBeLessThan(distanza(qui))
+    expect(distanza(qui) - distanza(via)).toBeLessThan(80)
+    expect(via.inclinazione).toBe(0)
+    // Con uno scaffale davanti non lo si attraversa: il passo si ferma prima.
+    const gondola = pianta.gondole[0]
+    const addosso: Posa = { x: (gondola.x0 + gondola.x1) / 2, z: gondola.z1 + 40, direzione: 0, inclinazione: 0 }
+    const fermo = versoLaPorta(addosso, pianta)
+    expect(fermo.z >= gondola.z1 || fermo.x <= gondola.x0 || fermo.x >= gondola.x1).toBe(true)
+  })
+
   it('il tragitto gira lo sguardo dalla parte più corta', () => {
     const da: Posa = { x: 0, z: 0, direzione: 3, inclinazione: 0 }
     const a: Posa = { x: 0, z: 0, direzione: -3, inclinazione: 0 }
@@ -93,6 +113,8 @@ describe('la sala cinema', () => {
 describe('il copione della proiezione', () => {
   it('buio, sala, il disco nel lettore, tende, conto alla rovescia, schermo, e poi il film', () => {
     expect(COPIONE.map((p) => p.fase)).toEqual(['buio', 'sala', 'disco', 'tende', 'conto', 'schermo'])
+    // Il buio scende piano, mentre ci si gira verso la porta (index.css, `cinema-buio`).
+    expect(durataDi('buio')).toBe(900)
     expect(faseDopo(inizioDi('disco'))).toBe('disco')
     // Le animazioni CSS del lettore (index.css) durano 1,5 s: quanto la fase.
     expect(durataDi('disco')).toBe(1500)
