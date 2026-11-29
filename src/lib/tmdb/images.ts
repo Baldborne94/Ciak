@@ -21,8 +21,8 @@ export function profileUrl(path: string | null): string | null {
   return path ? `${IMG_BASE}/w185${path}` : null
 }
 
-export function logoUrl(path: string | null): string | null {
-  return path ? `${IMG_BASE}/w154${path}` : null
+export function logoUrl(path: string | null, size: 'w154' | 'w300' | 'w500' = 'w154'): string | null {
+  return path ? `${IMG_BASE}/${size}${path}` : null
 }
 
 interface ImmagineTmdb {

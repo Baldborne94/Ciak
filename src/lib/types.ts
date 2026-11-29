@@ -299,4 +299,7 @@ export interface TitleFacts {
   // Lingua originale: dice se una serie animata è un anime o un cartone.
   // Assente nelle voci in cache di prima (vedi daRileggere in stats).
   lingua?: string | null
+  // Gli studi di produzione, col logo: il negozio ci fa la copertina di un
+  // cofanetto che una sua non ce l'ha. Assente nelle voci in cache di prima.
+  studi?: { nome: string; logo: string | null }[]
 }

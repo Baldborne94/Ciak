@@ -134,6 +134,7 @@ export async function fetchTitleFacts(type: TmdbType, id: number): Promise<Title
     year: Number.isFinite(year) && year > 1870 ? year : null,
     episodes: raw.number_of_episodes ?? null,
     lingua: raw.original_language ?? null,
+    studi: (raw.production_companies ?? []).map((c) => ({ nome: c.name, logo: c.logo_path ?? null })),
   }
 }
 

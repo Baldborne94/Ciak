@@ -13,17 +13,22 @@ import type { TitleFacts, TmdbType } from './types'
 // volta soltanto.
 const CONCORRENZA = 6
 
-const persone = (f: TitleFacts): Persone => ({ registi: f.directors, attori: f.cast })
+const persone = (f: TitleFacts): Persone => ({ registi: f.directors, attori: f.cast, studi: f.studi })
 
-export function usePersoneTitoli(chiavi: string[]): { persone: Map<string, Persone>; mancanti: number } {
+// `conStudi`: i titoli di cui servono anche gli studi (i film dei cofanetti
+// fatti dalla cartella). Una voce in cache di prima che non li ha si richiede
+// una volta: per gli altri basta quella che c'è.
+export function usePersoneTitoli(chiavi: string[], conStudi: string[] = []): { persone: Map<string, Persone>; mancanti: number } {
   const [noti, setNoti] = useState<Map<string, Persone>>(new Map())
   const [mancanti, setMancanti] = useState(0)
   const elenco = chiavi.join(',')
+  const elencoStudi = conStudi.join(',')
   useEffect(() => {
     const tutte = elenco ? elenco.split(',') : []
+    const servonoStudi = new Set(elencoStudi ? elencoStudi.split(',') : [])
     const inCache = getCachedFacts(tutte)
     setNoti(new Map([...inCache].map(([k, f]) => [k, persone(f)])))
-    const daChiedere = tutte.filter((k) => !inCache.has(k))
+    const daChiedere = tutte.filter((k) => !inCache.has(k) || (servonoStudi.has(k) && !inCache.get(k)?.studi))
     setMancanti(daChiedere.length)
     if (daChiedere.length === 0 || !navigator.onLine) return
     let vivo = true
@@ -56,6 +61,6 @@ export function usePersoneTitoli(chiavi: string[]): { persone: Map<string, Perso
     return () => {
       vivo = false
     }
-  }, [elenco])
+  }, [elenco, elencoStudi])
   return { persone: noti, mancanti }
 }

@@ -54,8 +54,8 @@ describe('Negozio3D', () => {
     ])
     const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
     // Due facce per cartello: si legge entrando e tornando.
-    const cartelli = [...container.querySelectorAll('[aria-hidden="true"]')].map((e) => e.textContent).filter((t) => t === 'FilmAzione – Western' || t === 'AnimeCommedia')
-    expect(cartelli).toEqual(['FilmAzione – Western', 'FilmAzione – Western', 'AnimeCommedia', 'AnimeCommedia'])
+    const cartelli = [...container.querySelectorAll('[aria-hidden="true"]')].map((e) => e.textContent).filter((t) => t === 'Filmda Azione a Western' || t === 'AnimeCommedia')
+    expect(cartelli).toEqual(['Filmda Azione a Western', 'Filmda Azione a Western', 'AnimeCommedia', 'AnimeCommedia'])
   })
 
   it('un cofanetto dice quanti film ha', () => {

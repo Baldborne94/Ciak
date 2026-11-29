@@ -1,4 +1,4 @@
-import { posterUrl } from '../lib/tmdb'
+import { logoUrl, posterUrl } from '../lib/tmdb'
 import type { Custodia } from '../lib/negozio'
 
 // La copertina di una custodia: la locandina (o la copertina scelta), il
@@ -7,6 +7,26 @@ import type { Custodia } from '../lib/negozio'
 // cofanetto lo faceva scambiare per quel film da solo.
 export default function CopertinaCustodia({ custodia: c, misura, grande = false }: { custodia: Custodia; misura: 'w185' | 'w342'; grande?: boolean }) {
   const mosaico = c.mosaico && c.mosaico.length >= 2 ? c.mosaico : null
+  // Il logo dello studio, quando i film lo hanno in comune: «Disney · Pixar»,
+  // «Studio Ghibli» in alto, e sotto una fila di locandine. I loghi di TMDB
+  // sono trasparenti e quasi sempre scuri: su un fondo chiaro si leggono.
+  if (mosaico && c.loghi && c.loghi.length > 0) {
+    return (
+      <span className="flex h-full w-full flex-col bg-gradient-to-b from-sky-100 to-sky-300" data-testid="loghi">
+        <span className="flex min-h-0 flex-[3] flex-col items-center justify-center gap-1 p-2">
+          {c.loghi.map((l) => (
+            <img key={l.nome} src={logoUrl(l.logo, 'w300') ?? undefined} alt={l.nome} draggable={false} className="max-h-[45%] min-h-0 max-w-[85%] object-contain" />
+          ))}
+        </span>
+        {/* Tante colonne quanti film (al più quattro): con tre, una quarta vuota sembrava un disco mancante. */}
+        <span className="grid min-h-0 flex-[2] gap-px bg-black" style={{ gridTemplateColumns: `repeat(${Math.min(4, mosaico.length)}, 1fr)` }}>
+          {mosaico.slice(0, 4).map((p) => (
+            <img key={p} src={posterUrl(p, 'w185') ?? undefined} alt="" draggable={false} className="h-full w-full object-cover" />
+          ))}
+        </span>
+      </span>
+    )
+  }
   if (mosaico) {
     return (
       <span className="relative grid h-full w-full grid-cols-2 bg-black" data-testid="mosaico">

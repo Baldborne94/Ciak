@@ -50,6 +50,9 @@ export interface Custodia {
   // saga fatta dalla cartella, o a mano senza copertina): sullo scaffale si
   // vede il mosaico, non il primo film, che si scambiava per un film solo.
   mosaico?: string[]
+  // I loghi degli studi che i film di quel cofanetto hanno in comune (Pixar,
+  // Studio Ghibli): ne fanno la copertina, col mosaico sotto.
+  loghi?: Studio[]
   // Titolo originale e inglese (e, in un cofanetto, i titoli dei suoi film):
   // si cerca anche con quelli.
   titoli: string[]
@@ -90,9 +93,16 @@ function discoSerie(g: GruppoSerie, anno: string | null): Disco {
 export interface Persone {
   registi: string[]
   attori: string[]
+  // Gli studi di produzione, col logo (vedi loghiCofanetto). Assenti finché
+  // il catalogo non li ha dati.
+  studi?: Studio[]
 }
 
-const NESSUNO: Persone = { registi: [], attori: [] }
+export interface Studio {
+  nome: string
+  logo: string | null // percorso TMDB
+}
+
 const unici = <T>(xs: T[]) => [...new Set(xs)]
 
 // Una custodia per film, una per serie, e un cofanetto per ogni saga: i film
@@ -117,7 +127,8 @@ export function custodieDaVideoteca(
       tipo: 'film',
       scheda: video.categoria ? nomeCategoria(video.categoria) : 'Film',
       chiavi: chiave ? [chiave] : [],
-      ...(persone.get(chiave) ?? NESSUNO),
+      registi: persone.get(chiave)?.registi ?? [],
+      attori: persone.get(chiave)?.attori ?? [],
       titoli: riga.titoli,
       disco,
       dischi: [disco],
@@ -150,6 +161,7 @@ export function custodieDaVideoteca(
         copertina: g.saga.listaId ? copertinaUrl(g.saga.copertina ?? null, 'w780') : null,
         mosaico: (!g.saga.daCartella && g.saga.posterPath) || (g.saga.listaId && g.saga.copertina) ? undefined : suoi.flatMap((c) => c.poster ?? []).slice(0, 4),
         chiavi: unici(suoi.flatMap((c) => c.chiavi)),
+        loghi: g.saga.daCartella ? loghiCofanetto(g.saga.name, suoi.map((c) => persone.get(c.chiavi[0] ?? '')?.studi)) : undefined,
         tipo: 'cofanetto',
         scheda: primo.scheda,
         registi: unici(suoi.flatMap((c) => c.registi)),
@@ -178,13 +190,48 @@ export function custodieDaVideoteca(
         tipo: 'serie',
         scheda: categoria ? nomeCategoria(categoria) : 'Serie',
         chiavi: g.tmdb ? [g.tmdb] : [],
-        ...(persone.get(g.tmdb) ?? NESSUNO),
+        registi: persone.get(g.tmdb)?.registi ?? [],
+        attori: persone.get(g.tmdb)?.attori ?? [],
         titoli: info.titoli,
         disco,
         dischi: [disco],
       }
     })
   return [...film.filter((c) => !inCofanetto.has(c.id)), ...cofanetti, ...serie]
+}
+
+// Gli studi di una raccolta fatta dalla cartella («Disney-Pixar», «Studio
+// Ghibli»), per farne la copertina: quelli che hanno TUTTI i suoi film, col
+// logo. Se il nome della cartella ne nomina qualcuno, quelli («Disney-Pixar»:
+// Disney e Pixar, non Walt Disney Animation Studios); altrimenti il primo, se
+// è uno solo. Finché manca uno dei film non si decide: un logo indovinato su
+// metà raccolta sarebbe peggio del mosaico.
+const normale = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+export function loghiCofanetto(nomeCartella: string, studiPerFilm: (Studio[] | undefined)[]): Studio[] | undefined {
+  if (studiPerFilm.length < 2 || studiPerFilm.some((s) => !s)) return undefined
+  const [primo, ...altri] = studiPerFilm as Studio[][]
+  const comuni = primo.filter((st) => st.logo && altri.every((a) => a.some((o) => o.nome === st.nome)))
+  if (comuni.length === 0) return undefined
+  const cartella = ` ${normale(nomeCartella)} `
+  // Un nome si conta nella cartella anche senza le parole di contorno: «Walt
+  // Disney Pictures» è nominato da «Disney».
+  const parole = (n: string) => normale(n).split(' ').filter((p) => p.length >= 4 && !['pictures', 'studios', 'studio', 'animation', 'films', 'entertainment', 'productions', 'company'].includes(p))
+  const nominati = comuni.filter((st) => normale(st.nome).length > 0 && (cartella.includes(` ${normale(st.nome)} `) || parole(st.nome).some((p) => cartella.includes(` ${p} `))))
+  if (nominati.length > 0) {
+    // Uno per parola della cartella: «Disney» non deve portare tre loghi Disney.
+    const visti = new Set<string>()
+    return nominati
+      .filter((st) => {
+        const chiave = parole(st.nome).find((p) => cartella.includes(` ${p} `)) ?? normale(st.nome)
+        if (visti.has(chiave)) return false
+        visti.add(chiave)
+        return true
+      })
+      .sort((a, b) => cartella.indexOf(` ${parole(a.nome)[0] ?? normale(a.nome)} `) - cartella.indexOf(` ${parole(b.nome)[0] ?? normale(b.nome)} `))
+      .slice(0, 2)
+  }
+  return comuni.length === 1 ? comuni : undefined
 }
 
 // Le chiavi dei titoli riconosciuti (`movie-348`, `tv-126308`), per chiedere
@@ -195,6 +242,18 @@ export function chiaviTitoli(composta: Pick<VideotecaComposta, 'film' | 'serieGr
     return voce?.tmdb_id && voce.media_type ? [`${voce.media_type}-${voce.tmdb_id}`] : []
   })
   return [...new Set([...film, ...composta.serieGruppi.map((g) => g.tmdb).filter(Boolean)])].sort()
+}
+
+// I film delle raccolte fatte dalla cartella: di questi servono anche gli
+// studi, per la copertina del loro cofanetto (loghiCofanetto).
+export function chiaviPerLoghi(composta: Partial<Pick<VideotecaComposta, 'saghe'>>, archivio: Map<string, VoceStreaming>): string[] {
+  return [...(composta.saghe?.values() ?? [])]
+    .filter((g) => g.saga.daCartella)
+    .flatMap((g) => g.ids.flatMap((id) => {
+      const v = archivio.get(id)
+      return v?.tmdb_id && v.media_type ? [`${v.media_type}-${v.tmdb_id}`] : []
+    }))
+    .sort()
 }
 
 // Ciò che dice un disco: riprendere, guardare o riguardare, e quale episodio.

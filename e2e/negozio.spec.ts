@@ -325,6 +325,47 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`))
 })
 
+test('una raccolta fatta dalla cartella ha per copertina il logo dello studio che ha fatto tutti i suoi film', async ({ page }) => {
+  // Due film in «FILM/Pixar Collection», accanto agli altri.
+  const pixar = [
+    { file: 'FILM/Pixar Collection/Toy.Story.1995.mp4', tmdb: 862, titolo: 'Toy Story', anno: '1995' },
+    { file: 'FILM/Pixar Collection/Cars.2006.mp4', tmdb: 920, titolo: 'Cars', anno: '2006' },
+  ].map((f, i) => ({ ...f, peso: 7_000_000 + i, nome: f.file.split('/').pop() as string }))
+  await page.addInitScript((pixar) => {
+    const w = window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }
+    const prima = w.showDirectoryPicker
+    w.showDirectoryPicker = async () => {
+      const ciak = await prima()
+      const cartella = await (await ciak.getDirectoryHandle('FILM')).getDirectoryHandle('Pixar Collection', { create: true })
+      for (const f of pixar) {
+        const scrivi = await (await cartella.getFileHandle(f.nome, { create: true })).createWritable()
+        await scrivi.truncate(f.peso)
+        await scrivi.close()
+      }
+      return ciak
+    }
+  }, pixar)
+  const studi = { production_companies: [{ id: 3, name: 'Pixar', logo_path: '/pixar-logo.png' }, { id: 2, name: 'Walt Disney Pictures', logo_path: '/disney-logo.png' }] }
+  await mockTmdb(page, {
+    detailOf: (tipo, n) => {
+      const f = pixar.find((x) => x.tmdb === n)
+      return f ? movieDetail(n, f.titolo, { release_date: `${f.anno}-01-01`, genres: [{ id: 16, name: 'Animazione' }], ...studi }) : DETTAGLI[`${tipo}-${n}`]
+    },
+  })
+  await mockSupabase(page, {
+    user_streaming: [
+      voce('alien', 348, 'Alien'),
+      ...pixar.map((f) => ({ ...voce('alien', f.tmdb, f.titolo), id: `s-${f.tmdb}`, drive_file_id: idLocale({ name: f.nome, size: f.peso }), nome_file: f.nome })),
+    ],
+  })
+  await entra(page)
+
+  const cofanetto = page.getByRole('button', { name: /\(cofanetto, 2 film\)$/ })
+  // La cartella nomina Pixar, non Disney: il logo è quello di Pixar soltanto.
+  await expect(cofanetto.getByRole('img', { name: 'Pixar' })).toBeAttached()
+  await expect(cofanetto.getByRole('img', { name: 'Walt Disney Pictures' })).toHaveCount(0)
+})
+
 test('il negozio è arredato coi tuoi gusti: l’espositore dei tuoi consigliati all’ingresso, coi tuoi preferiti', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cinevault_identity', JSON.stringify({ nickname: 'Baldborne', avatarUrl: '' })))
   // Nell'archivio: Alien preferito, Aliens votato 4.

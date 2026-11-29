@@ -161,8 +161,18 @@ Due guardie automatiche, oltre ai test veri e propri:
   chi lo possiede, mai inventato: preferiti e voti dell'archivio, profilo
   cinefilo e nickname (`negozioArredo.ts`) decidono l'espositore dei
   consigliati, i quadri e l'insegna; dove stanno lo decide `arredaSala`, che
-  aggiunge anche gli ostacoli da non attraversare. Un cofanetto senza
-  un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`).
+  aggiunge anche gli ostacoli da non attraversare. Anche gli oggetti della
+  sala vengono dal profilo cinefilo (`Tema` in `negozioArredo.ts`: a chi vive
+  di brividi candele, teschi, ragnatele e il sigillo all'ingresso), fatti di
+  emoji su piani incrociati, senza immagini da scaricare. Fra titoli amati
+  allo stesso modo l'espositore cambia ogni giorno. Un cofanetto senza
+  un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`), o,
+  se è una raccolta della cartella e tutti i suoi film sono dello stesso
+  studio su TMDB, il logo dello studio (`loghiCofanetto`: quelli che il nome
+  della cartella nomina). Per genere un titolo sta sotto il primo genere che
+  non hanno quasi tutti nella sua corsia (fra i cartoni l'animazione non
+  divide niente); «Da riconoscere» (mai trovato su TMDB) è diverso da «Senza
+  genere» (trovato, ma TMDB non gliene dà).
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak
