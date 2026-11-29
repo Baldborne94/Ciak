@@ -58,6 +58,26 @@ describe('Negozio3D', () => {
     expect(cartelli).toEqual(['Filmda Azione a Western', 'Filmda Azione a Western', 'AnimeCommedia', 'AnimeCommedia'])
   })
 
+  it('un reparto lungo ha le lettere su ogni modulo e le guide sui ripiani, come in negozio', () => {
+    const titoli = Array.from({ length: 30 }, (_, i) => custodia(`${String.fromCharCode(65 + Math.floor(i / 2))} film ${i}`))
+    const pianta = disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Horror', custodie: titoli, perLettera: true }] }])
+    const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
+    // Il titolo del reparto resta «Horror»; accanto, le lettere del modulo.
+    expect(screen.getByRole('heading', { name: 'Horror' }).parentElement).toHaveTextContent('Horror A–L')
+    expect(container).toHaveTextContent('Horror M–O')
+    // Una guida per lettera, davanti al primo titolo che comincia così.
+    const guide = [...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)
+    expect(guide).toEqual('ABCDEFGHIJKLMNO'.split(''))
+    expect(screen.getByRole('button', { name: 'A film 0 (1979)' }).parentElement?.querySelector('[data-guida]')?.textContent).toBe('A')
+  })
+
+  it('dove il reparto ha il cartellino, la sua prima guida non ci finisce sotto', () => {
+    const horror = Array.from({ length: 12 }, (_, i) => custodia(`${String.fromCharCode(65 + Math.floor(i / 3))} horror ${i}`))
+    const pianta = disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Azione', custodie: [custodia('Heat')] }, { nome: 'Horror', custodie: horror, perLettera: true }] }])
+    const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
+    expect([...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)).toEqual(['B', 'C', 'D'])
+  })
+
   it('un cofanetto dice quanti film ha', () => {
     const cofanetto = custodia('Alien Collection', { tipo: 'cofanetto' })
     cofanetto.dischi = [cofanetto.disco, { ...cofanetto.disco, videoId: 'loc-2', titolo: 'Aliens' }]

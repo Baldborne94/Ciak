@@ -36,6 +36,13 @@ export interface Custodia {
   // sulla locandina.
   copertina?: string | null
   tipo: 'film' | 'serie' | 'cofanetto'
+  // Quando è arrivata nella videoteca (ISO): il video più recente, per una
+  // serie o un cofanetto. Fa gli «Ultimi arrivi» all'ingresso.
+  aggiunto?: string | null
+  // Le parole chiave di TMDB e il sottogenere scelto a mano: lo scaffale per
+  // sottogenere (vedi sottogeneri.ts).
+  parole?: string[]
+  sottogenere?: string | null
   // La scheda della videoteca in cui sta (Film, Serie TV, Anime, Cartoni…):
   // la cartella di primo livello, o «Film»/«Serie» per chi non le usa.
   scheda: string
@@ -96,6 +103,8 @@ export interface Persone {
   // Gli studi di produzione, col logo (vedi loghiCofanetto). Assenti finché
   // il catalogo non li ha dati.
   studi?: Studio[]
+  // Le parole chiave di TMDB, per il sottogenere (vedi sottogeneri.ts).
+  parole?: string[]
 }
 
 export interface Studio {
@@ -124,11 +133,13 @@ export function custodieDaVideoteca(
       anno: riga.anno,
       generi: riga.generi,
       poster,
+      aggiunto: riga.aggiunto ?? null,
       tipo: 'film',
       scheda: video.categoria ? nomeCategoria(video.categoria) : 'Film',
       chiavi: chiave ? [chiave] : [],
       registi: persone.get(chiave)?.registi ?? [],
       attori: persone.get(chiave)?.attori ?? [],
+      parole: persone.get(chiave)?.parole,
       titoli: riga.titoli,
       disco,
       dischi: [disco],
@@ -161,11 +172,13 @@ export function custodieDaVideoteca(
         copertina: g.saga.listaId ? copertinaUrl(g.saga.copertina ?? null, 'w780') : null,
         mosaico: (!g.saga.daCartella && g.saga.posterPath) || (g.saga.listaId && g.saga.copertina) ? undefined : suoi.flatMap((c) => c.poster ?? []).slice(0, 4),
         chiavi: unici(suoi.flatMap((c) => c.chiavi)),
+        aggiunto: suoi.map((c) => c.aggiunto ?? '').sort().pop() || null,
         loghi: g.saga.daCartella ? loghiCofanetto(g.saga.name, suoi.map((c) => persone.get(c.chiavi[0] ?? '')?.studi)) : undefined,
         tipo: 'cofanetto',
         scheda: primo.scheda,
         registi: unici(suoi.flatMap((c) => c.registi)),
         attori: unici(suoi.flatMap((c) => c.attori)),
+        parole: unici(suoi.flatMap((c) => c.parole ?? [])),
         // Cercando un film del cofanetto si trova il cofanetto.
         titoli: unici(suoi.flatMap((c) => [c.titolo, ...c.titoli])),
         disco: { ...disco, stato: suoi.every((c) => c.disco.stato === 'visto') ? 'visto' : disco.stato },
@@ -187,11 +200,14 @@ export function custodieDaVideoteca(
         anno: info.anno,
         generi: info.generi,
         poster: g.posterPath,
+        // Un episodio nuovo riporta la serie fra gli ultimi arrivi.
+        aggiunto: g.ids.map((id) => composta.videoPerId.get(id)?.aggiunto ?? '').sort().pop() || null,
         tipo: 'serie',
         scheda: categoria ? nomeCategoria(categoria) : 'Serie',
         chiavi: g.tmdb ? [g.tmdb] : [],
         registi: persone.get(g.tmdb)?.registi ?? [],
         attori: persone.get(g.tmdb)?.attori ?? [],
+        parole: persone.get(g.tmdb)?.parole,
         titoli: info.titoli,
         disco,
         dischi: [disco],

@@ -302,4 +302,7 @@ export interface TitleFacts {
   // Gli studi di produzione, col logo: il negozio ci fa la copertina di un
   // cofanetto che una sua non ce l'ha. Assente nelle voci in cache di prima.
   studi?: { nome: string; logo: string | null }[]
+  // Le parole chiave di TMDB («slasher», «zombie»): il negozio ne ricava il
+  // sottogenere. Assenti nelle voci in cache di prima.
+  parole?: string[]
 }

@@ -28,6 +28,7 @@ export default function Negozio3D({
   destinazione,
   inPausa,
   onScegli,
+  onVai,
   arredo = null,
 }: {
   pianta: Pianta
@@ -41,6 +42,8 @@ export default function Negozio3D({
   // Con una custodia in mano la sala non risponde ai tasti.
   inPausa: boolean
   onScegli: (c: Custodia) => void
+  // Dalla pianta del negozio: portarsi davanti a un reparto.
+  onVai?: (sezione: string, reparto: string) => void
 }) {
   const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni } = useCamminata({ pianta, ingresso, destinazione, inPausa })
 
@@ -139,7 +142,7 @@ export default function Negozio3D({
           <ModuloScaffale key={m.chiave} modulo={m} onScegli={onScegli} onFocus={segui} />
         ))}
 
-        {arredo && <ArrediNegozio pianta={pianta} arredo={arredo} altezzaSala={ALTEZZA_SALA} onScegli={onScegli} />}
+        {arredo && <ArrediNegozio pianta={pianta} arredo={arredo} altezzaSala={ALTEZZA_SALA} onScegli={onScegli} onVai={onVai} />}
       </div>
 
       {/* Col puntatore catturato: il mirino al centro, e sotto il titolo della

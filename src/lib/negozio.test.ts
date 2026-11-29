@@ -10,7 +10,9 @@ import {
   decennio,
   disponiNegozio,
   guarda,
+  guideDi,
   intervallo,
+  lettereDi,
   moduloDi,
   muovi,
   posaIniziale,
@@ -81,6 +83,28 @@ describe('scaffaliPer', () => {
     expect(scaffali).toEqual(['Animazione: Fantasia', 'Commedia: Coco, Shrek, Toy Story', 'Horror: Coraline'])
     // Con pochi titoli non si conclude niente: il primo genere, come sempre.
     expect(scaffaliPer(cartoni.slice(0, 2), 'genere', nomiGeneri).map((s) => s.nome)).toEqual(['Animazione'])
+  })
+
+  it('per sottogenere: «Horror: Slasher» dentro il genere principale; chi non ne ha resta nel genere', () => {
+    const horror = [
+      custodia('Halloween', { generi: [27], chiavi: ['movie-948'], parole: ['slasher'] }),
+      custodia('Scream', { generi: [27, 9648], chiavi: ['movie-4232'], parole: ['slasher', 'whodunit'] }),
+      custodia('Zombi', { generi: [27], chiavi: ['movie-923'], parole: ['zombie'] }),
+      // Scelto a mano: vince sulle parole chiave.
+      custodia('Profondo rosso', { generi: [27], chiavi: ['movie-20126'], parole: ['slasher'], sottogenere: 'Giallo all’italiana' }),
+      custodia('Alien', { generi: [27], chiavi: ['movie-348'], parole: ['spaceship'] }),
+      custodia('Mai trovato'),
+    ]
+    const scaffali = scaffaliPer(horror, 'sottogenere', GENERI)
+    expect(scaffali.map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)).toEqual([
+      'Horror: Alien',
+      'Horror: Giallo all’italiana: Profondo rosso',
+      'Horror: Slasher: Halloween, Scream',
+      'Horror: Zombie: Zombi',
+      'Da riconoscere: Mai trovato',
+    ])
+    // In ordine di titolo, come per genere: le guide delle lettere valgono anche qui.
+    expect(scaffali.every((s) => s.perLettera)).toBe(true)
   })
 
   it('per anno: i decenni dal più recente, dentro in ordine d’anno', () => {
@@ -182,6 +206,9 @@ describe('sezioniPer', () => {
     // Ciò che non si sa classificare non fa da capo: «da Animazione a Senza genere» non dice niente.
     expect(intervallo(['Animazione', 'Commedia', 'Horror', 'Senza genere', 'Da riconoscere'])).toBe('da Animazione a Horror')
     expect(intervallo(['Senza genere', 'Da riconoscere'])).toBe('Senza genere · Da riconoscere')
+    // Per sottogenere il cartello dice i generi, una volta sola.
+    expect(intervallo(['Azione: Arti marziali', 'Azione', 'Horror: Slasher', 'Western: Spaghetti western'])).toBe('da Azione a Western')
+    expect(intervallo(['Horror', 'Horror: Slasher', 'Horror: Zombie'])).toBe('Horror')
     expect(intervallo(['Azione', 'Horror'])).toBe('Azione · Horror')
     expect(intervallo(['Horror'])).toBe('Horror')
   })
@@ -201,6 +228,29 @@ describe('riempiModuli', () => {
 
   it('uno scaffale più lungo di un modulo continua nel successivo, e lì il nome si ripete', () => {
     expect(forma(riempiModuli([scaffale('Commedia', 6), scaffale('Dramma', 40)]))).toEqual(['Commedia×1 + Dramma×3', 'Dramma…×4'])
+  })
+
+  it('un genere su più moduli dice su ognuno le sue lettere; su uno solo non serve', () => {
+    const titoli = ['Alien', 'Babadook', 'Carrie', 'Dracula', 'Evil Dead', 'Frankenstein', 'Get Out', 'Halloween', 'It', 'Jaws', 'Krampus', 'Lamb', 'Midsommar', 'Nope', 'Oculus', 'Pearl', 'Rec', 'Saw', 'Shining', 'Them', 'Us', 'Vivarium', 'Wolfen', 'X', 'Zombi', 'Zodiac']
+    const horror: Scaffale = { nome: 'Horror', custodie: titoli.map((t) => custodia(t)), perLettera: true }
+    const moduli = riempiModuli([horror])
+    expect(moduli.map((m) => m.map((b) => b.lettere))).toEqual([['A–X'], ['Z']])
+    expect(riempiModuli([{ ...horror, custodie: horror.custodie.slice(0, 8) }])[0][0].lettere).toBeUndefined()
+    // Per anno o per regista l'ordine non è alfabetico: niente lettere.
+    expect(riempiModuli([{ ...horror, perLettera: false }]).flat().every((b) => !b.lettere && !b.guide)).toBe(true)
+  })
+
+  it('le lettere e le guide: dove comincia ogni lettera, e le serie a parte perché ricominciano', () => {
+    const film = ['Alien', 'Aliens', 'Blade', 'Brazil', 'Cube'].map((t) => custodia(t))
+    const serie = ['Atlanta', 'Dark'].map((t) => custodia(t, { tipo: 'serie' }))
+    expect(lettereDi(film)).toBe('A–C')
+    expect(lettereDi(film.slice(0, 2))).toBe('A')
+    expect(lettereDi([...film, ...serie])).toBe('A–C, serie A–D')
+    expect(guideDi([...film, ...serie])).toEqual({ Alien: 'A', Blade: 'B', Cube: 'C', Atlanta: 'A', Dark: 'D' })
+    // Le guide solo dove servono: da dieci titoli in su.
+    const molti: Scaffale = { nome: 'Horror', custodie: [...film, ...film.map((c) => ({ ...c, id: `${c.id}2` }))], perLettera: true }
+    expect(riempiModuli([molti])[0][0].guide).toMatchObject({ Alien: 'A' })
+    expect(riempiModuli([{ ...molti, custodie: film }])[0][0].guide).toBeUndefined()
   })
 
   it('nessuna custodia persa né doppia, e mai più ripiani di quelli del modulo', () => {
@@ -319,8 +369,28 @@ describe('arredaSala', () => {
     expect(p.z).toBeGreaterThan(arredata.espositore!.z)
   })
 
+  it('gli ultimi arrivi stanno dall’altra parte della prima corsia, davanti alla prima gondola', () => {
+    const arredata = arredaSala(pianta, { consigliati: 5, novita: 3, quadri: 0 })
+    const g = arredata.gondole[0]
+    expect(arredata.novita).toEqual({ x: (g.x0 + g.x1) / 2, z: g.z1 + ESPOSITORE.daTesta })
+    expect(arredata.novita!.x).toBeLessThan(arredata.corsie[0].x)
+    expect(arredata.espositore!.x).toBeGreaterThan(arredata.corsie[0].x)
+    expect(arredaSala(pianta, { consigliati: 5, novita: 0, quadri: 0 }).novita).toBeNull()
+  })
+
+  it('la pianta del negozio sta sulla parete di sinistra, appena entrati, al posto del primo quadro', () => {
+    const senza = arredaSala(pianta, { consigliati: 0, quadri: 6 })
+    const con = arredaSala(pianta, { consigliati: 0, quadri: 6, tabellone: true })
+    expect(con.tabellone).toMatchObject({ x: pianta.stanza.x0 })
+    expect(con.tabellone!.z).toBeGreaterThan(pianta.gondole[0].z1)
+    expect(con.tabellone!.z + con.tabellone!.larghezza / 2).toBeLessThan(pianta.stanza.z1)
+    // Il primo quadro a sinistra lascia il posto: gli altri restano.
+    expect(con.quadri![0]).toEqual(senza.quadri![1])
+    expect(senza.tabellone).toBeNull()
+  })
+
   it('l’espositore non chiude la prima corsia: dall’ingresso ci si entra lo stesso', () => {
-    const arredata = arredaSala(pianta, { consigliati: 5, quadri: 0 })
+    const arredata = arredaSala(pianta, { consigliati: 5, novita: 5, quadri: 0 })
     let p = posaIniziale(arredata)
     for (let i = 0; i < 100; i++) p = muovi(p, { ...fermo, avanti: 1 }, 0.1, arredata)
     expect(p.z).toBeLessThan(arredata.gondole[0].z1 - 500)

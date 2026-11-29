@@ -24,6 +24,8 @@ export const TABELLE_ESPORTATE = [
   // Quale file della videoteca è quale film, e dove ti eri fermato: rifare gli
   // abbinamenti scelti a mano è lavoro dell'utente, non una cache.
   'user_streaming',
+  // Il sottogenere scelto a mano per un titolo: catalogazione dell'utente.
+  'user_sottogeneri',
 ] as const
 
 // Volutamente fuori: `user_song_cache` e `ai_usage` sono cache e contatori

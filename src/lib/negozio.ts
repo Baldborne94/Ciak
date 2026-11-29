@@ -1,4 +1,5 @@
 import type { Custodia } from './negozioCustodie'
+import { sottogenereDi } from './sottogeneri'
 
 // Il negozio: la videoteca come una sala di videonoleggio in cui si cammina.
 // Qui c'è tutto ciò che non ha bisogno di un browser: in quali scaffali vanno
@@ -12,10 +13,11 @@ export * from './negozioCustodie'
 
 // Come si dividono gli scaffali dentro ogni corsia. Le corsie sono sempre le
 // schede della videoteca (Film, Serie TV, Anime…): vedi sezioniPer.
-export type Reparto = 'genere' | 'decennio' | 'alfabeto' | 'regista' | 'attore'
+export type Reparto = 'genere' | 'sottogenere' | 'decennio' | 'alfabeto' | 'regista' | 'attore'
 
 export const REPARTI: { value: Reparto; label: string }[] = [
   { value: 'genere', label: 'Genere' },
+  { value: 'sottogenere', label: 'Sottogenere' },
   { value: 'decennio', label: 'Anno' },
   { value: 'alfabeto', label: 'A–Z' },
   { value: 'regista', label: 'Regista' },
@@ -25,6 +27,9 @@ export const REPARTI: { value: Reparto; label: string }[] = [
 export interface Scaffale {
   nome: string
   custodie: Custodia[]
+  // In ordine di titolo (per genere, per sottogenere): sui ripiani le guide
+  // delle lettere, e sui moduli dove continua le lettere che tiene.
+  perLettera?: boolean
 }
 
 const perTitolo = (a: Custodia, b: Custodia) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true, sensitivity: 'base' })
@@ -42,7 +47,7 @@ export function decennio(anno: string | null): string | null {
   return d < 2000 ? `Anni '${String(d).slice(2)}` : `Anni ${d}`
 }
 
-function iniziale(titolo: string): string {
+export function iniziale(titolo: string): string {
   // «L'avventura» sta alla A? No: in videoteca si cerca come si legge, alla L.
   const c = titolo
     .normalize('NFD')
@@ -93,24 +98,31 @@ function scaffaliPerPersona(custodie: Custodia[], reparto: 'regista' | 'attore')
 // divide niente: lì si guarda il genere dopo, e lo scaffale «Animazione»
 // resta per chi non ne ha altri.
 const GENERE_DI_TUTTI = 0.8
+// Fra genere e sottogenere nel nome di uno scaffale: «Horror: Slasher».
+export const SOTTO = ': '
 export const DA_RICONOSCERE = 'Da riconoscere'
 
 export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: Map<number, string>): Scaffale[] {
   if (reparto === 'regista' || reparto === 'attore') return scaffaliPerPersona(custodie, reparto)
   const gruppi = new Map<string, Custodia[]>()
   const metti = (nome: string, c: Custodia) => gruppi.set(nome, [...(gruppi.get(nome) ?? []), c])
-  const SENZA = reparto === 'decennio' ? 'Anno sconosciuto' : reparto === 'genere' ? 'Senza genere' : ''
+  const perGenere = reparto === 'genere' || reparto === 'sottogenere'
+  const SENZA = reparto === 'decennio' ? 'Anno sconosciuto' : perGenere ? 'Senza genere' : ''
   const conGeneri = custodie.filter((c) => c.generi.some((g) => nomiGeneri.has(g)))
   const conta = new Map<number, number>()
   for (const c of conGeneri) for (const g of new Set(c.generi)) conta.set(g, (conta.get(g) ?? 0) + 1)
   const diTutti = new Set(conGeneri.length >= 3 ? [...conta].filter(([, n]) => n / conGeneri.length >= GENERE_DI_TUTTI).map(([g]) => g) : [])
   for (const c of custodie) {
-    if (reparto === 'genere') {
+    if (perGenere) {
       const noti = c.generi.filter((id) => nomiGeneri.has(id))
       const g = noti.find((id) => !diTutti.has(id)) ?? noti[0]
       // Senza genere perché TMDB non lo conosce affatto, o perché non ne ha:
       // sono due cose diverse, e la prima si sistema scegliendo il titolo.
-      metti(g !== undefined ? (nomiGeneri.get(g) as string) : c.chiavi.length === 0 ? DA_RICONOSCERE : SENZA, c)
+      const genere = g !== undefined ? (nomiGeneri.get(g) as string) : c.chiavi.length === 0 ? DA_RICONOSCERE : SENZA
+      // Per sottogenere lo scaffale è «Horror: Slasher», dentro il genere
+      // principale; chi non ne ha resta nello scaffale del genere.
+      const sotto = reparto === 'sottogenere' ? sottogenereDi(c, g) : null
+      metti(sotto ? `${genere}${SOTTO}${sotto}` : genere, c)
     } else if (reparto === 'decennio') metti(decennio(c.anno) ?? SENZA, c)
     else metti(iniziale(c.titolo), c)
   }
@@ -118,6 +130,7 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
     nome,
     // Per decennio in ordine d'anno: si passeggia nel tempo.
     custodie: [...suoi].sort(filmPrima(reparto === 'decennio' ? perAnno : perTitolo)),
+    perLettera: perGenere,
   }))
   const anni = (s: Scaffale) => s.custodie.map((c) => (c.anno ?? '').slice(0, 4)).sort()[0]
   // Ciò che non si sa classificare in fondo al negozio, «Da riconoscere» per ultimo.
@@ -155,7 +168,10 @@ export function sezioniPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: M
 // dell'intervallo («da Animazione a Senza genere» non dice niente).
 const IN_FONDO = new Set(['Senza genere', 'Da riconoscere', 'Anno sconosciuto', '#', 'Altri registi', 'Altri attori'])
 
-export function intervallo(tutti: string[]): string {
+export function intervallo(scaffali: string[]): string {
+  // Per sottogenere il cartello della corsia dice i generi: «da Azione a
+  // Western», non «da Azione: Arti marziali a Western: Spaghetti western».
+  const tutti = [...new Set(scaffali.map((n) => n.split(SOTTO)[0]))]
   const veri = tutti.filter((n) => !IN_FONDO.has(n))
   const nomi = veri.length > 0 ? veri : tutti
   if (nomi.length <= 2) return nomi.join(' · ')
@@ -201,6 +217,47 @@ export interface Blocco {
   // Il primo pezzo del reparto porta il nome; quelli dopo lo ripetono.
   primo: boolean
   righe: Custodia[][]
+  // Un reparto in ordine di titolo che prende più moduli: le lettere di
+  // questo pezzo («A–F»), come «HORROR A–F» sui cartelli dei negozi. Senza,
+  // per trovare Shining fra ottanta horror li si scorreva tutti.
+  lettere?: string
+  // Le guide sui ripiani: la custodia (per id) davanti alla quale comincia
+  // una lettera nuova, e quale.
+  guide?: Record<string, string>
+}
+
+// Da quanti titoli uno scaffale merita le guide delle lettere: su un ripiano
+// e mezzo si legge tutto a colpo d'occhio.
+export const GUIDE_DA = 10
+
+// Le lettere di un pezzo di scaffale: «A–F», o «M» se è una sola. I film
+// vengono prima delle serie, che ricominciano dalla A: quelle si dicono a parte.
+export function lettereDi(custodie: Custodia[]): string {
+  const tratto = (cs: Custodia[]) => {
+    const da = iniziale(cs[0].titolo)
+    const a = iniziale(cs[cs.length - 1].titolo)
+    return da === a ? da : `${da}–${a}`
+  }
+  const film = custodie.filter((c) => c.tipo !== 'serie')
+  const serie = custodie.filter((c) => c.tipo === 'serie')
+  if (film.length === 0) return tratto(serie)
+  return serie.length === 0 ? tratto(film) : `${tratto(film)}, serie ${tratto(serie)}`
+}
+
+// Le guide di uno scaffale: dove comincia ogni lettera, e di nuovo dove
+// cominciano le serie.
+export function guideDi(custodie: Custodia[]): Record<string, string> {
+  const guide: Record<string, string> = {}
+  let prima: string | null = null
+  let tipo: boolean | null = null
+  for (const c of custodie) {
+    const l = iniziale(c.titolo)
+    const serie = c.tipo === 'serie'
+    if (l !== prima || serie !== tipo) guide[c.id] = l
+    prima = l
+    tipo = serie
+  }
+  return guide
 }
 
 export interface Modulo {
@@ -238,6 +295,12 @@ export interface Pianta {
   // L'arredamento (vedi arredaSala): dove stanno l'espositore e i quadri, e
   // cosa non si attraversa camminando.
   espositore?: { x: number; z: number } | null
+  // Lo scaffale degli ultimi arrivi: come l'espositore, davanti alla prima
+  // gondola, dall'altra parte della prima corsia.
+  novita?: { x: number; z: number } | null
+  // La pianta del negozio, appesa alla parete di sinistra appena entrati, al
+  // posto del primo quadro: dove trovi cosa.
+  tabellone?: { x: number; z: number; larghezza: number } | null
   quadri?: PostoQuadro[]
   decori?: Decoro[]
   arredi?: Rettangolo[]
@@ -296,6 +359,16 @@ export function riempiModuli(scaffali: Scaffale[]): Blocco[][] {
         primo = false
       }
       usati++
+    }
+  }
+  // Le lettere e le guide, dove lo scaffale è in ordine di titolo.
+  for (const s of scaffali) {
+    if (!s.perLettera) continue
+    const pezzi = moduli.flatMap((m) => m.filter((b) => b.reparto === s.nome))
+    const guide = s.custodie.length >= GUIDE_DA ? guideDi(s.custodie) : null
+    for (const b of pezzi) {
+      if (pezzi.length > 1) b.lettere = lettereDi(b.righe.flat())
+      if (guide) b.guide = Object.fromEntries(b.righe.flat().flatMap((c) => (guide[c.id] ? [[c.id, guide[c.id]]] : [])))
     }
   }
   return moduli
@@ -385,21 +458,38 @@ export const ALTEZZA_ESPOSITORE = ESPOSITORE.insegna + ESPOSITORE.ripiani * MISU
 // le corsie e, se il tema le vuole, le ragnatele negli angoli in alto.
 export function arredaSala(
   pianta: Pianta,
-  { consigliati, quadri, candele = false, ragnatele = false }: { consigliati: number; quadri: number; candele?: boolean; ragnatele?: boolean },
+  {
+    consigliati,
+    quadri,
+    novita = 0,
+    tabellone = false,
+    candele = false,
+    ragnatele = false,
+  }: { consigliati: number; quadri: number; novita?: number; tabellone?: boolean; candele?: boolean; ragnatele?: boolean },
 ): Pianta {
   const s = pianta.stanza
   const testa = pianta.gondole[0]?.z1 ?? 0
   const fondo = pianta.gondole[0]?.z0 ?? s.z0
-  const espositore =
-    consigliati > 0 && pianta.gondole.length > 1 ? { x: (pianta.gondole[1].x0 + pianta.gondole[1].x1) / 2, z: testa + ESPOSITORE.daTesta } : null
-  const arredi: Rettangolo[] = espositore
-    ? [{ x0: espositore.x - LARGHEZZA_MODULO / 2, x1: espositore.x + LARGHEZZA_MODULO / 2, z0: espositore.z - ESPOSITORE.profondita / 2, z1: espositore.z + ESPOSITORE.profondita / 2 }]
-    : []
+  // I due espositori stanno ai due lati dell'ingresso della prima corsia,
+  // davanti alle teste delle sue gondole: i consigliati a destra, le novità
+  // a sinistra. Fra i due si passa.
+  const davantiAllaGondola = (g: Rettangolo | undefined) => (g ? { x: (g.x0 + g.x1) / 2, z: testa + ESPOSITORE.daTesta } : null)
+  const espositore = consigliati > 0 && pianta.gondole.length > 1 ? davantiAllaGondola(pianta.gondole[1]) : null
+  const scaffaleNovita = novita > 0 && pianta.gondole.length > 1 ? davantiAllaGondola(pianta.gondole[0]) : null
+  const arredi: Rettangolo[] = [espositore, scaffaleNovita].flatMap((e) =>
+    e ? [{ x0: e.x - LARGHEZZA_MODULO / 2, x1: e.x + LARGHEZZA_MODULO / 2, z0: e.z - ESPOSITORE.profondita / 2, z1: e.z + ESPOSITORE.profondita / 2 }] : [],
+  )
 
   const posti: PostoQuadro[] = []
   const coppia = (z: number, altezza: number, grande: boolean) =>
     posti.push({ x: s.x0, z, altezza, verso: 1, grande }, { x: s.x1, z, altezza, verso: -1, grande })
   for (const z of [s.z1 - 220, testa + 160]) coppia(z, 250, true)
+  // La pianta del negozio prende il posto del primo quadro a sinistra: è la
+  // parete che si vede appena entrati, e lì si cerca dove andare.
+  // Non attaccata alla parete della porta: da lì, girandosi, se ne vedeva
+  // solo metà.
+  const pannello = tabellone ? { x: s.x0, z: s.z1 - 330, larghezza: Math.min(400, s.z1 - testa - 400) } : null
+  if (pannello) posti.shift()
   for (let z = testa - 260; z > fondo + 100; z -= 420) coppia(z, 545, false)
   // Le pareti di fronte: quella dell'ingresso ai lati della porta, quella in
   // fondo ai lati dell'insegna. `verso` 0: guardano lungo z.
@@ -427,10 +517,11 @@ export function arredaSala(
     decori.push({ tipo: 'oggetto', x: gx, z: g.z1 + 45, altezza: 0, dimensione: 110, indice: n++ })
     arredi.push({ x0: gx - 45, x1: gx + 45, z0: g.z1, z1: g.z1 + 90 })
   }
-  // Sopra l'espositore, ai due capi.
-  if (espositore) {
+  // Sopra gli espositori, ai due capi.
+  for (const e of [espositore, scaffaleNovita]) {
+    if (!e) continue
     for (const dx of [-LARGHEZZA_MODULO / 2 + 50, LARGHEZZA_MODULO / 2 - 50]) {
-      decori.push({ tipo: candele ? 'candele' : 'oggetto', x: espositore.x + dx, z: espositore.z, altezza: ALTEZZA_ESPOSITORE, dimensione: 70, indice: n++ })
+      decori.push({ tipo: candele ? 'candele' : 'oggetto', x: e.x + dx, z: e.z, altezza: ALTEZZA_ESPOSITORE, dimensione: 70, indice: n++ })
     }
   }
   // Le piante negli angoli, lontane dal passaggio.
@@ -454,7 +545,7 @@ export function arredaSala(
       { tipo: 'ragnatela', x: s.x1 - 50, z: s.z1 - 50, altezza: h, dimensione: 150, indice: n++, giro: -135 },
     )
   }
-  return { ...pianta, espositore, arredi, quadri: posti.slice(0, quadri), decori }
+  return { ...pianta, espositore, novita: scaffaleNovita, tabellone: pannello, arredi, quadri: posti.slice(0, quadri), decori }
 }
 
 // Il modulo dove comincia un reparto di una sezione: è dove porta «Vai al

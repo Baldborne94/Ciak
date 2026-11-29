@@ -4,6 +4,7 @@ import { ALTEZZA_ESPOSITORE, ESPOSITORE, LARGHEZZA_MODULO, MISURE, type Custodia
 import type { Arredo } from '../lib/negozioArredo'
 import { NITIDEZZA, piano, u } from './salaNegozio'
 import { Ripiano } from './ScaffaleNegozio'
+import TabelloneNegozio from './TabelloneNegozio'
 
 // L'arredamento del negozio: ciò che lo fa sembrare di qualcuno. L'insegna
 // col nome del proprietario e il suo profilo cinefilo, l'espositore dei suoi
@@ -16,7 +17,20 @@ const NEON_1 = 'rgb(var(--colour-projector))'
 const NEON_2 = 'rgb(var(--colour-curtain-light))'
 const neon = (colore: string) => `0 0 6px ${colore}, 0 0 18px ${colore}, 0 0 42px ${colore}`
 
-export default function ArrediNegozio({ pianta, arredo, altezzaSala, onScegli }: { pianta: Pianta; arredo: Arredo; altezzaSala: number; onScegli: (c: Custodia) => void }) {
+export default function ArrediNegozio({
+  pianta,
+  arredo,
+  altezzaSala,
+  onScegli,
+  onVai,
+}: {
+  pianta: Pianta
+  arredo: Arredo
+  altezzaSala: number
+  onScegli: (c: Custodia) => void
+  // La pianta del negozio: una voce porta al suo reparto, come «Vai al reparto».
+  onVai?: (sezione: string, reparto: string) => void
+}) {
   const s = pianta.stanza
   const cz = (s.z0 + s.z1) / 2
   const lunghezza = s.z1 - s.z0
@@ -61,7 +75,7 @@ export default function ArrediNegozio({ pianta, arredo, altezzaSala, onScegli }:
         <div
           aria-hidden="true"
           className="flex flex-col items-center justify-center"
-          style={{ ...piano(ingressoX, 1, testa + 230, 320, 320, { x: 90 }) }}
+          style={{ ...piano(ingressoX, 1, testa + 400, 260, 260, { x: 90 }) }}
         >
           <Sigillo />
           <p className="absolute bottom-0 translate-y-full whitespace-nowrap text-center font-display text-red-300" style={{ fontSize: 40, letterSpacing: '0.1em', textShadow: neon('rgb(220 38 38)') }}>
@@ -125,7 +139,20 @@ export default function ArrediNegozio({ pianta, arredo, altezzaSala, onScegli }:
         )
       })}
 
-      {pianta.espositore && arredo.consigliati.length > 0 && <Espositore x={pianta.espositore.x} z={pianta.espositore.z} arredo={arredo} onScegli={onScegli} />}
+      {pianta.espositore && arredo.consigliati.length > 0 && (
+        <Espositore
+          x={pianta.espositore.x}
+          z={pianta.espositore.z}
+          titolo={chi ? `I consigliati di ${chi}` : 'I consigliati del negozio'}
+          motto={arredo.persona?.tagline ?? null}
+          custodie={arredo.consigliati}
+          onScegli={onScegli}
+        />
+      )}
+      {pianta.novita && arredo.novita.length > 0 && (
+        <Espositore x={pianta.novita.x} z={pianta.novita.z} titolo="Ultimi arrivi" motto="Appena entrati nella videoteca" custodie={arredo.novita} rosso onScegli={onScegli} />
+      )}
+      {pianta.tabellone && onVai && <TabelloneNegozio pianta={pianta} onVai={onVai} />}
     </>
   )
 }
@@ -133,11 +160,27 @@ export default function ArrediNegozio({ pianta, arredo, altezzaSala, onScegli }:
 // L'espositore dei consigliati: un modulo basso girato verso chi entra, col
 // cartello scritto a mano e due ripiani di custodie vere, che si prendono come
 // quelle degli scaffali.
-function Espositore({ x, z, arredo, onScegli }: { x: number; z: number; arredo: Arredo; onScegli: (c: Custodia) => void }) {
+// Lo stesso per gli ultimi arrivi, col cartello rosso delle novità.
+function Espositore({
+  x,
+  z,
+  titolo,
+  motto,
+  custodie,
+  rosso = false,
+  onScegli,
+}: {
+  x: number
+  z: number
+  titolo: string
+  motto: string | null
+  custodie: Custodia[]
+  rosso?: boolean
+  onScegli: (c: Custodia) => void
+}) {
   const C = ESPOSITORE.colonne
-  const ripiani = Array.from({ length: ESPOSITORE.ripiani }, (_, r) => arredo.consigliati.slice(r * C, (r + 1) * C))
+  const ripiani = Array.from({ length: ESPOSITORE.ripiani }, (_, r) => custodie.slice(r * C, (r + 1) * C))
   const fronte = piano(x, ALTEZZA_ESPOSITORE / 2, z + ESPOSITORE.profondita / 2, u(LARGHEZZA_MODULO), u(ALTEZZA_ESPOSITORE))
-  const titolo = arredo.proprietario ? `I consigliati di ${arredo.proprietario}` : 'I consigliati del negozio'
   return (
     <>
       <section
@@ -155,15 +198,15 @@ function Espositore({ x, z, arredo, onScegli }: { x: number; z: number; arredo: 
             sta su una riga sola, rimpicciolito se il nome è lungo: andando a
             capo spingeva fuori il motto. */}
         <div
-          className="flex shrink-0 flex-col items-center justify-center gap-1 overflow-hidden bg-yellow-100 px-6 text-zinc-900"
-          style={{ height: u(ESPOSITORE.insegna), boxShadow: `inset 0 -${u(4)}px 0 rgb(var(--colour-curtain))` }}
+          className={`flex shrink-0 flex-col items-center justify-center gap-1 overflow-hidden px-6 ${rosso ? 'bg-red-700 text-yellow-100' : 'bg-yellow-100 text-zinc-900'}`}
+          style={{ height: u(ESPOSITORE.insegna), boxShadow: `inset 0 -${u(4)}px 0 ${rosso ? '#facc15' : 'rgb(var(--colour-curtain))'}` }}
         >
           <h2 className="whitespace-nowrap font-display" style={{ fontSize: u(Math.min(30, 640 / Math.max(titolo.length, 1))), lineHeight: 1, letterSpacing: '0.03em' }}>
-            <span className="text-curtain">★</span> {titolo} <span className="text-curtain">★</span>
+            <span className={rosso ? 'text-yellow-300' : 'text-curtain'}>★</span> {titolo} <span className={rosso ? 'text-yellow-300' : 'text-curtain'}>★</span>
           </h2>
-          {arredo.persona && (
-            <p className="max-w-full truncate italic text-zinc-700" style={{ fontSize: u(12), lineHeight: 1.2 }}>
-              {arredo.persona.tagline}
+          {motto && (
+            <p className={`max-w-full truncate italic ${rosso ? 'text-yellow-100/90' : 'text-zinc-700'}`} style={{ fontSize: u(12), lineHeight: 1.2 }}>
+              {motto}
             </p>
           )}
         </div>
@@ -261,7 +304,7 @@ function Sigillo() {
     return `${180 + 150 * Math.cos(a)},${180 + 150 * Math.sin(a)}`
   }).join(' ')
   return (
-    <svg viewBox="0 0 360 360" width="320" height="320" style={{ filter: 'drop-shadow(0 0 8px rgb(220 38 38)) drop-shadow(0 0 24px rgb(127 29 29))' }}>
+    <svg viewBox="0 0 360 360" width="260" height="260" style={{ filter: 'drop-shadow(0 0 8px rgb(220 38 38)) drop-shadow(0 0 24px rgb(127 29 29))' }}>
       <circle cx="180" cy="180" r="172" fill="rgba(24,4,8,0.85)" stroke="#dc2626" strokeWidth="4" />
       <circle cx="180" cy="180" r="152" fill="none" stroke="#dc2626" strokeWidth="2" />
       <polygon points={punte} fill="none" stroke="#ef4444" strokeWidth="4" strokeLinejoin="round" />

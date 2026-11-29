@@ -366,6 +366,67 @@ test('una raccolta fatta dalla cartella ha per copertina il logo dello studio ch
   await expect(cofanetto.getByRole('img', { name: 'Walt Disney Pictures' })).toHaveCount(0)
 })
 
+test('per sottogenere: dalle parole chiave del catalogo, e quello scelto a mano si salva e resta', async ({ page }) => {
+  // TMDB manda le parole chiave dei film in `keywords`, quelle delle serie in `results`.
+  const parole = (...nomi: string[]) => nomi.map((name, i) => ({ id: 900 + i, name }))
+  await mockTmdb(page, {
+    detailOf: (tipo, n) => {
+      const base = DETTAGLI[`${tipo}-${n}`]
+      if (n === 348) return { ...base, keywords: { keywords: parole('spaceship', 'monster') } }
+      if (n === 126308) return { ...base, keywords: { results: parole('feudal japan', 'biography') } }
+      return base
+    },
+  })
+  const supabase = await mockSupabase(page, {
+    user_streaming: [
+      voce('alien', 348, 'Alien'),
+      voce('aliens', 679, 'Aliens', { posizione: 3000 }),
+      voce('song', 110416, 'La canzone del mare'),
+      voce('shogun1', 126308, 'Shōgun', { media_type: 'tv', stagione: 1, episodio: 1, visto_il: '2026-09-01T20:00:00Z' }),
+      voce('shogun2', 126308, 'Shōgun', { media_type: 'tv', stagione: 1, episodio: 2 }),
+    ],
+  })
+  await entra(page)
+  await page.getByRole('tab', { name: 'Sottogenere' }).click()
+
+  // «monster» è Creature fra gli horror; «biography» è Biografico fra i drammi.
+  await expect(page.getByRole('region', { name: 'Reparto Horror: Creature' }).getByRole('button', { name: 'Alien (1979)' })).toBeAttached()
+  await expect(page.getByRole('region', { name: 'Reparto Dramma: Biografico' }).getByRole('button', { name: /^Sh.gun/ })).toBeAttached()
+  // Aliens non ha parole chiave che dicano un sottogenere: resta nello scaffale del suo genere.
+  await expect(page.getByRole('region', { name: 'Reparto Azione', exact: true }).getByRole('button', { name: 'Aliens (1986)' })).toBeAttached()
+
+  // Lo si sceglie a mano dalla custodia.
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Azione')
+  await page.getByRole('button', { name: 'Aliens (1986)' }).click()
+  const custodia = page.getByRole('dialog', { name: 'Aliens' })
+  await custodia.getByRole('button', { name: '✎ Scegli' }).click()
+  await custodia.getByRole('button', { name: 'Vendetta' }).click()
+  await custodia.getByRole('button', { name: 'Salva' }).click()
+  await expect(custodia.getByText('Sottogenere: Vendetta (scelto da te)')).toBeVisible()
+  expect(supabase.writes.filter((w) => w.table === 'user_sottogeneri').flatMap((w) => w.body)).toEqual([
+    expect.objectContaining({ tmdb_id: 679, media_type: 'movie', sottogenere: 'Vendetta' }),
+  ])
+  await custodia.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+  await expect(page.getByRole('region', { name: 'Reparto Azione: Vendetta' }).getByRole('button', { name: 'Aliens (1986)' })).toBeAttached()
+
+  // Riaprendo il negozio la scelta c'è ancora.
+  await page.reload()
+  await expect(page.getByRole('region', { name: 'Reparto Azione: Vendetta' }).getByRole('button', { name: 'Aliens (1986)' })).toBeAttached()
+})
+
+test('la pianta del negozio all’ingresso porta al reparto scelto', async ({ page }) => {
+  await entra(page)
+  const pianta = page.getByRole('region', { name: 'Pianta del negozio' })
+  await expect(pianta).toContainText('Corsia 1 · Film')
+  await expect(pianta).toContainText('Corsia 2 · Serie TV')
+  const prima = await sala(page)
+  // In 3D può essere di lato rispetto a dove si guarda: il clic arriva lo stesso.
+  await pianta.getByRole('button', { name: 'Vai a Serie TV › Dramma' }).evaluate((b) => (b as HTMLButtonElement).click())
+  await expect.poll(() => sala(page)).not.toBe(prima)
+  await page.getByRole('region', { name: 'Reparto Dramma' }).getByRole('button', { name: /^Sh.gun/ }).click()
+  await expect(page.getByRole('dialog', { name: /Sh.gun/ })).toBeVisible()
+})
+
 test('il negozio è arredato coi tuoi gusti: l’espositore dei tuoi consigliati all’ingresso, coi tuoi preferiti', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('cinevault_identity', JSON.stringify({ nickname: 'Baldborne', avatarUrl: '' })))
   // Nell'archivio: Alien preferito, Aliens votato 4.

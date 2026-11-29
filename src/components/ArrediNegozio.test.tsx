@@ -17,6 +17,7 @@ const arredo: Arredo = {
   tema: { oggetti: ['💀', '🔮'], appesi: ['🦇'], pianta: '🥀', candele: true, tappeto: 'sigillo', ragnatele: true },
   persona: { label: 'Anima del Brivido', tagline: 'Vivi per la tensione, il buio e i brividi.', emoji: '👻' },
   consigliati: [preferito, custodia('Zombi')],
+  novita: [],
   quadri: [
     { titolo: 'Alien', poster: '/alien.jpg' },
     { titolo: 'La cosa', poster: '/cosa.jpg' },
@@ -25,14 +26,21 @@ const arredo: Arredo = {
 
 function entra(a: Arredo | null = arredo) {
   const onScegli = vi.fn()
-  const pianta = arredaSala(disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Horror', custodie: [custodia('Alien')] }] }]), {
+  const onVai = vi.fn()
+  const sezioni = [
+    { nome: 'Film', scaffali: [{ nome: 'Horror', custodie: [custodia('Alien')] }, { nome: 'Western', custodie: [custodia('Django')] }] },
+    { nome: 'Serie TV', scaffali: [{ nome: 'Horror', custodie: [custodia('Chucky', { tipo: 'serie' })] }] },
+  ]
+  const pianta = arredaSala(disponiNegozio(sezioni), {
     consigliati: a?.consigliati.length ?? 0,
+    novita: a?.novita.length ?? 0,
+    tabellone: true,
     quadri: a?.quadri.length ?? 0,
     candele: a?.tema.candele,
     ragnatele: a?.tema.ragnatele,
   })
-  const esito = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={onScegli} arredo={a} />)
-  return { onScegli, ...esito }
+  const esito = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={onScegli} onVai={onVai} arredo={a} />)
+  return { onScegli, onVai, ...esito }
 }
 
 describe('ArrediNegozio', () => {
@@ -43,6 +51,29 @@ describe('ArrediNegozio', () => {
     expect(espositore).toHaveTextContent('Vivi per la tensione, il buio e i brividi.')
     await userEvent.click(within(espositore).getByRole('button', { name: 'Shining (1980)' }))
     expect(onScegli).toHaveBeenCalledWith(preferito)
+  })
+
+  it('gli ultimi arrivi hanno il loro espositore, e le custodie si prendono', async () => {
+    const nuovo = custodia('Nope', { aggiunto: '2026-11-28' })
+    const { onScegli } = entra({ ...arredo, novita: [nuovo] })
+    const novita = screen.getByRole('region', { name: 'Ultimi arrivi' })
+    expect(within(novita).getByRole('heading', { name: '★ Ultimi arrivi ★' })).toBeInTheDocument()
+    await userEvent.click(within(novita).getByRole('button', { name: 'Nope' }))
+    expect(onScegli).toHaveBeenCalledWith(nuovo)
+    // Senza novità niente espositore vuoto.
+    entra({ ...arredo, novita: [] })
+    expect(screen.getAllByRole('region', { name: 'Ultimi arrivi' })).toHaveLength(1)
+  })
+
+  it('la pianta del negozio dice corsia per corsia cosa c’è, e una voce porta al reparto', async () => {
+    const { onVai } = entra()
+    const tabellone = screen.getByRole('region', { name: 'Pianta del negozio' })
+    expect(tabellone).toHaveTextContent('Corsia 1 · Film')
+    expect(tabellone).toHaveTextContent('Corsia 2 · Serie TV')
+    // Horror c'è in tutte e due: ognuno porta alla sua sezione.
+    await userEvent.click(within(tabellone).getByRole('button', { name: 'Vai a Serie TV › Horror' }))
+    expect(onVai).toHaveBeenCalledWith('Serie TV', 'Horror')
+    expect(within(tabellone).getByRole('button', { name: 'Vai a Film › Western' })).toHaveTextContent('Western')
   })
 
   it('l’insegna in fondo dice di chi è il negozio, e i quadri appendono i preferiti', () => {

@@ -10,6 +10,7 @@ import { raccolteUtente } from '../lib/lists'
 import { logFailure } from '../lib/logFailure'
 import type { Raccolta } from '../lib/raccolte'
 import { usePersoneTitoli } from '../lib/usePersoneTitoli'
+import { leggiSottogeneri, salvaSottogenere } from '../lib/sottogeneriSalvati'
 import { arredoPer } from '../lib/negozioArredo'
 import { listAll } from '../lib/userTitles'
 import { useIdentityCtx } from '../lib/identityCtx'
@@ -63,11 +64,22 @@ export default function NegozioPage() {
     listAll(user.id).then(setTitoli, logFailure('Archivio per arredare il negozio'))
   }, [user])
 
+  // I sottogeneri scelti a mano, per chiave composta: vincono su quelli che
+  // Ciak ricava dalle parole chiave di TMDB.
+  const [sottogeneri, setSottogeneri] = useState<Map<string, string>>(new Map())
+  useEffect(() => {
+    if (!user) return
+    leggiSottogeneri(user.id).then(setSottogeneri, logFailure('Sottogeneri scelti a mano per il negozio'))
+  }, [user])
+
   const composta = useMemo(() => componiVideoteca(video, archivio, info, raccolte, vistiNelDiario), [video, archivio, info, raccolte, vistiNelDiario])
   const chiavi = useMemo(() => chiaviTitoli(composta, archivio), [composta, archivio])
   const conStudi = useMemo(() => chiaviPerLoghi(composta, archivio), [composta, archivio])
-  const { persone, mancanti } = usePersoneTitoli(chiavi, conStudi)
-  const custodie = useMemo(() => custodieDaVideoteca(composta, archivio, persone), [composta, archivio, persone])
+  const { persone, mancanti } = usePersoneTitoli(chiavi, conStudi, reparto === 'sottogenere')
+  const custodie = useMemo(
+    () => custodieDaVideoteca(composta, archivio, persone).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
+    [composta, archivio, persone, sottogeneri],
+  )
   const schede = useMemo(() => schedeNegozio(custodie, schedeCategorie(video).map((c) => c.nome)), [custodie, video])
   // Una scheda che non c'è più (cartella rinominata) vale «tutto».
   const schedaValida = scheda !== null && schede.some((c) => c.nome === scheda) ? scheda : null
@@ -75,15 +87,39 @@ export default function NegozioPage() {
   const sezioni = useMemo(() => sezioniPer(mostrate, reparto, nomiGeneri, schede.map((c) => c.nome)), [mostrate, reparto, nomiGeneri, schede])
   const arredo = useMemo(() => arredoPer({ custodie: mostrate, titoli, nickname }), [mostrate, titoli, nickname])
   const pianta = useMemo(
-    () => arredaSala(disponiNegozio(sezioni), { consigliati: arredo.consigliati.length, quadri: arredo.quadri.length, candele: arredo.tema.candele, ragnatele: arredo.tema.ragnatele }),
+    () =>
+      arredaSala(disponiNegozio(sezioni), {
+        consigliati: arredo.consigliati.length,
+        novita: arredo.novita.length,
+        quadri: arredo.quadri.length,
+        tabellone: true,
+        candele: arredo.tema.candele,
+        ragnatele: arredo.tema.ragnatele,
+      }),
     [sezioni, arredo],
   )
   const perPersona = reparto === 'regista' || reparto === 'attore'
+  const chiedeAlCatalogo = perPersona || reparto === 'sottogenere'
+
+  // Il sottogenere scelto a mano vale per ogni titolo della custodia (tutti i
+  // film di un cofanetto). La custodia in mano si aggiorna subito.
+  async function scegliSottogenere(c: Custodia, sottogenere: string | null) {
+    if (!user) return
+    await Promise.all(c.chiavi.map((k) => salvaSottogenere(user.id, k, sottogenere)))
+    setSottogeneri((prima) => {
+      const dopo = new Map(prima)
+      for (const k of c.chiavi) {
+        if (sottogenere?.trim()) dopo.set(k, sottogenere.trim())
+        else dopo.delete(k)
+      }
+      return dopo
+    })
+    setPresa((p) => (p && p.id === c.id ? { ...p, sottogenere: sottogenere?.trim() || null } : p))
+  }
 
   // «Film › Horror»: la sezione e il reparto, che da solo non basta (anche le
   // serie hanno il loro Horror).
-  function vaiAlReparto(valore: string) {
-    const [sezione, reparto] = valore.split(SEPARATORE)
+  function vaiAlReparto(sezione: string, reparto: string) {
     const modulo = moduloDi(pianta, sezione, reparto)
     if (modulo) setDestinazione((d) => ({ posa: davantiA(modulo), n: (d?.n ?? 0) + 1 }))
   }
@@ -174,7 +210,10 @@ export default function NegozioPage() {
         <select
           aria-label="Vai al reparto"
           value=""
-          onChange={(e) => vaiAlReparto(e.target.value)}
+          onChange={(e) => {
+            const [sezione, reparto] = e.target.value.split(SEPARATORE)
+            vaiAlReparto(sezione, reparto)
+          }}
           className="rounded-lg border border-theatre-700 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200"
         >
           <option value="" disabled>
@@ -201,17 +240,22 @@ export default function NegozioPage() {
           {elenco.errore ?? `🔄 Scaffali dell’elenco ${etichettaCopia(elenco.copiaDel as string)}: ${elenco.caricando ? 'lo aggiorno dalla cartella…' : 'li rifornisco appena la cartella risponde.'}`}
         </p>
       )}
-      {perPersona && mancanti > 0 && (
-        // Senza dirlo, lo scaffale «Altri registi» pieno sembrerebbe un errore.
+      {chiedeAlCatalogo && mancanti > 0 && (
+        // Senza dirlo, lo scaffale «Altri registi» pieno, o un genere senza
+        // sottogeneri, sembrerebbe un errore.
         <p role="status" className="bg-theatre-900 px-4 py-1 text-xs text-zinc-400">
-          {navigator.onLine
-            ? `Chiedo al catalogo registi e attori di ${mancanti === 1 ? '1 titolo' : `${mancanti} titoli`}: gli scaffali si riempiono man mano.`
-            : `Senza rete non so registi e attori di ${mancanti === 1 ? '1 titolo' : `${mancanti} titoli`}: stanno fra gli «Altri».`}
+          {(() => {
+            const cosa = perPersona ? 'registi e attori' : 'le parole chiave'
+            const quanti = mancanti === 1 ? '1 titolo' : `${mancanti} titoli`
+            return navigator.onLine
+              ? `Chiedo al catalogo ${cosa} di ${quanti}: gli scaffali si riempiono man mano.`
+              : `Senza rete non so ${cosa} di ${quanti}: ${perPersona ? 'stanno fra gli «Altri»' : 'restano nello scaffale del loro genere'}.`
+          })()}
         </p>
       )}
       <div className="relative min-h-0 flex-1">
         {/* Cambiando cosa c'è sugli scaffali la sala è un'altra: si riparte dall'ingresso. */}
-        <Negozio3D pianta={pianta} ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} arredo={arredo} />
+        <Negozio3D pianta={pianta} ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`} destinazione={destinazione} inPausa={presa !== null} onScegli={setPresa} onVai={vaiAlReparto} arredo={arredo} />
         {mostrate.length === 0 && (
           <p role="status" className="pointer-events-none absolute left-1/2 top-1/3 -translate-x-1/2 rounded-xl bg-black/80 px-5 py-3 text-center text-zinc-200">
             Nessun titolo corrisponde{cerca.trim() ? ` a «${cerca.trim()}»` : ''}: gli scaffali sono vuoti.
@@ -227,6 +271,7 @@ export default function NegozioPage() {
           generi={presa.generi.flatMap((g) => nomiGeneri.get(g) ?? []).slice(0, 3)}
           onChiudi={() => setPresa(null)}
           onGuarda={(d) => navigate(`/streaming/${d.videoId}`, { state: { titolo: d.titoloLettore, file: d.file } })}
+          onSottogenere={presa.chiavi.length > 0 && user ? (s) => scegliSottogenere(presa, s) : undefined}
         />
       )}
     </div>
