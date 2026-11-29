@@ -174,7 +174,8 @@ Due guardie automatiche, oltre ai test veri e propri:
   studio su TMDB, il logo dello studio (`loghiCofanetto`: quelli che il nome
   della cartella nomina). Per genere un titolo sta sotto il primo genere che
   non hanno quasi tutti nella sua corsia (fra i cartoni l'animazione non
-  divide niente); «Da riconoscere» (mai trovato su TMDB) è diverso da «Senza
+  divide niente); dove l'animazione non ce l'hanno tutti (i film, le serie)
+  un titolo animato sta in «Animazione», qualunque sia l'ordine di TMDB; «Da riconoscere» (mai trovato su TMDB) è diverso da «Senza
   genere» (trovato, ma TMDB non gliene dà). Come in un negozio vero: un
   reparto in ordine di titolo che prende più moduli dice su ognuno le sue
   lettere («Horror A–F») e ha le guide delle lettere sui ripiani

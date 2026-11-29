@@ -99,6 +99,11 @@ function scaffaliPerPersona(custodie: Custodia[], reparto: 'regista' | 'attore')
 // divide niente: lì si guarda il genere dopo, e lo scaffale «Animazione»
 // resta per chi non ne ha altri.
 const GENERE_DI_TUTTI = 0.8
+// L'animazione invece, dove non ce l'hanno tutti (fra i film, fra le serie),
+// è ciò che distingue un titolo prima di tutto: Flow e Fantastic Mr. Fox, per
+// TMDB prima d'avventura, finivano accanto a Interstellar. L'ordine dei generi
+// di TMDB è quello in cui qualcuno li ha scritti, non il principale.
+const ANIMAZIONE = 16
 // Fra genere e sottogenere nel nome di uno scaffale: «Horror: Slasher».
 export const SOTTO = ': '
 export const DA_RICONOSCERE = 'Da riconoscere'
@@ -116,7 +121,8 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
   for (const c of custodie) {
     if (perGenere) {
       const noti = c.generi.filter((id) => nomiGeneri.has(id))
-      const g = noti.find((id) => !diTutti.has(id)) ?? noti[0]
+      const animato = noti.includes(ANIMAZIONE) && !diTutti.has(ANIMAZIONE)
+      const g = animato ? ANIMAZIONE : (noti.find((id) => !diTutti.has(id)) ?? noti[0])
       // Senza genere perché TMDB non lo conosce affatto, o perché non ne ha:
       // sono due cose diverse, e la prima si sistema scegliendo il titolo.
       const genere = g !== undefined ? (nomiGeneri.get(g) as string) : c.chiavi.length === 0 ? DA_RICONOSCERE : SENZA
