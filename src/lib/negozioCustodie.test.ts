@@ -4,7 +4,7 @@ import type { VideoFile } from './fileVideo'
 import type { InfoTitoli } from './useInfoTitoli'
 import type { VoceStreaming } from './streaming'
 import type { Raccolta } from './raccolte'
-import { chiaviTitoli, custodieDaVideoteca, etichettaDisco, filtraCustodie, schedeNegozio, type Custodia } from './negozioCustodie'
+import { chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, etichettaDisco, filtraCustodie, loghiCofanetto, schedeNegozio, type Custodia, type Studio } from './negozioCustodie'
 import { custodia } from './negozioProva'
 
 // Le custodie del negozio: una per film, una per serie, un cofanetto per
@@ -125,6 +125,15 @@ describe('custodieDaVideoteca', () => {
     ])
     const cofanetto = custodieDaVideoteca(componiVideoteca(ghibli, voci, { ...info, saghe: new Map() }, []), voci).find((c) => c.tipo === 'cofanetto') as Custodia
     expect(cofanetto.mosaico).toEqual(['/g1.jpg', '/g2.jpg', '/g3.jpg'])
+    expect(cofanetto.loghi).toBeUndefined()
+    // Gli studi servono solo per i film di raccolte fatte dalla cartella.
+    expect(chiaviPerLoghi(componiVideoteca(ghibli, voci, { ...info, saghe: new Map() }, []), voci)).toEqual(['movie-11621', 'movie-12477', 'movie-129'])
+    expect(chiaviPerLoghi(composta, archivio)).toEqual([])
+    // Quando il catalogo dice che li ha fatti tutti lo Studio Ghibli, il suo logo è la copertina.
+    const ghibliStudio = { registi: [], attori: [], studi: [{ nome: 'Studio Ghibli', logo: '/ghibli.png' }] }
+    const conStudi = new Map(['movie-12477', 'movie-11621', 'movie-129'].map((k) => [k, ghibliStudio]))
+    const conLogo = custodieDaVideoteca(componiVideoteca(ghibli, voci, { ...info, saghe: new Map() }, []), voci, conStudi).find((c) => c.tipo === 'cofanetto') as Custodia
+    expect(conLogo.loghi).toEqual([{ nome: 'Studio Ghibli', logo: '/ghibli.png' }])
   })
 
   it('finito tutto il cofanetto, è visto', () => {
@@ -237,5 +246,30 @@ describe('cosa si mette sugli scaffali', () => {
   it('scheda e ricerca insieme restringono entrambe', () => {
     expect(titoli({ scheda: 'Film', cerca: 'sanada' })).toEqual([])
     expect(titoli({ scheda: 'Serie TV', cerca: 'sanada' })).toEqual(['Shōgun'])
+  })
+})
+
+describe('loghiCofanetto', () => {
+  const disney: Studio = { nome: 'Walt Disney Pictures', logo: '/disney.png' }
+  const pixar: Studio = { nome: 'Pixar', logo: '/pixar.png' }
+  const wdas: Studio = { nome: 'Walt Disney Animation Studios', logo: '/wdas.png' }
+  const altro: Studio = { nome: 'Altro Studio', logo: '/altro.png' }
+
+  it('i loghi che la cartella nomina, nell’ordine della cartella, uno per nome', () => {
+    // «Disney» nomina sia Walt Disney Pictures sia Walt Disney Animation Studios: uno solo.
+    expect(loghiCofanetto('Disney-Pixar Collection', [[disney, wdas, pixar], [pixar, wdas, disney]])).toEqual([disney, pixar])
+    expect(loghiCofanetto('Pixar Collection', [[disney, pixar], [disney, pixar]])).toEqual([pixar])
+  })
+
+  it('se la cartella non ne nomina nessuno, il logo comune solo se è uno', () => {
+    expect(loghiCofanetto('I miei preferiti 3 film', [[altro, disney], [altro]])).toEqual([altro])
+    expect(loghiCofanetto('I miei preferiti 3 film', [[altro, disney], [altro, disney]])).toBeUndefined()
+  })
+
+  it('mai un logo indovinato: se manca uno studio, un film o il logo, il mosaico', () => {
+    expect(loghiCofanetto('Pixar Collection', [[pixar], [disney]])).toBeUndefined()
+    expect(loghiCofanetto('Pixar Collection', [[pixar], undefined])).toBeUndefined()
+    expect(loghiCofanetto('Pixar Collection', [[pixar]])).toBeUndefined()
+    expect(loghiCofanetto('Pixar Collection', [[{ ...pixar, logo: null }], [{ ...pixar, logo: null }]])).toBeUndefined()
   })
 })

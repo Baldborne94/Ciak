@@ -1,5 +1,5 @@
 import { memo, type FocusEvent } from 'react'
-import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, intervallo, type Blocco, type Custodia, type Modulo } from '../lib/negozio'
+import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, type Blocco, type Custodia, type Modulo } from '../lib/negozio'
 import CopertinaCustodia from './CopertinaCustodia'
 import { FERMO_NEL_DISEGNO, NITIDEZZA, SPORGENZA, piano, u } from './salaNegozio'
 
@@ -18,6 +18,11 @@ export const ModuloScaffale = memo(function ModuloScaffale({
   // il cartello li elenca, e ognuno ha il suo cartellino sul ripiano dove
   // comincia.
   const solo = m.blocchi.length === 1 ? m.blocchi[0] : null
+  // Con più reparti il cartello li elenca tutti (al più quattro, uno per
+  // ripiano), rimpicciolito quanto serve: col primo e l'ultimo soli
+  // («Fantascienza – Thriller») sembravano due generi.
+  const elenco = m.blocchi.map((b) => b.reparto).join(' · ')
+  const corpo = solo ? 34 : Math.max(14, Math.min(26, 560 / Math.max(elenco.length, 1)))
   const vuoti = MISURE.ripiani - m.blocchi.reduce((n, b) => n + b.righe.length, 0)
   // Un soffio davanti alla faccia della gondola, per non contendersi lo stesso piano.
   const posto = piano(m.x + m.verso, ALTEZZA_MODULO / 2, m.z, u(LARGHEZZA_MODULO), u(ALTEZZA_MODULO), { y: m.verso * 90 })
@@ -37,13 +42,13 @@ export const ModuloScaffale = memo(function ModuloScaffale({
     >
       <div
         className="flex shrink-0 items-center justify-center overflow-hidden bg-curtain-dark font-display text-projector"
-        style={{ height: u(MISURE.insegna), fontSize: u(solo ? 34 : 24), letterSpacing: '0.08em', boxShadow: `inset 0 -${u(3)}px 0 rgb(var(--colour-projector) / 0.6)` }}
+        style={{ height: u(MISURE.insegna), fontSize: u(corpo), letterSpacing: '0.06em', boxShadow: `inset 0 -${u(3)}px 0 rgb(var(--colour-projector) / 0.6)` }}
       >
         {solo?.primo ? (
           <h2 className="truncate px-4">{solo.reparto}</h2>
         ) : (
           <span aria-hidden="true" className="truncate px-4 opacity-80">
-            {solo ? solo.reparto : intervallo(m.blocchi.map((b) => b.reparto))}
+            {solo ? solo.reparto : elenco}
           </span>
         )}
       </div>

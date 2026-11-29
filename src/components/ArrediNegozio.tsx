@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react'
 import { posterUrl } from '../lib/tmdb'
-import { ALTEZZA_ESPOSITORE, ESPOSITORE, LARGHEZZA_MODULO, MISURE, type Custodia, type Pianta } from '../lib/negozio'
+import { ALTEZZA_ESPOSITORE, ESPOSITORE, LARGHEZZA_MODULO, MISURE, type Custodia, type Decoro as DecoroSala, type Pianta } from '../lib/negozio'
 import type { Arredo } from '../lib/negozioArredo'
 import { NITIDEZZA, piano, u } from './salaNegozio'
 import { Ripiano } from './ScaffaleNegozio'
@@ -54,20 +55,39 @@ export default function ArrediNegozio({ pianta, arredo, altezzaSala, onScegli }:
         )),
       )}
 
-      {/* Il tappeto rosso, dalla porta alla prima corsia, col benvenuto. */}
-      <div
-        aria-hidden="true"
-        className="flex flex-col items-center justify-end pb-24"
-        style={{
-          ...piano(ingressoX, 1, (s.z1 - 30 + testa + 60) / 2, 260, s.z1 - 30 - (testa + 60), { x: 90 }),
-          background: 'linear-gradient(90deg, #7f1d1d 0 10px, #b91c1c 10px calc(100% - 10px), #7f1d1d calc(100% - 10px))',
-          boxShadow: '0 0 30px rgba(0,0,0,0.6)',
-        }}
-      >
-        <p className="text-center font-display text-yellow-200/90" style={{ fontSize: 44, lineHeight: 1.05, letterSpacing: '0.08em' }}>
-          {chi ? `Benvenuto, ${chi}` : 'Benvenuto'}
-        </p>
-      </div>
+      {/* All'ingresso: il tappeto rosso col benvenuto, o per chi vive di
+          brividi un cerchio esoterico disegnato sul pavimento. */}
+      {arredo.tema.tappeto === 'sigillo' ? (
+        <div
+          aria-hidden="true"
+          className="flex flex-col items-center justify-center"
+          style={{ ...piano(ingressoX, 1, testa + 230, 320, 320, { x: 90 }) }}
+        >
+          <Sigillo />
+          <p className="absolute bottom-0 translate-y-full whitespace-nowrap text-center font-display text-red-300" style={{ fontSize: 40, letterSpacing: '0.1em', textShadow: neon('rgb(220 38 38)') }}>
+            {chi ? `Benvenuto, ${chi}` : 'Benvenuto'}
+          </p>
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="flex flex-col items-center justify-end pb-24"
+          style={{
+            ...piano(ingressoX, 1, (s.z1 - 30 + testa + 60) / 2, 260, s.z1 - 30 - (testa + 60), { x: 90 }),
+            background: 'linear-gradient(90deg, #7f1d1d 0 10px, #b91c1c 10px calc(100% - 10px), #7f1d1d calc(100% - 10px))',
+            boxShadow: '0 0 30px rgba(0,0,0,0.6)',
+          }}
+        >
+          <p className="text-center font-display text-yellow-200/90" style={{ fontSize: 44, lineHeight: 1.05, letterSpacing: '0.08em' }}>
+            {chi ? `Benvenuto, ${chi}` : 'Benvenuto'}
+          </p>
+        </div>
+      )}
+
+      {/* Gli oggetti del tema: sopra le gondole, negli angoli, appesi. */}
+      {(pianta.decori ?? []).map((d, i) => (
+        <Decoro key={i} decoro={d} arredo={arredo} />
+      ))}
 
       {/* I quadri: i film preferiti, incorniciati, con la targhetta. */}
       {(pianta.quadri ?? []).map((posto, i) => {
@@ -80,7 +100,14 @@ export default function ArrediNegozio({ pianta, arredo, altezzaSala, onScegli }:
             key={i}
             aria-hidden="true"
             className="flex flex-col items-center"
-            style={{ ...piano(posto.x + posto.verso * 3, posto.altezza, posto.z, l + 24, a + (posto.grande ? 60 : 24), { y: posto.verso * 90 }), backfaceVisibility: 'hidden' }}
+            style={{
+              // Sulle pareti di lato si gira verso la sala; su quelle di fronte
+              // guarda lungo z (quella dell'ingresso verso il fondo).
+              ...(posto.verso === 0
+                ? piano(posto.x, posto.altezza, posto.z + (posto.z > 0 ? -3 : 3), l + 24, a + 60, { y: posto.z > 0 ? 180 : 0 })
+                : piano(posto.x + posto.verso * 3, posto.altezza, posto.z, l + 24, a + (posto.grande ? 60 : 24), { y: posto.verso * 90 })),
+              backfaceVisibility: 'hidden',
+            }}
           >
             <img
               src={posterUrl(q.poster, posto.grande ? 'w342' : 'w185') ?? undefined}
@@ -124,16 +151,18 @@ function Espositore({ x, z, arredo, onScegli }: { x: number; z: number; arredo: 
           background: `linear-gradient(#15111c, #2d2638 55%) 0 ${u(ESPOSITORE.insegna)}px / 100% ${u(MISURE.ripiano)}px repeat-y, #1c1724`,
         }}
       >
-        {/* Il cartello, come quelli scritti a mano dal commesso. */}
+        {/* Il cartello, come quelli scritti a mano dal commesso. Il titolo
+            sta su una riga sola, rimpicciolito se il nome è lungo: andando a
+            capo spingeva fuori il motto. */}
         <div
-          className="flex shrink-0 flex-col items-center justify-center bg-yellow-100 text-zinc-900"
+          className="flex shrink-0 flex-col items-center justify-center gap-1 overflow-hidden bg-yellow-100 px-6 text-zinc-900"
           style={{ height: u(ESPOSITORE.insegna), boxShadow: `inset 0 -${u(4)}px 0 rgb(var(--colour-curtain))` }}
         >
-          <h2 className="font-display" style={{ fontSize: u(30), lineHeight: 1, letterSpacing: '0.04em' }}>
-            ★ {titolo} ★
+          <h2 className="whitespace-nowrap font-display" style={{ fontSize: u(Math.min(30, 640 / Math.max(titolo.length, 1))), lineHeight: 1, letterSpacing: '0.03em' }}>
+            <span className="text-curtain">★</span> {titolo} <span className="text-curtain">★</span>
           </h2>
           {arredo.persona && (
-            <p className="italic text-zinc-700" style={{ fontSize: u(11), lineHeight: 1.3 }}>
+            <p className="max-w-full truncate italic text-zinc-700" style={{ fontSize: u(12), lineHeight: 1.2 }}>
               {arredo.persona.tagline}
             </p>
           )}
@@ -154,5 +183,92 @@ function Espositore({ x, z, arredo, onScegli }: { x: number; z: number; arredo: 
         />
       ))}
     </>
+  )
+}
+
+// Un oggetto in 3D fatto di due piani incrociati con la stessa figura: da
+// qualunque parte lo si guardi ha corpo, senza doverlo girare verso chi
+// guarda a ogni passo.
+function Incrociato({ x, altezza, z, dimensione, children, className = '' }: { x: number; altezza: number; z: number; dimensione: number; children: ReactNode; className?: string }) {
+  return (
+    <>
+      {[0, 90].map((y) => (
+        <div
+          key={y}
+          aria-hidden="true"
+          className={`flex items-end justify-center ${className}`}
+          style={{ ...piano(x, altezza + dimensione / 2, z, dimensione, dimensione, { y }), fontSize: dimensione * 0.8, lineHeight: 1 }}
+        >
+          {children}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function Decoro({ decoro: d, arredo }: { decoro: DecoroSala; arredo: Arredo }) {
+  const tema = arredo.tema
+  if (d.tipo === 'candele') return <Candele x={d.x} z={d.z} altezza={d.altezza} />
+  if (d.tipo === 'ragnatela')
+    return (
+      <div aria-hidden="true" className="flex items-start justify-start opacity-80" style={{ ...piano(d.x, d.altezza, d.z, d.dimensione, d.dimensione, { y: d.giro ?? 0 }), fontSize: d.dimensione }}>
+        🕸️
+      </div>
+    )
+  const figura = d.tipo === 'pianta' ? tema.pianta : d.tipo === 'appeso' ? tema.appesi[d.indice % tema.appesi.length] : tema.oggetti[d.indice % tema.oggetti.length]
+  return (
+    <Incrociato x={d.x} altezza={d.altezza} z={d.z} dimensione={d.dimensione} className={d.tipo === 'appeso' ? 'negozio-dondola' : ''}>
+      {figura}
+    </Incrociato>
+  )
+}
+
+// Tre candele di altezze diverse, con la fiamma che trema e la luce calda
+// intorno. Fatte di piani incrociati come gli oggetti.
+function Candele({ x, z, altezza }: { x: number; z: number; altezza: number }) {
+  return (
+    <>
+      {[
+        { dx: -14, h: 46 },
+        { dx: 0, h: 62 },
+        { dx: 14, h: 38 },
+      ].map((c) =>
+        [0, 90].map((y) => (
+          <div
+            key={`${c.dx}-${y}`}
+            aria-hidden="true"
+            className="flex flex-col items-center justify-end"
+            style={{ ...piano(x + (y === 0 ? c.dx : 0), altezza + (c.h + 24) / 2, z + (y === 90 ? c.dx : 0), 14, c.h + 24, { y }) }}
+          >
+            <span
+              className="negozio-fiamma block rounded-[50%_50%_45%_45%]"
+              style={{ width: 8, height: 16, background: 'radial-gradient(circle at 50% 70%, #fff7c2, #fbbf24 45%, #f97316 75%, transparent)', boxShadow: '0 0 12px 4px rgba(251,191,36,0.6), 0 0 40px 12px rgba(249,115,22,0.25)' }}
+            />
+            <span className="block w-px bg-zinc-800" style={{ height: 4 }} />
+            <span className="block rounded-t-sm" style={{ width: 12, height: c.h, background: 'linear-gradient(90deg, #d6d3c4, #f5f0e1 45%, #c9c3ad)' }} />
+          </div>
+        )),
+      )}
+    </>
+  )
+}
+
+// Il cerchio esoterico all'ingresso: due cerchi, la stella a cinque punte e
+// le rune lungo il bordo, rosso che brilla sul pavimento scuro.
+function Sigillo() {
+  const punte = Array.from({ length: 5 }, (_, i) => {
+    const a = (-90 + i * 144) * (Math.PI / 180)
+    return `${180 + 150 * Math.cos(a)},${180 + 150 * Math.sin(a)}`
+  }).join(' ')
+  return (
+    <svg viewBox="0 0 360 360" width="320" height="320" style={{ filter: 'drop-shadow(0 0 8px rgb(220 38 38)) drop-shadow(0 0 24px rgb(127 29 29))' }}>
+      <circle cx="180" cy="180" r="172" fill="rgba(24,4,8,0.85)" stroke="#dc2626" strokeWidth="4" />
+      <circle cx="180" cy="180" r="152" fill="none" stroke="#dc2626" strokeWidth="2" />
+      <polygon points={punte} fill="none" stroke="#ef4444" strokeWidth="4" strokeLinejoin="round" />
+      <path id="bordo-sigillo" d="M 180,180 m -162,0 a 162,162 0 1,1 324,0 a 162,162 0 1,1 -324,0" fill="none" />
+      <text fill="#f87171" fontSize="14" letterSpacing="6">
+        <textPath href="#bordo-sigillo">ᚠᚢᚦᚨᚱᚲ ✦ ᚷᚹᚺᚾᛁᛃ ✦ ᛇᛈᛉᛊᛏᛒ ✦ ᛖᛗᛚᛜᛞᛟ ✦ ᚠᚢᚦᚨᚱᚲ ✦ ᚷᚹᚺᚾᛁ</textPath>
+      </text>
+    </svg>
   )
 }

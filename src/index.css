@@ -150,3 +150,20 @@
     @apply w-full rounded-lg border border-theatre-700 bg-theatre-900 px-4 py-2.5 text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-projector/50 focus:outline-none focus:ring-2 focus:ring-projector/30;
   }
 }
+
+/* Il negozio: la fiamma delle candele trema, i pipistrelli dondolano. Chi ha
+   chiesto meno animazioni li vede fermi. */
+@keyframes negozio-fiamma {
+  0% { transform: scale(1, 1) rotate(-2deg); opacity: 0.95; }
+  50% { transform: scale(0.92, 1.12) rotate(2deg); opacity: 0.8; }
+  100% { transform: scale(1.04, 0.96) rotate(-1deg); opacity: 1; }
+}
+@keyframes negozio-dondola {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(10px) rotate(4deg); }
+}
+.negozio-fiamma { animation: negozio-fiamma 0.5s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.negozio-dondola { animation: negozio-dondola 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .negozio-fiamma, .negozio-dondola { animation: none; }
+}

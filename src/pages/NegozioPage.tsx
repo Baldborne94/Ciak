@@ -5,7 +5,7 @@ import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { arredaSala, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
+import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Posa, type Reparto } from '../lib/negozio'
 import { raccolteUtente } from '../lib/lists'
 import { logFailure } from '../lib/logFailure'
 import type { Raccolta } from '../lib/raccolte'
@@ -65,7 +65,8 @@ export default function NegozioPage() {
 
   const composta = useMemo(() => componiVideoteca(video, archivio, info, raccolte, vistiNelDiario), [video, archivio, info, raccolte, vistiNelDiario])
   const chiavi = useMemo(() => chiaviTitoli(composta, archivio), [composta, archivio])
-  const { persone, mancanti } = usePersoneTitoli(chiavi)
+  const conStudi = useMemo(() => chiaviPerLoghi(composta, archivio), [composta, archivio])
+  const { persone, mancanti } = usePersoneTitoli(chiavi, conStudi)
   const custodie = useMemo(() => custodieDaVideoteca(composta, archivio, persone), [composta, archivio, persone])
   const schede = useMemo(() => schedeNegozio(custodie, schedeCategorie(video).map((c) => c.nome)), [custodie, video])
   // Una scheda che non c'è più (cartella rinominata) vale «tutto».
@@ -74,7 +75,7 @@ export default function NegozioPage() {
   const sezioni = useMemo(() => sezioniPer(mostrate, reparto, nomiGeneri, schede.map((c) => c.nome)), [mostrate, reparto, nomiGeneri, schede])
   const arredo = useMemo(() => arredoPer({ custodie: mostrate, titoli, nickname }), [mostrate, titoli, nickname])
   const pianta = useMemo(
-    () => arredaSala(disponiNegozio(sezioni), { consigliati: arredo.consigliati.length, quadri: arredo.quadri.length }),
+    () => arredaSala(disponiNegozio(sezioni), { consigliati: arredo.consigliati.length, quadri: arredo.quadri.length, candele: arredo.tema.candele, ragnatele: arredo.tema.ragnatele }),
     [sezioni, arredo],
   )
   const perPersona = reparto === 'regista' || reparto === 'attore'

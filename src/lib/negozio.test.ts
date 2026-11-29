@@ -45,10 +45,12 @@ describe('scaffaliPer', () => {
     custodia('Alien', { anno: '1979', generi: [27, 28] }),
     custodia('Aliens', { anno: '1986', generi: [28] }),
     custodia('Èra glaciale', { anno: '2002', generi: [35] }),
-    custodia('2001: Odissea nello spazio', { anno: '1968', generi: [999] }),
+    custodia('2001: Odissea nello spazio', { anno: '1968', generi: [999], chiavi: ['movie-62'] }),
+    // Mai trovato su TMDB: niente chiavi.
     custodia('Senza niente'),
     custodia('Shōgun', { anno: '2024', tipo: 'serie', generi: [28] }),
-    custodia('Paprika', { anno: '2006' }),
+    // Trovato, ma TMDB non gli dà generi.
+    custodia('Paprika', { anno: '2006', chiavi: ['movie-4977'] }),
   ]
   const nomi = (reparto: Parameters<typeof scaffaliPer>[1]) => scaffaliPer(custodie, reparto, GENERI).map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)
 
@@ -59,8 +61,26 @@ describe('scaffaliPer', () => {
       // Alien è anche d'azione, ma sta una volta sola: sotto il primo genere.
       'Horror: Alien, Zombi',
       // Un genere che non ha nome (id sconosciuto) vale come nessun genere.
-      'Senza genere: 2001: Odissea nello spazio, Paprika, Senza niente',
+      'Senza genere: 2001: Odissea nello spazio, Paprika',
+      // Chi non è stato riconosciuto è un'altra cosa: si sistema scegliendo il titolo.
+      'Da riconoscere: Senza niente',
     ])
+  })
+
+  it('per genere: un genere che hanno quasi tutti (l’animazione fra i cartoni) non fa da scaffale', () => {
+    const cartoni = [
+      custodia('Shrek', { generi: [16, 35] }),
+      custodia('Coco', { generi: [16, 35] }),
+      custodia('Coraline', { generi: [16, 27] }),
+      custodia('Fantasia', { generi: [16] }),
+      custodia('Toy Story', { generi: [16, 35] }),
+    ]
+    const nomiGeneri = new Map([...GENERI, [16, 'Animazione']])
+    const scaffali = scaffaliPer(cartoni, 'genere', nomiGeneri).map((s) => `${s.nome}: ${s.custodie.map((c) => c.titolo).join(', ')}`)
+    // Chi ha solo l'animazione resta lì: non lo si inventa d'altro genere.
+    expect(scaffali).toEqual(['Animazione: Fantasia', 'Commedia: Coco, Shrek, Toy Story', 'Horror: Coraline'])
+    // Con pochi titoli non si conclude niente: il primo genere, come sempre.
+    expect(scaffaliPer(cartoni.slice(0, 2), 'genere', nomiGeneri).map((s) => s.nome)).toEqual(['Animazione'])
   })
 
   it('per anno: i decenni dal più recente, dentro in ordine d’anno', () => {
@@ -158,7 +178,10 @@ describe('sezioniPer', () => {
   })
 
   it('un cartello dice in breve cosa c’è: il primo e l’ultimo', () => {
-    expect(intervallo(['A', 'B', 'C', 'H'])).toBe('A – H')
+    expect(intervallo(['A', 'B', 'C', 'H'])).toBe('da A a H')
+    // Ciò che non si sa classificare non fa da capo: «da Animazione a Senza genere» non dice niente.
+    expect(intervallo(['Animazione', 'Commedia', 'Horror', 'Senza genere', 'Da riconoscere'])).toBe('da Animazione a Horror')
+    expect(intervallo(['Senza genere', 'Da riconoscere'])).toBe('Senza genere · Da riconoscere')
     expect(intervallo(['Azione', 'Horror'])).toBe('Azione · Horror')
     expect(intervallo(['Horror'])).toBe('Horror')
   })
@@ -306,7 +329,33 @@ describe('arredaSala', () => {
   it('senza consigliati niente espositore, e niente ostacolo', () => {
     const nuda = arredaSala(pianta, { consigliati: 0, quadri: 0 })
     expect(nuda.espositore).toBeNull()
-    expect(nuda.arredi).toEqual([])
+    const vestita = arredaSala(pianta, { consigliati: 5, quadri: 0 })
+    expect(vestita.arredi).toHaveLength(nuda.arredi!.length + 1)
+  })
+
+  it('gli arredi: davanti a ogni gondola uno grande, sopra le gondole altri, piante negli angoli, e non si attraversano', () => {
+    const arredata = arredaSala(pianta, { consigliati: 5, quadri: 0, candele: true, ragnatele: true })
+    const decori = arredata.decori!
+    const aTerra = decori.filter((d) => d.tipo === 'oggetto' && d.altezza === 0)
+    expect(aTerra).toHaveLength(arredata.gondole.length)
+    for (const g of arredata.gondole) expect(aTerra.some((d) => d.x === (g.x0 + g.x1) / 2 && d.z > g.z1)).toBe(true)
+    expect(decori.filter((d) => d.tipo === 'pianta')).toHaveLength(4)
+    expect(decori.filter((d) => d.tipo === 'ragnatela')).toHaveLength(4)
+    expect(decori.some((d) => d.tipo === 'candele')).toBe(true)
+    // Senza candele nel tema, nemmeno una.
+    expect(arredaSala(pianta, { consigliati: 5, quadri: 0 }).decori!.some((d) => d.tipo === 'candele' || d.tipo === 'ragnatela')).toBe(false)
+    // Tutto dentro la sala.
+    for (const d of decori) {
+      expect(d.x).toBeGreaterThanOrEqual(arredata.stanza.x0)
+      expect(d.x).toBeLessThanOrEqual(arredata.stanza.x1)
+      expect(d.z).toBeGreaterThanOrEqual(arredata.stanza.z0)
+      expect(d.z).toBeLessThanOrEqual(arredata.stanza.z1)
+    }
+    // Camminando verso il teschio davanti alla prima gondola, ci si ferma prima.
+    const teschio = aTerra[0]
+    let p = { x: teschio.x, z: arredata.stanza.z1 - 100, direzione: 0, inclinazione: 0 }
+    for (let i = 0; i < 100; i++) p = muovi(p, { ...fermo, avanti: 1 }, 0.1, arredata)
+    expect(p.z).toBeGreaterThan(teschio.z)
   })
 
   it('i quadri: i primi grandi all’ingresso, alternati sinistra e destra, gli altri in alto lungo le corsie', () => {

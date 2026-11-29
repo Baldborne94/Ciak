@@ -60,6 +60,27 @@ describe('arredoPer', () => {
     expect(arredoPer({ custodie, titoli: [titolo(1, { is_favorite: true, poster_path: null })], nickname: null }).quadri).toEqual([])
   })
 
+  it('fra titoli amati allo stesso modo l’espositore cambia ogni giorno, ma non durante il giorno', () => {
+    const tanti = Array.from({ length: 30 }, (_, i) => titolo(100 + i, { is_favorite: true }))
+    const tutte = tanti.map((t) => custodia(t.title, { chiavi: [`movie-${t.tmdb_id}`] }))
+    const di = (giorno: string) => arredoPer({ custodie: tutte, titoli: tanti, nickname: null, giorno }).consigliati.map((c) => c.titolo)
+    expect(di('2026-11-29')).toEqual(di('2026-11-29'))
+    expect(di('2026-11-30')).not.toEqual(di('2026-11-29'))
+    // Un preferito vince sempre su un voto, qualunque giorno sia.
+    const conVoto = [...tutte, custodia('Votato', { chiavi: ['movie-999'] })]
+    const voti = [...tanti, titolo(999, { personal_rating: 5 })]
+    for (const giorno of ['2026-11-29', '2026-11-30', '2026-12-01']) {
+      expect(arredoPer({ custodie: conVoto, titoli: voti.slice(0, 3).concat(voti.slice(-1)), nickname: null, giorno }).consigliati.at(-1)?.titolo).toBe('Votato')
+    }
+  })
+
+  it('gli oggetti della sala vengono dal profilo: a chi vive di brividi candele, teschi e ragnatele', () => {
+    expect(arredo.tema).toMatchObject({ candele: true, ragnatele: true, tappeto: 'sigillo' })
+    expect(arredo.tema.oggetti).toContain('💀')
+    // Senza profilo, il negozio di sempre: popcorn e pellicole, niente sigilli.
+    expect(arredoPer({ custodie, titoli: [titolo(1)], nickname: null }).tema).toMatchObject({ candele: false, ragnatele: false, tappeto: 'rosso' })
+  })
+
   it('mai più dei posti che ci sono', () => {
     const tanti = Array.from({ length: 30 }, (_, i) => titolo(100 + i, { is_favorite: true }))
     const tutte = tanti.map((t) => custodia(t.title, { chiavi: [`movie-${t.tmdb_id}`] }))
