@@ -53,7 +53,7 @@ describe('TABELLE_ESPORTATE', () => {
   it('non include cache, contatori e iscrizioni push', () => {
     // Sono dati ricostruibili o legati a un singolo dispositivo: in un backup
     // fanno solo peso.
-    const escluse = ['user_song_cache', 'ai_usage', 'push_subscriptions']
+    const escluse = ['user_song_cache', 'ai_usage', 'push_subscriptions', 'user_server_casa']
     for (const t of escluse) expect(TABELLE_ESPORTATE).not.toContain(t)
   })
 

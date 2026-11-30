@@ -14,6 +14,7 @@ import OfflineBanner from './OfflineBanner'
 import NuovaVersioneBanner from './NuovaVersioneBanner'
 import TitoliItaliani from './TitoliItaliani'
 import RicercaUnica from './RicercaUnica'
+import RicordaServerCasa from './RicordaServerCasa'
 import { Loader } from './States'
 import { classePassaggio } from '../lib/passaggioPagina'
 
@@ -25,6 +26,7 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col">
       <ScrollManager />
       <TitoliItaliani />
+      <RicordaServerCasa />
       <Navbar />
       <NuovaVersioneBanner />
       <AccessoBanner />

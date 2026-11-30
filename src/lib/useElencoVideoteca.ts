@@ -5,7 +5,8 @@ import type { User } from '@supabase/auth-js'
 import { logFailure } from './logFailure'
 import { senzaExtra, soloRiproducibili, type VideoFile } from './fileVideo'
 import { chiaveVideotecaArchivio, chiaveVideoteca, leggiCopia, salvaCopia } from './offlineCache'
-import { eJellyfin, elencaVideoJellyfin, ErroreJellyfin, EVENTO_JELLYFIN, jellyfinCollegato, scansionaCasa, scollegaJellyfin, unisciFonti } from './jellyfin'
+import { dimenticaJellyfin, eJellyfin, elencaVideoJellyfin, ErroreJellyfin, EVENTO_JELLYFIN, jellyfinCollegato, scansionaCasa, scollegaJellyfin, segnaScollegatoQui, unisciFonti } from './jellyfin'
+import { riprendiDallAccount, togliDallAccount } from './serverCasaAccount'
 import { cartellaCollegata, elencaVideoCartella, ErroreCartella, EVENTO_CARTELLA, scollegaCartella } from './cartellaLocale'
 import { eLocale } from './filmLocali'
 import { riconosciNuovi } from './riconoscimento'
@@ -93,10 +94,16 @@ export function useElencoVideoteca(user: User | null) {
         daCartella ? elencaVideoCartella() : Promise.resolve([] as VideoFile[]),
       ])
       if (aCasa.status === 'rejected') {
-        // Un token che il server non riconosce più va ricollegato, non riprovato.
+        // Un token che il server non riconosce più: se un altro dispositivo
+        // si è ricollegato, l'account ne ha uno nuovo e si riprova con quello
+        // (il cambio fa rileggere, vedi EVENTO_JELLYFIN); se no va ricollegato.
         if (aCasa.reason instanceof ErroreJellyfin && aCasa.reason.sessione) {
-          scollegaJellyfin()
-          setCasaCollegata(false)
+          const ripreso = !user ? false : await riprendiDallAccount(user.id).catch((e: unknown) => {
+            logFailure('Server di casa dall’account')(e)
+            dimenticaJellyfin()
+            return false
+          })
+          if (!ripreso) setCasaCollegata(false)
         }
         logFailure('Elenco del server di casa')(aCasa.reason)
       }
@@ -174,12 +181,17 @@ export function useElencoVideoteca(user: User | null) {
     window.addEventListener(EVENTO_CARTELLA, cambiato)
     return () => window.removeEventListener(EVENTO_CARTELLA, cambiato)
   }, [])
-  // Il server di casa collegato o tolto (anche da un'altra pagina).
+  // Il server di casa collegato o tolto (anche da un'altra pagina, o preso
+  // dall'account dopo il login: allora si rilegge l'elenco).
   useEffect(() => {
-    const cambiato = () => setCasaCollegata(jellyfinCollegato())
+    const cambiato = () => {
+      const ora = jellyfinCollegato()
+      setCasaCollegata(ora)
+      if (ora && navigator.onLine) void carica()
+    }
     window.addEventListener(EVENTO_JELLYFIN, cambiato)
     return () => window.removeEventListener(EVENTO_JELLYFIN, cambiato)
-  }, [])
+  }, [carica])
 
   // La cartella collegata o riaperta (vedi ScegliCartella): si rilegge.
   async function cartellaPronta() {
@@ -265,8 +277,17 @@ export function useElencoVideoteca(user: User | null) {
     await carica()
   }
 
-  function scollegaCasa() {
-    scollegaJellyfin()
+  // Scollegare da questo dispositivo lo dimentica qui e basta: gli altri
+  // restano collegati, e qui non si ricollega da solo. «Ovunque» toglie
+  // l'accesso anche da Jellyfin e dall'account.
+  function scollegaCasa(ovunque = false) {
+    if (ovunque) {
+      scollegaJellyfin()
+      if (user) togliDallAccount(user.id).catch(logFailure('Server di casa tolto dall’account'))
+    } else {
+      dimenticaJellyfin()
+      segnaScollegatoQui(true)
+    }
     setCasaCollegata(false)
     setVideo((attuali) => attuali.filter((v) => !eJellyfin(v.id)))
   }

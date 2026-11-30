@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import CollegaJellyfin from './CollegaJellyfin'
+import { salvaNellAccount } from '../lib/serverCasaAccount'
+
+// Chi è entrato, e l'account dove il collegamento si salva (vedi serverCasaAccount.ts).
+vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }))
+vi.mock('../lib/serverCasaAccount', () => ({ salvaNellAccount: vi.fn(async () => {}) }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -22,6 +27,8 @@ describe('CollegaJellyfin', () => {
     compila('casa.ts.net')
     await waitFor(() => expect(onCollegato).toHaveBeenCalled())
     expect(JSON.parse(localStorage.getItem('ciak:jellyfin') ?? '{}')).toMatchObject({ url: 'https://casa.ts.net', token: 'T' })
+    // Anche nell'account: gli altri dispositivi si collegano da soli.
+    expect(salvaNellAccount).toHaveBeenCalledWith('u1', expect.objectContaining({ url: 'https://casa.ts.net', token: 'T', userId: 'U' }))
   })
 
   it('un errore resta scritto sotto il modulo, e si può riprovare', async () => {

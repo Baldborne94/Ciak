@@ -123,6 +123,13 @@ Due guardie automatiche, oltre ai test veri e propri:
     (l'originale resta). I «visto» si rileggono anche con la cartella da
     riaprire: sul tablet il permesso si ridà solo quando servono episodi nuovi;
   - il **server di casa** (Jellyfin, `src/lib/jellyfin.ts`), id `jf-<id>`.
+    Si collega **una volta per account**, non per dispositivo: indirizzo e
+    token stanno anche in `user_server_casa` (`serverCasaAccount.ts`, fuori
+    dal backup: è un accesso), e `RicordaServerCasa` nel Layout lo dà a ogni
+    dispositivo dopo il login. Tutti usano lo stesso id di dispositivo; se
+    Jellyfin rifiuta il token, si prende quello più nuovo dell'account. «Da
+    questo dispositivo» lo dimentica lì (e lì non torna da solo), «ovunque»
+    lo toglie da Jellyfin e dall'account.
     Anche i suoi video si salvano in Ciak (`copiaDaCasa.ts`): il file com'è
     se il browser lo legge, altrimenti un MP4 che Jellyfin converte mentre lo
     manda, nella lingua scelta. Salvato prima di aprirlo, il lettore usa la

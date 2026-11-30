@@ -31,7 +31,8 @@ export const TABELLE_ESPORTATE = [
 // Volutamente fuori: `user_song_cache` e `ai_usage` sono cache e contatori
 // (si ricostruiscono da soli), `push_subscriptions` vale solo per il browser
 // che l'ha creata e altrove è spazzatura, `client_errors` è diagnostica e non
-// un ricordo di cinema. Un backup che contiene tutto è un backup che nessuno
+// un ricordo di cinema. `user_server_casa` è l'accesso a Jellyfin: un
+// permesso, non un dato da portarsi in un file. Un backup che contiene tutto è un backup che nessuno
 // legge.
 
 export interface EsportazioneCiak {
