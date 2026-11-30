@@ -21,6 +21,7 @@ const DiaryPage = lazy(() => import('./pages/DiaryPage'))
 const StreamingPage = lazy(() => import('./pages/StreamingPage'))
 const StreamingPlayerPage = lazy(() => import('./pages/StreamingPlayerPage'))
 const NegozioPage = lazy(() => import('./pages/NegozioPage'))
+const SalutePage = lazy(() => import('./pages/SalutePage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const UpcomingPage = lazy(() => import('./pages/UpcomingPage'))
 const DaRecuperare = lazy(() => import('./pages/DaRecuperare'))
@@ -144,6 +145,15 @@ export default function App() {
           }
         />
         <Route path="streaming/negozio" element={<Navigate to="/streaming/cineteca" replace />} />
+        {/* La salute della videoteca: cosa non va nei file (vedi SalutePage). */}
+        <Route
+          path="streaming/salute"
+          element={
+            <RequireAuth>
+              <SalutePage />
+            </RequireAuth>
+          }
+        />
         <Route
           path="streaming/:fileId"
           element={

@@ -28,6 +28,8 @@ import VistaVideoteca from '../components/VistaVideoteca'
 import PiantaDallAlto from '../components/PiantaDallAlto'
 import Modal from '../components/Modal'
 import { usePrendiDallaCineteca } from '../lib/usePrendiDallaCineteca'
+import { useStagioniSerie } from '../lib/useStagioniSerie'
+import { buchiDelleSerie, idSerieTmdb } from '../lib/stagioniTmdb'
 import { dimenticaRitorno, leggiRitorno, salvaRitorno } from '../lib/viaggioCineteca'
 import ScegliCartella from '../components/ScegliCartella'
 import { EmptyState, Loader } from '../components/States'
@@ -96,6 +98,9 @@ export default function NegozioPage() {
     () => custodieDaVideoteca(composta, archivio, persone).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
     [composta, archivio, persone, sottogeneri],
   )
+  // Gli episodi usciti che mancano nella cartella, serie per serie.
+  const stagioniTmdb = useStagioniSerie(useMemo(() => idSerieTmdb(composta.serieGruppi), [composta]))
+  const buchi = useMemo(() => buchiDelleSerie(composta.serieGruppi, stagioniTmdb), [composta, stagioniTmdb])
   const schede = useMemo(() => schedeNegozio(custodie, schedeCategorie(video).map((c) => c.nome)), [custodie, video])
   // Una scheda che non c'è più (cartella rinominata) vale «tutto».
   const schedaValida = scheda !== null && schede.some((c) => c.nome === scheda) ? scheda : null
@@ -373,6 +378,7 @@ export default function NegozioPage() {
       {presa && (
         <CustodiaAperta
           custodia={presa}
+          buchi={buchi.get(presa.id)}
           generi={presa.generi.flatMap((g) => nomiGeneri.get(g) ?? []).slice(0, 3)}
           onChiudi={() => setPresa(null)}
           onGuarda={(d) => {

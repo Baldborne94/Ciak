@@ -145,6 +145,7 @@ describe('soloRiproducibili', () => {
     ])
     expect(esito.visibili.map((x) => x.name)).toEqual(['Song.of.the.Sea.mp4', 'Clip.webm', 'Telefono.M4V'])
     expect(esito.nascosti).toBe(2)
+    expect(esito.fuori.map((x) => x.name)).toEqual(['The.Secret.of.Kells.mkv', 'Vecchio.avi'])
   })
 
   it('gli MKV del server di casa restano: li converte Jellyfin', () => {

@@ -36,11 +36,14 @@ export interface VideoFile {
 // si contano, così la pagina lo dice invece di farli sparire in silenzio.
 const RIPRODUCIBILI = /\.(mp4|m4v|webm)$/i
 
-export function soloRiproducibili(video: VideoFile[]): { visibili: VideoFile[]; nascosti: number } {
+export function soloRiproducibili(video: VideoFile[]): { visibili: VideoFile[]; nascosti: number; fuori: VideoFile[] } {
   // Quelli del server di casa (id «jf-») li converte Jellyfin al volo: si
   // vedono tutti, MKV compresi.
-  const visibili = video.filter((v) => v.id.startsWith('jf-') || RIPRODUCIBILI.test(v.name))
-  return { visibili, nascosti: video.length - visibili.length }
+  const si = (v: VideoFile) => v.id.startsWith('jf-') || RIPRODUCIBILI.test(v.name)
+  const visibili = video.filter(si)
+  // Quali sono, per la pagina «Salute della videoteca»: lì si dice da convertire.
+  const fuori = video.filter((v) => !si(v))
+  return { visibili, nascosti: fuori.length, fuori }
 }
 
 // Gli extra dei film: featurette, trailer, interviste, dietro le quinte, scene

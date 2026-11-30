@@ -2,6 +2,7 @@ import { CARTELLA_CIAK, type VideoFile } from './fileVideo'
 import { stagioneDaCartella } from './sottotitoli'
 import { cartellaDaChiudere, pianoCancellazione } from './pianoCancellazione'
 import { idLocale, registraFilmAperto, type FilmAperto } from './filmLocali'
+import { BYTE_INTESTAZIONE, intestazioneVuota, italianoAccanto, type EsameFile } from './esameFile'
 
 // La videoteca da una cartella del PC (E:\Ciak): la si sceglie una volta, e
 // Ciak la legge come una videoteca — schede, serie, stagioni, episodio dopo,
@@ -356,6 +357,42 @@ export async function fileDallaCartella(id: string): Promise<FilmAperto | null> 
   s = await pronta()
   const nuovo = new Map(s.indice).get(id)
   return nuovo ? apriDaPercorso(s, id, nuovo) : null
+}
+
+// ── Il controllo dei file ──────────────────────────────────────────────────
+
+// Per la pagina «Salute della videoteca»: ogni video della cartella, rotto se
+// comincia con byte tutti a zero, e se ha un sottotitolo italiano accanto (le
+// stesse regole del lettore). Si leggono solo i primi byte di ogni file.
+export async function esaminaCartella(): Promise<EsameFile[]> {
+  if (!cartellaCollegata()) return []
+  // Per cartella: i video e i nomi dei file che hanno accanto.
+  const cartelle = new Map<string, { video: File[]; nomi: string[] }>()
+  const metti = (dir: string, f: File) => {
+    const c = cartelle.get(dir) ?? { video: [], nomi: [] }
+    c.nomi.push(f.name)
+    if (ESTENSIONE_VIDEO.test(f.name)) c.video.push(f)
+    cartelle.set(dir, c)
+  }
+  if (cartellaScelta()) {
+    if (!scelta) throw daRiscegliere()
+    for (const { vicini, percorso } of scelta.file.values()) {
+      const dir = percorso.slice(0, -1).join('/')
+      if (cartelle.has(dir)) continue
+      for (const f of vicini) metti(dir, f)
+    }
+  } else {
+    const s = await pronta()
+    for await (const { percorso, file } of visita(s.cartella, [])) metti(percorso.slice(0, -1).join('/'), await file.getFile())
+  }
+  const esami: EsameFile[] = []
+  for (const { video, nomi } of cartelle.values()) {
+    for (const f of video) {
+      const inizio = new Uint8Array(await f.slice(0, BYTE_INTESTAZIONE).arrayBuffer())
+      esami.push({ id: idLocale(f), rotto: intestazioneVuota(inizio), italiano: italianoAccanto(f.name, nomi) })
+    }
+  }
+  return esami
 }
 
 // ── Cancellare dal disco ───────────────────────────────────────────────────

@@ -84,6 +84,8 @@ const DETTAGLI: Record<string, Record<string, unknown>> = {
     first_air_date: '2024-02-27',
     genres: [{ id: 18, name: 'Dramma' }],
     seasons: [{ season_number: 1, episode_count: 10, name: 'Stagione 1' }],
+    // Dei dieci annunciati ne sono usciti tre: nella cartella ci sono i primi due.
+    last_episode_to_air: { season_number: 1, episode_number: 3 },
     number_of_seasons: 1,
   },
 }
@@ -222,6 +224,8 @@ test('una serie è una custodia sola, e sul disco c’è l’episodio da cui con
 
   const custodia = page.getByRole('dialog', { name: /Sh.gun/ })
   await expect(custodia.getByText('Sul disco: S1E2')).toBeVisible()
+  // Il terzo episodio è uscito ma nella cartella non c'è; gli altri sette non sono ancora usciti.
+  await expect(custodia.getByRole('list', { name: 'Episodi mancanti' })).toHaveText(/Stagione 1: manca l'ep\. 3$/)
   await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
   // Aperta la custodia il focus è sul disco: basta Invio.
   await expect(custodia.getByRole('button', { name: /Guarda «Sh.gun» · S1E2/ })).toBeFocused()

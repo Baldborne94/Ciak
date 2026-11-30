@@ -226,6 +226,23 @@ Due guardie automatiche, oltre ai test veri e propri:
   custodia in mano. «🗺️ Pianta» apre la sala vista dall'alto
   (`PiantaDallAlto`, HTML posizionato: i reparti sono pulsanti) con dove si è,
   letto con una destinazione che lascia dove si è (la posa vive in una ref).
+- La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
+  «🩺 Salute» dell'elenco) dice cosa non va nei file e cosa fare, invece di
+  scoprirlo un film alla volta: file rotti (della cartella si leggono i primi
+  `BYTE_INTESTAZIONE` byte, e soli zeri vuol dire scaricato a metà; del server
+  di casa, nessuna traccia video in `Items?Fields=MediaStreams`: `esaminaCartella`,
+  `esaminaCasa`, `esameFile.ts`), formati che il browser non apre
+  (`soloRiproducibili().fuori`), titoli da riconoscere (col «Riconosci»
+  dell'elenco), doppioni dello stesso film o episodio (chiave composta),
+  video senza sottotitoli italiani (accanto con le regole del lettore,
+  dentro il file per Jellyfin, o salvati in Ciak: «non si sa» non conta) ed
+  episodi mancanti. Le regole sono pure in `saluteVideoteca.ts`. Gli
+  **episodi mancanti** contano solo quelli già andati in onda
+  (`tmdb/stagioni.ts`: fino a `last_episode_to_air`; TMDB elenca anche gli
+  annunciati, e la videoteca li dava per mancanti prima che esistessero):
+  `useStagioniSerie` li chiede per tutte le serie (tre alla volta, una
+  richiesta leggera, cache `ciak:stagioni-tmdb:v2` di una settimana) e
+  `buchiDelleSerie` li porta anche nella custodia aperta della Cineteca.
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che

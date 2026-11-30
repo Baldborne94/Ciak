@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { logFailure } from '../lib/logFailure'
@@ -308,6 +308,11 @@ export default function StreamingPage() {
         subtitle="Film, serie, anime e cartoni della cartella collegata del PC, quelli che apri dal dispositivo e quelli salvati in Ciak, col lettore di Ciak."
       >
         {video.length > 0 && <VistaVideoteca attuale="elenco" />}
+        {collegato && (
+          <Link to="/streaming/salute" className="btn-ghost" title="File rotti, doppioni, sottotitoli ed episodi mancanti">
+            🩺 Salute
+          </Link>
+        )}
         {collegato && (
           <div className="flex flex-wrap items-start gap-2">
             {elenco.cartellaDaRiaprire && (
