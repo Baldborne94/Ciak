@@ -18,6 +18,8 @@ const A = 256
 const ATTESA_DISCO = 650
 // Lo spessore della custodia: il retro sta dietro la copertina di tanto.
 const SPESSORE = 12
+// Girata la si avvicina: il retro è scritto piccolo, come quello vero.
+const DA_VICINO = 1.35
 
 function menoMovimento(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -81,7 +83,9 @@ export default function CustodiaAperta({
   return (
     <Modal title={c.titolo} onClose={onChiudi} largo>
       <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-        <div className="shrink-0" style={{ width: 2 * L, height: A + 16, perspective: 1200 }}>
+        {/* Girata, la custodia cresce verso il basso e lo spazio con lei: crescendo
+            dal centro usciva dalla finestra e copriva il titolo. */}
+        <div className="shrink-0 transition-[height] duration-700 ease-in-out motion-reduce:transition-none" style={{ width: 2 * L, height: (girata ? A * DA_VICINO : A) + 16, perspective: 1200 }}>
           {/* Arriva in mano dallo scaffale (vedi .custodia-presa in index.css). */}
           <div className="custodia-presa">
             <div
@@ -90,8 +94,8 @@ export default function CustodiaAperta({
                 width: L,
                 height: A,
                 transformStyle: 'preserve-3d',
-                // Girata, la si avvicina un po': il retro è scritto piccolo.
-                transform: `translateX(${aperta ? L : L / 2}px) rotateY(${girata ? 180 : 0}deg) scale(${girata ? 1.25 : 1})`,
+                transformOrigin: '50% 0',
+                transform: `translateX(${aperta ? L : L / 2}px) rotateY(${girata ? 180 : 0}deg) scale(${girata ? DA_VICINO : 1})`,
               }}
             >
               {/* Il dorso, sul cardine, girato verso fuori: col titolo, come sullo scaffale di casa. */}
