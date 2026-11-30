@@ -75,3 +75,13 @@ export function senzaItaliano(video: VideoFile[], esami: Map<string, EsameFile>,
   }
   return [...gruppi.values()].filter((g) => g.file.length > 0).sort((a, b) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true }))
 }
+
+// Quanto pesa ciò che si è trovato: un file rotto non si guarda (rosso), un
+// sottotitolo mancante si rimedia (ambra), lo spazio da liberare è solo
+// un'occasione (neutro). Gli stessi colori nel riepilogo in cima.
+export type Tono = 'grave' | 'avviso' | 'occasione'
+export const COLORE_TONO: Record<Tono, string> = {
+  grave: 'bg-red-500/20 text-red-300',
+  avviso: 'bg-amber-500/20 text-amber-300',
+  occasione: 'bg-sky-500/20 text-sky-300',
+}
