@@ -9,6 +9,10 @@ import { getRetroCustodia } from '../lib/tmdb'
 // Il retro si chiede al catalogo: qui una risposta finta, il resto di tmdb vero.
 vi.mock('../lib/tmdb', async (originale) => ({
   ...(await originale<typeof import('../lib/tmdb')>()),
+  // Gli episodi di una stagione, per il libretto del suo disco.
+  getSeason: vi.fn(async (_tv: number, n: number) =>
+    ['L’arrivo', 'La battaglia', 'Il ritorno'].map((name, i) => ({ id: n * 100 + i, episodeNumber: i + 1, name, overview: 'Spoiler!', airDate: null, runtime: 50, voteAverage: 0, stillPath: null })),
+  ),
   getRetroCustodia: vi.fn(async () => ({ trama: 'Nello spazio nessuno può sentirti urlare.', slogan: 'Il nono passeggero', immagine: '/nostromo.jpg', durata: 117, trailer: 'LjLamj-b0I8' })),
   // La saga di Alien: tre film usciti e uno annunciato.
   getCollection: vi.fn(async () => ({
@@ -160,7 +164,7 @@ describe('CustodiaAperta', () => {
     expect(onGuarda).toHaveBeenCalledTimes(1)
   })
 
-  it('una serie con più stagioni ha un disco per stagione: quello da vedere è segnato, e si può prendere un’altra stagione', async () => {
+  it('una serie con più stagioni ha un disco per stagione: il primo clic lo sceglie e il libretto ne mostra gli episodi, il secondo lo guarda', async () => {
     const d = (videoId: string, stagione: number, episodio: string, stato: Disco['stato']): Disco => ({
       videoId,
       file: `${videoId}.mkv`,
@@ -173,7 +177,7 @@ describe('CustodiaAperta', () => {
       stagione,
     })
     const dischi = [d('t11', 1, 'S1E1', 'visto'), d('t23', 2, 'S2E3', 'riprendi'), d('t31', 3, 'S3E1', 'nuovo')]
-    const { onGuarda } = prendi(custodia({ id: 'tv-63333', titolo: 'The Last Kingdom', anno: '2015', tipo: 'serie', dischi, disco: dischi[1] }))
+    const { onGuarda } = prendi(custodia({ id: 'tv-63333', titolo: 'The Last Kingdom', anno: '2015', tipo: 'serie', dischi, disco: dischi[1], chiavi: ['tv-63333'] }))
     const finestra = screen.getByRole('dialog', { name: 'The Last Kingdom' })
     expect(finestra).toHaveTextContent('Serie · 3 stagioni · 2015')
     expect(within(finestra).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
@@ -183,14 +187,32 @@ describe('CustodiaAperta', () => {
     ])
 
     await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco della stagione da guardare.')
-    // Il focus va sul disco da cui continuare: Invio, e si riprende.
-    const daVedere = screen.getByRole('button', { name: '▶ Riprendi «The Last Kingdom» · S2E3' })
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco di una stagione per vederne gli episodi, di nuovo per guardarla.')
+    // Il focus va sul disco da cui continuare, segnato.
+    const daVedere = screen.getByRole('button', { name: 'Scegli il disco «Stagione 2»' })
     expect(daVedere).toHaveFocus()
     expect(daVedere).toHaveAttribute('data-da-vedere')
-    // Ma si può prendere la terza stagione.
+    // Si prende la terza stagione: nel libretto i suoi episodi, il prossimo segnato, senza trame.
+    await userEvent.click(screen.getByRole('button', { name: 'Scegli il disco «Stagione 3»' }))
+    expect(onGuarda).not.toHaveBeenCalled()
+    const stagione = screen.getByRole('region', { name: 'Disco 3: Stagione 3' })
+    expect(stagione).toHaveTextContent('Disco 3 di 3 · da qui: S3E1')
+    const elenco = await within(stagione).findByRole('list', { name: 'Episodi della stagione' })
+    expect(within(elenco).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. L’arrivo', '2. La battaglia', '3. Il ritorno'])
+    expect(within(elenco).getAllByRole('listitem')[0]).toHaveAttribute('aria-current', 'true')
+    expect(stagione).not.toHaveTextContent('Spoiler!')
+    // Il secondo clic la guarda.
     await userEvent.click(screen.getByRole('button', { name: '▶ Guarda «The Last Kingdom» · S3E1' }))
     await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[2]))
+  })
+
+  it('il disco di una stagione si sceglie anche dal libretto, e si torna a tutte le stagioni', async () => {
+    const dischi = [1, 2].map((n): Disco => ({ videoId: `s${n}`, file: `s${n}.mkv`, titoloLettore: 'X', titolo: 'Dark', anno: '2017', episodio: `S${n}E1`, stato: 'nuovo', poster: null, stagione: n }))
+    prendi(custodia({ titolo: 'Dark', tipo: 'serie', dischi, disco: dischi[0], chiavi: ['tv-70523'] }))
+    await userEvent.click(within(screen.getByRole('list', { name: 'Stagioni della serie' })).getByRole('button', { name: /Stagione 2/ }))
+    expect(await screen.findByRole('list', { name: 'Episodi della stagione' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '← Tutte le stagioni' }))
+    expect(screen.getByRole('list', { name: 'Stagioni della serie' })).toBeInTheDocument()
   })
 
   it('senza locandina la custodia porta il titolo', () => {

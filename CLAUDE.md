@@ -178,12 +178,18 @@ Due guardie automatiche, oltre ai test veri e propri:
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
   Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia
-  arriva in mano dallo scaffale (`.custodia-presa`), si apre, e il disco fa
-  partire il lettore; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
+  arriva in mano dallo scaffale (`.custodia-presa`) e si apre come un
+  Blu-ray (135 × 171): a sinistra la vaschetta coi dischi, a destra il
+  libretto con le informazioni (`CustodiaAperta`), e il disco fa partire il
+  lettore. I dischi stanno in un pannello piatto sopra il coperchio aperto, non
+  sulla sua faccia girata in 3D: lì il browser sbagliava il bersaglio del clic; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
   poi la fa tornare indietro (`.custodia-riposta`), senza farla sparire di
   colpo. In un cofanetto il primo clic su un disco lo **sceglie**: accanto
   (`DiscoScelto`) e sul retro ci sono trama, slogan, crediti e trailer di quel
-  film (`useRetroDi` con `Disco.chiave`), e il secondo clic lo guarda. La si
+  film (`useRetroDi` con `Disco.chiave`), e il secondo clic lo guarda. Lo
+  stesso per una serie con più stagioni, un disco per stagione: scelto, il
+  libretto mostra la stagione, da dove si riprende e gli episodi coi titoli,
+  il prossimo segnato e senza trame (`StagioneScelta`, `useEpisodiStagione`). La si
   può girare, e sul retro, come su un Blu-ray, ci
   sono trama, slogan, un fotogramma, durata e crediti (`RetroCustodia`,
   `useRetroCustodia`: chiesti a TMDB con `getRetroCustodia` solo quando la si
