@@ -82,6 +82,10 @@ export interface Custodia {
   // episodio): il commesso lo fa stare nel tempo che si ha. Assente finché
   // il catalogo non l'ha detto.
   durata?: number | null
+  // Per la maratona del commesso: di una serie quanti episodi restano da
+  // vedere, di un cofanetto quanto dura ogni suo film (come i dischi).
+  rimasti?: number
+  durate?: (number | null)[]
 }
 
 // Iniziato e non finito, con la stessa soglia della riga del film.
@@ -227,6 +231,7 @@ export function custodieDaVideoteca(
         disco: { ...disco, stato: suoi.every((c) => c.disco.stato === 'visto') ? 'visto' : disco.stato },
         dischi: suoi.map((c) => c.disco),
         durata: suoi.find((c) => c.disco === disco)?.durata ?? null,
+        durate: suoi.map((c) => c.durata ?? null),
         // Una saga di TMDB (`saga-8091`): quelle fatte a mano o dalla cartella non hanno un elenco da confrontare.
         ...(/^saga-(\d+)$/.test(g.saga.chiave) && !g.saga.listaId && !g.saga.daCartella ? { saga: { id: Number(g.saga.chiave.slice(5)), nome: g.saga.name } } : {}),
         // Un film del cofanetto lasciato a metà: il cofanetto è in corso.
@@ -262,6 +267,7 @@ export function custodieDaVideoteca(
         disco,
         dischi,
         durata: persone.get(g.tmdb)?.durata ?? null,
+        rimasti: g.episodi.filter((e) => !episodioConcluso(e)).length,
         // Cominciata (un episodio visto o lasciato a metà) e non finita.
         ...(disco.stato !== 'visto' && g.episodi.some((e) => episodioConcluso(e) || episodioIniziato(e))
           ? { inCorso: g.episodi.map((e) => e.guardato ?? '').sort().pop() }

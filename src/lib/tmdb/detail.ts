@@ -1,7 +1,7 @@
 import { ricordaVoto } from '../votiFreschi'
 import { PAROLE_SOTTOGENERI } from '../subgenres'
 import { tmdbFetch } from './client'
-import { normalise, countryName, type RawMedia, type RawDetail, type RawEpisode, type RawVideo, type RawProvider, type RawPerson } from './raw'
+import { normalise, countryName, scegliTrailer, type RawMedia, type RawDetail, type RawEpisode, type RawProvider, type RawPerson } from './raw'
 import { patchReadableTitles, fallbackReadableTitle, isReadableTitle, readablePersonName } from './titles'
 import { readableCompanyName } from './companies'
 import type { CastMember, Company, CountryProviders, CrewMember, Episode, MediaDetail, MediaItem, Provider, TitleFacts, TmdbType } from '../types'
@@ -241,22 +241,7 @@ export async function getDetail(
 
   const recommendations = buildRecommendations(raw, type)
 
-  // Il trailer da mostrare, scelto fra i video che TMDB associa a QUESTO titolo.
-  // I video sono contributi degli utenti e capita che qualcuno carichi la chiave
-  // sbagliata: non possiamo saperlo con certezza, ma preferire un ufficiale
-  // nella lingua giusta riduce le probabilità di pescare una voce raffazzonata.
-  const videos = (raw.videos?.results ?? []).filter((v) => v.site === 'YouTube')
-  const piuRecente = (a: RawVideo, b: RawVideo) =>
-    (b.published_at ?? '').localeCompare(a.published_at ?? '')
-  const scegli = (pred: (v: RawVideo) => boolean) =>
-    videos.filter(pred).sort(piuRecente)[0]
-
-  const trailer =
-    scegli((v) => v.type === 'Trailer' && !!v.official && v.iso_639_1 === 'it') ??
-    scegli((v) => v.type === 'Trailer' && !!v.official) ??
-    scegli((v) => v.type === 'Trailer') ??
-    scegli((v) => v.type === 'Teaser') ??
-    videos[0]
+  const trailerKey = scegliTrailer(raw.videos?.results ?? [])
 
   // Where to watch — all countries TMDB has data for, IT first.
   const mapProviders = (list?: RawProvider[]): Provider[] =>
@@ -311,7 +296,7 @@ export async function getDetail(
     directors: directorsRaw
       .filter((d, i, arr) => arr.findIndex((x) => x.id === d.id) === i)
       .map(readableName),
-    trailerKey: trailer?.key ?? null,
+    trailerKey,
     watchProviders,
     watchProvidersByCountry,
     collection: raw.belongs_to_collection

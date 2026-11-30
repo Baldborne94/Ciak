@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cronAuthError, dataDaSalvare, dataDaTmdb } from './check-releases'
+import { cronAuthError, dataDaSalvare, dataDaTmdb, episodiDaAvvisare } from './check-releases'
 
 // Questo endpoint scrive nel database con la chiave service_role (aggira la
 // RLS) e manda notifiche a tutti gli utenti. L'autorizzazione è l'unica cosa
@@ -65,3 +65,29 @@ describe('le date degli avvisi si rileggono da TMDB', () => {
     expect(dataDaSalvare('2026-12-18', null)).toBeNull()
   })
 })
+
+describe('episodiDaAvvisare', () => {
+  const IERI = '2026-11-29'
+  const riga = (user_id: string, tmdb_id: number, stagione: number | null, episodio: number | null, titolo = 'Shōgun') => ({ user_id, tmdb_id, stagione, episodio, titolo })
+  const righe = [riga('ale', 126308, 1, 1), riga('ale', 126308, 1, 2), riga('ale', 87108, 1, 5, 'Chernobyl'), riga('bea', 126308, 1, 3)]
+
+  it('l’episodio uscito ieri che nella videoteca non c’è, per chi ha la serie, col suo nome', () => {
+    const ultimi = new Map([[126308, { season_number: 1, episode_number: 3, air_date: IERI, name: 'Domani è un altro giorno' }]])
+    // Bea ce l'ha già, Ale no.
+    expect(episodiDaAvvisare(righe, ultimi, IERI)).toEqual([{ user_id: 'ale', tmdb_id: 126308, titolo: 'Shōgun', sigla: 'S1E3', nome: 'Domani è un altro giorno' }])
+  })
+
+  it('uscito un altro giorno non si avvisa (si avvisa una volta sola); gli speciali neanche', () => {
+    expect(episodiDaAvvisare(righe, new Map([[126308, { season_number: 1, episode_number: 3, air_date: '2026-11-20' }]]), IERI)).toEqual([])
+    expect(episodiDaAvvisare(righe, new Map([[126308, { season_number: 0, episode_number: 9, air_date: IERI }]]), IERI)).toEqual([])
+  })
+
+  it('una stagione nuova conta come episodio nuovo; una serie finita da tempo no', () => {
+    const ultimi = new Map([
+      [126308, { season_number: 2, episode_number: 1, air_date: IERI }],
+      [87108, { season_number: 1, episode_number: 5, air_date: IERI }],
+    ])
+    expect(episodiDaAvvisare(righe, ultimi, IERI).map((e) => `${e.user_id} ${e.sigla}`)).toEqual(['ale S2E1', 'bea S2E1'])
+  })
+})
+

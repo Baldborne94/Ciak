@@ -26,10 +26,12 @@ export default function CommessoNegozio({
 }) {
   const [minuti, setMinuti] = usePersistedState<number | null>('ciak:commesso-tempo', 120)
   const [umore, setUmore] = usePersistedState<Umore | null>('ciak:commesso-umore', null)
+  // Più episodi di fila, o più film di una saga (vedi maratonaDi).
+  const [maratona, setMaratona] = usePersistedState('ciak:commesso-maratona', false)
   const [giro, setGiro] = useState(0)
   const pesi = useMemo(() => pesiGeneri(titoli), [titoli])
   const giorno = new Date().toISOString().slice(0, 10)
-  const proposte = useMemo(() => consiglia(custodie, { minuti, umore }, pesi, { nomiGeneri, giorno }), [custodie, minuti, umore, pesi, nomiGeneri, giorno])
+  const proposte = useMemo(() => consiglia(custodie, { minuti, umore, maratona }, pesi, { nomiGeneri, giorno }), [custodie, minuti, umore, maratona, pesi, nomiGeneri, giorno])
   const inizio = proposte.length > PER_VOLTA ? (giro * PER_VOLTA) % proposte.length : 0
   const mostrate = proposte.slice(inizio, inizio + PER_VOLTA)
   const tempo = TEMPI.find((t) => t.minuti === minuti)?.label.toLowerCase() ?? ''
@@ -63,11 +65,25 @@ export default function CommessoNegozio({
         </div>
       </fieldset>
 
+      <fieldset>
+        <legend className="mb-2 text-sm text-zinc-400">Quanto?</legend>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={!maratona} className={chip(!maratona)} onClick={() => (setMaratona(false), setGiro(0))}>
+            Una cosa sola
+          </button>
+          <button type="button" aria-pressed={maratona} className={chip(maratona)} onClick={() => (setMaratona(true), setGiro(0))}>
+            🍿 Maratona
+          </button>
+        </div>
+      </fieldset>
+
       {mostrate.length === 0 ? (
         <p role="status" className="text-sm text-zinc-400">
-          {minuti !== null
-            ? `Fra i titoli che non hai visto non ne trovo che stiano in ${tempo}${umore ? ' con questa voglia' : ''}: prova con più tempo${umore ? ' o un’altra voglia' : ''}.`
-            : 'Fra i titoli sugli scaffali non ne trovo da vedere con questa voglia: prova con un’altra.'}
+          {maratona
+            ? `Per una maratona servono almeno due episodi di una serie, o due film di una saga, che stiano ${minuti !== null ? `in ${tempo}` : 'nella serata'}: prova con più tempo, o una cosa sola.`
+            : minuti !== null
+              ? `Fra i titoli che non hai visto non ne trovo che stiano in ${tempo}${umore ? ' con questa voglia' : ''}: prova con più tempo${umore ? ' o un’altra voglia' : ''}.`
+              : 'Fra i titoli sugli scaffali non ne trovo da vedere con questa voglia: prova con un’altra.'}
         </p>
       ) : (
         <ul aria-label="Le proposte del commesso" className="space-y-3">

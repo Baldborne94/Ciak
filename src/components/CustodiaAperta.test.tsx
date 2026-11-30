@@ -9,7 +9,7 @@ import { getRetroCustodia } from '../lib/tmdb'
 // Il retro si chiede al catalogo: qui una risposta finta, il resto di tmdb vero.
 vi.mock('../lib/tmdb', async (originale) => ({
   ...(await originale<typeof import('../lib/tmdb')>()),
-  getRetroCustodia: vi.fn(async () => ({ trama: 'Nello spazio nessuno può sentirti urlare.', slogan: 'Il nono passeggero', immagine: '/nostromo.jpg', durata: 117 })),
+  getRetroCustodia: vi.fn(async () => ({ trama: 'Nello spazio nessuno può sentirti urlare.', slogan: 'Il nono passeggero', immagine: '/nostromo.jpg', durata: 117, trailer: 'LjLamj-b0I8' })),
   // La saga di Alien: tre film usciti e uno annunciato.
   getCollection: vi.fn(async () => ({
     id: 8091,
@@ -297,6 +297,16 @@ describe('CustodiaAperta', () => {
   it('senza saga non chiede niente al catalogo e non dice niente', () => {
     prendi()
     expect(screen.queryByRole('list', { name: 'Film della saga che mancano' })).toBeNull()
+  })
+
+  it('dal retro il trailer si guarda accanto alla custodia, e si chiude', async () => {
+    prendi(custodia({ chiavi: ['movie-348'] }))
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    await userEvent.click(await screen.findByRole('button', { name: '▶ Trailer' }))
+    const video = screen.getByTitle('Trailer di Alien')
+    expect(video.getAttribute('src')).toContain('youtube.com/embed/LjLamj-b0I8')
+    await userEvent.click(screen.getByRole('button', { name: '✕ Chiudi il trailer' }))
+    expect(screen.queryByTitle('Trailer di Alien')).toBeNull()
   })
 })
 

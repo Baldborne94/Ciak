@@ -261,7 +261,12 @@ Due guardie automatiche, oltre ai test veri e propri:
   visto: sta nel tempo che si ha (`Custodia.durata`, dai fatti del titolo in
   cache), nella voglia (generi di TMDB per umore), prima ciò che si è
   cominciato e poi i gusti dell'archivio (`pesiGeneri`), e dice perché;
-  «Portamela» porta allo scaffale con la custodia in mano. La testata della
+  «Portamela» porta allo scaffale con la custodia in mano. Con «🍿 Maratona»
+  propone più episodi di fila (`Custodia.rimasti`) o più film di un cofanetto
+  (`Custodia.durate`) che stanno nel tempo (`maratonaDi`), almeno due. Il
+  retro della custodia ha anche il trailer (`getRetroCustodia` chiede i video
+  nella stessa richiesta; `scegliTrailer` in `tmdb/raw.ts` è la scelta della
+  scheda del titolo), che si guarda accanto alla custodia. La testata della
   Cineteca sta su una riga a 1280 pixel (lo controlla un E2E): un pulsante
   nuovo ci entra solo come icona sotto i 1536.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
@@ -287,7 +292,14 @@ Due guardie automatiche, oltre ai test veri e propri:
   annunciati, e la videoteca li dava per mancanti prima che esistessero):
   `useStagioniSerie` li chiede per tutte le serie (tre alla volta, una
   richiesta leggera, cache `ciak:stagioni-tmdb:v2` di una settimana) e
-  `buchiDelleSerie` li porta anche nella custodia aperta della Cineteca.
+  `buchiDelleSerie` li porta anche nella custodia aperta della Cineteca. Il
+  cron quotidiano delle uscite (`api/check-releases.ts`) avvisa anche degli
+  **episodi nuovi**: per ogni serie riconosciuta della videoteca
+  (`user_streaming`) chiede a TMDB l'ultimo episodio andato in onda, e se è
+  uscito ieri e nella videoteca non c'è manda la notifica
+  (`episodiDaAvvisare`). Solo ieri: il cron gira una volta al giorno, così
+  ogni episodio si avvisa una volta senza tabelle per ricordarlo. Fra i
+  doppioni la versione migliore va in cima (`pesoQualita`).
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che

@@ -61,6 +61,8 @@ export default function CustodiaAperta({
   // non deve sparire a metà giro).
   const [retroVisto, setRetroVisto] = useState(false)
   const retro = useRetroCustodia(c, girata)
+  // Il trailer, dal retro: si guarda accanto alla custodia.
+  const [trailer, setTrailer] = useState<string | null>(null)
   // Il disco che sta entrando nel lettore.
   const [parte, setParte] = useState<string | null>(null)
   const timer = useRef<number | null>(null)
@@ -138,7 +140,7 @@ export default function CustodiaAperta({
                 className="absolute inset-0"
                 style={{ transform: `translateZ(-${SPESSORE}px) rotateY(180deg)`, backfaceVisibility: 'hidden' }}
               >
-                {retroVisto && <RetroCustodia custodia={c} generi={generi} retro={retro} />}
+                {retroVisto && <RetroCustodia custodia={c} generi={generi} retro={retro} onTrailer={setTrailer} />}
               </section>
               {/* Dentro: la vaschetta coi dischi. */}
               <div
@@ -313,6 +315,16 @@ export default function CustodiaAperta({
                 </li>
               ))}
             </ul>
+          )}
+          {trailer && (
+            <div className="space-y-1">
+              <div className="aspect-video w-full overflow-hidden rounded-lg border border-theatre-800 bg-black">
+                <iframe src={`https://www.youtube.com/embed/${trailer}?autoplay=1`} title={`Trailer di ${c.titolo}`} className="h-full w-full" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
+              </div>
+              <button type="button" onClick={() => setTrailer(null)} className="text-xs text-zinc-400 hover:text-projector">
+                ✕ Chiudi il trailer
+              </button>
+            </div>
           )}
           <p role="status" className="text-zinc-500">
             {parte

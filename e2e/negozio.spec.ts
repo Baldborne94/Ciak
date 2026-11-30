@@ -74,7 +74,12 @@ const persone = (regista: string, ...attori: string[]) => ({
 })
 
 const DETTAGLI: Record<string, Record<string, unknown>> = {
-  'movie-348': movieDetail(348, 'Alien', { release_date: '1979-05-25', genres: [{ id: 27, name: 'Horror' }], ...persone('Ridley Scott', 'Sigourney Weaver', 'Tom Skerritt') }),
+  'movie-348': movieDetail(348, 'Alien', {
+    release_date: '1979-05-25',
+    genres: [{ id: 27, name: 'Horror' }],
+    ...persone('Ridley Scott', 'Sigourney Weaver', 'Tom Skerritt'),
+    videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'trailer-alien', official: true, iso_639_1: 'it' }] },
+  }),
   'movie-679': movieDetail(679, 'Aliens', { release_date: '1986-07-18', genres: [{ id: 28, name: 'Azione' }], ...persone('James Cameron', 'Sigourney Weaver', 'Michael Biehn') }),
   'movie-110416': movieDetail(110416, 'La canzone del mare', { original_title: 'Song of the Sea', release_date: '2014-09-06', genres: [{ id: 35, name: 'Commedia' }], ...persone('Tomm Moore', 'David Rawle') }),
   'tv-126308': {
@@ -104,6 +109,10 @@ const scaffali = (page: Page) => page.getByRole('region', { name: /^Reparto / })
 
 // Dove si è e dove si guarda, letto dalla trasformazione della sala.
 const sala = (page: Page) => page.getByTestId('sala').evaluate((el) => (el as HTMLElement).style.transform)
+// Lo stesso senza la prospettiva (il `translateZ` in testa), che segue
+// l'altezza della sala: una riga di stato che compare o sparisce in cima la
+// cambia, e il punto in cui si è resta lo stesso.
+const dove = async (page: Page) => (await sala(page)).replace(/^translateZ\([^)]*\) /, '')
 
 // I legami dei file coi titoli, per tutti i test (chi vuole vedere cosa si
 // salva rimonta il finto Supabase con questi e ne tiene `writes`).
@@ -175,7 +184,7 @@ test('finito il film si torna alla cineteca, davanti allo scaffale da cui si era
   await entra(page)
   await page.getByRole('searchbox', { name: 'Cerca nella cineteca' }).fill('weaver')
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
-  const alloScaffale = await sala(page)
+  const alloScaffale = await dove(page)
   await page.getByRole('region', { name: 'Reparto Horror' }).getByRole('button', { name: 'Alien (1979)' }).click()
   const custodia = page.getByRole('dialog', { name: 'Alien' })
   await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
@@ -185,13 +194,13 @@ test('finito il film si torna alla cineteca, davanti allo scaffale da cui si era
   await page.getByRole('link', { name: '← Torna alla cineteca' }).click()
   await expect(page).toHaveURL(/\/streaming\/cineteca$/)
   await expect(page.getByRole('searchbox', { name: 'Cerca nella cineteca' })).toHaveValue('weaver')
-  await expect.poll(() => sala(page)).toBe(alloScaffale)
+  await expect.poll(() => dove(page)).toBe(alloScaffale)
 
   // Il ritorno vale una volta: rientrando dall'elenco si riparte dall'ingresso.
   await page.getByRole('link', { name: '☰ Elenco' }).click()
   await page.getByRole('navigation', { name: 'Vista della videoteca' }).getByRole('link', { name: '🎞️ Cineteca' }).click()
   await expect(page.getByRole('searchbox', { name: 'Cerca nella cineteca' })).toHaveValue('')
-  await expect.poll(() => sala(page)).not.toBe(alloScaffale)
+  await expect.poll(() => dove(page)).not.toBe(alloScaffale)
 })
 
 test('la custodia presa si gira: sul retro la trama e i dati del film, come su un Blu-ray', async ({ page }) => {
@@ -205,6 +214,13 @@ test('la custodia presa si gira: sul retro la trama e i dati del film, come su u
   await expect(retro).toContainText('Una tagline')
   await expect(retro).toContainText('118 min')
   await expect(retro).toContainText('Regia di Ridley Scott')
+  // Dal retro il trailer, accanto alla custodia (YouTube è finto: il test resta ermetico).
+  await page.route('https://www.youtube.com/**', (route) => route.fulfill({ body: '<html></html>', contentType: 'text/html' }))
+  // Dentro la custodia girata in 3D Playwright non lo trova mai «fermo», ma il
+  // clic gli arriva (è lui sotto il puntatore): lo si fa dall'elemento, come
+  // per la pianta del negozio.
+  await retro.getByRole('button', { name: '▶ Trailer' }).evaluate((b) => (b as HTMLButtonElement).click())
+  await expect(custodia.getByTitle('Trailer di Alien')).toHaveAttribute('src', /youtube\.com\/embed\/trailer-alien/)
   // Girata si ingrandisce per leggerla, ma resta dentro la finestra: crescendo
   // dal centro copriva il titolo in cima.
   await page.waitForTimeout(800)
@@ -611,12 +627,11 @@ test('la pianta vista dall’alto dice dove sei, e un reparto toccato porta lì'
   await expect(mappa.getByRole('img', { name: 'Sei qui' })).toBeVisible()
   // Con la pianta aperta i tasti non fanno camminare.
   // (Si confronta dove si è, non la prospettiva, che segue l'altezza della finestra.)
-  const dove = async () => (await sala(page)).replace(/^translateZ\([^)]*\) /, '')
-  const qui = await dove()
+  const qui = await dove(page)
   await page.keyboard.down('w')
   await page.waitForTimeout(300)
   await page.keyboard.up('w')
-  expect(await dove()).toBe(qui)
+  expect(await dove(page)).toBe(qui)
   await mappa.getByRole('button', { name: 'Vai a Serie TV › Dramma' }).click()
   await expect(mappa).toHaveCount(0)
   await expect.poll(() => sala(page)).not.toBe(prima)
@@ -645,6 +660,11 @@ test('il commesso propone cosa guardare stasera fra ciò che non hai visto, e po
   // Prima ciò che hai lasciato a metà; mai ciò che hai visto.
   await expect(proposte.getByRole('listitem').filter({ hasText: 'Aliens' })).toContainText('L’avevi lasciato a metà')
   await expect(proposte).toContainText('Dura 1 h 58 min')
+  // Una maratona vuole due episodi (o due film di una saga) nel tempo: a Shōgun
+  // resta un episodio solo, e lo dice; poi si torna a una cosa sola.
+  await commesso.getByRole('button', { name: '🍿 Maratona' }).click()
+  await expect(commesso.getByRole('status')).toContainText('Per una maratona servono almeno due episodi')
+  await commesso.getByRole('button', { name: 'Una cosa sola' }).click()
   await proposte.getByRole('button', { name: 'Portami «Aliens»' }).click()
   await expect(commesso).toHaveCount(0)
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Lasciato a metà')).toBeVisible()

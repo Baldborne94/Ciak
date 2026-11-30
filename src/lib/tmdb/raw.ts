@@ -195,3 +195,22 @@ export function normalise(raw: RawMedia, fallbackType?: TmdbType): MediaItem {
 }
 
 // ── Public API ───────────────────────────────────────────────────────────
+
+// Il trailer da mostrare, scelto fra i video che TMDB associa a QUESTO titolo.
+// I video sono contributi degli utenti e capita che qualcuno carichi la chiave
+// sbagliata: non possiamo saperlo con certezza, ma preferire un ufficiale
+// nella lingua giusta riduce le probabilità di pescare una voce raffazzonata.
+// La chiave di YouTube, o null. Lo usano la scheda del titolo e il retro
+// della custodia nella Cineteca.
+export function scegliTrailer(risultati: RawVideo[]): string | null {
+  const videos = risultati.filter((v) => v.site === 'YouTube')
+  const piuRecente = (a: RawVideo, b: RawVideo) => (b.published_at ?? '').localeCompare(a.published_at ?? '')
+  const scegli = (pred: (v: RawVideo) => boolean) => videos.filter(pred).sort(piuRecente)[0]
+  const trailer =
+    scegli((v) => v.type === 'Trailer' && !!v.official && v.iso_639_1 === 'it') ??
+    scegli((v) => v.type === 'Trailer' && !!v.official) ??
+    scegli((v) => v.type === 'Trailer') ??
+    scegli((v) => v.type === 'Teaser') ??
+    videos[0]
+  return trailer?.key ?? null
+}
