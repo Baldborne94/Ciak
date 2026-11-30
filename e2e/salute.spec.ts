@@ -80,7 +80,8 @@ test.beforeEach(async ({ page }) => {
   })
   await mockSupabase(page, {
     user_streaming: [
-      voce('alien', 348, 'Alien'),
+      // Finito a gennaio 2025: da tempo, e non è fra i preferiti.
+      voce('alien', 348, 'Alien', { visto_il: '2025-01-10T21:00:00Z' }),
       voce('aliens', 679, 'Aliens'),
       voce('aliensCopia', 679, 'Aliens'),
       voce('shogun1', 126308, 'Shōgun', { ...serie, episodio: 1 }),
@@ -101,6 +102,14 @@ const sezione = (page: Page, titolo: string) => page.getByRole('region', { name:
 
 test('la salute della videoteca trova file rotti, formati da convertire, doppioni, sottotitoli ed episodi mancanti', async ({ page }) => {
   await apri(page)
+
+  // In cima, il colpo d'occhio: un riquadro per controllo, che porta alla sua sezione.
+  const riepilogo = page.getByRole('navigation', { name: 'Riepilogo della salute' })
+  await expect(riepilogo.getByRole('link', { name: 'File rotti: 1' })).toBeVisible()
+  await expect(riepilogo.getByRole('link', { name: 'Doppioni: 1' })).toBeVisible()
+  await expect(riepilogo.getByRole('link', { name: 'Episodi mancanti: 1' })).toBeVisible()
+  await riepilogo.getByRole('link', { name: 'Episodi mancanti: 1' }).click()
+  await expect(sezione(page, 'Episodi mancanti')).toBeInViewport()
 
   const rotti = sezione(page, 'File rotti')
   await expect(rotti.getByRole('listitem')).toHaveCount(1)
@@ -163,6 +172,24 @@ test('un file da riconoscere si riconosce da qui, e il titolo scelto si salva', 
   await finestra.getByRole('button', { name: /Boh, il film/ }).click()
   await expect(page.getByRole('status').filter({ hasText: '«Boh.mp4» ora è «Boh, il film».' })).toBeVisible()
   await expect(daRiconoscere).not.toContainText('Boh.mp4')
+})
+
+test('fare spazio: propone ciò che hai finito da tempo, col peso, e il periodo si sceglie', async ({ page }) => {
+  // «Da più di due anni» non deve cambiare risposta col giorno in cui gira il test.
+  await page.clock.setFixedTime(new Date('2026-11-30T10:00:00Z'))
+  await apri(page)
+  const spazio = sezione(page, 'Fare spazio sul disco')
+  // Alien, finito a gennaio 2025; Aliens è a metà, Shōgun non è finita: restano.
+  await expect(spazio.getByRole('listitem')).toHaveCount(1)
+  await expect(spazio.getByRole('listitem')).toContainText('Alien')
+  await expect(spazio.getByRole('listitem')).toContainText('visto gennaio 2025')
+  await expect(spazio.getByRole('status')).toHaveText('Potresti liberare 6 MB')
+  // Visto meno di due anni fa: con «due anni» non si propone.
+  await spazio.getByRole('button', { name: 'due anni' }).click()
+  await expect(spazio).toContainText('✓ Niente da togliere')
+  // La scelta si ricorda.
+  await page.reload()
+  await expect(sezione(page, 'Fare spazio sul disco').getByRole('button', { name: 'due anni' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('senza una videoteca collegata dice dove collegarla', async ({ page }) => {

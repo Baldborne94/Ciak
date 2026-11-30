@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { COLORE_TONO, type Tono } from '../lib/saluteVideoteca'
 
 // Un controllo della pagina «Salute della videoteca»: cosa si è guardato,
 // quanti ne ha trovati, e l'elenco con l'azione accanto a ogni voce. Senza
@@ -8,6 +9,8 @@ import { useId, useState, type ReactNode } from 'react'
 const PRIMI = 12
 
 export default function SezioneSalute<T>({
+  id,
+  tono = 'avviso',
   icona,
   titolo,
   spiegazione,
@@ -15,8 +18,12 @@ export default function SezioneSalute<T>({
   voci,
   attesa,
   chiave,
+  sopra,
   children,
 }: {
+  // L'àncora, per il riepilogo in cima alla pagina.
+  id: string
+  tono?: Tono
   icona: string
   titolo: string
   spiegazione: string
@@ -26,18 +33,20 @@ export default function SezioneSalute<T>({
   // Il controllo non ha ancora finito (cosa sta facendo): niente «✓» prima del tempo.
   attesa?: string | null
   chiave: (v: T) => string
+  // Ciò che sta fra la spiegazione e l'elenco: una scelta, un totale.
+  sopra?: ReactNode
   children: (v: T) => ReactNode
 }) {
-  const id = useId()
   const [tutte, setTutte] = useState(false)
   const mostrate = tutte ? voci : voci.slice(0, PRIMI)
   return (
-    <section aria-labelledby={id} className="rounded-xl border border-theatre-800 bg-theatre-900/60 p-4">
-      <h2 id={id} className="flex items-center gap-2 font-display text-xl text-zinc-100">
+    <section id={id} aria-labelledby={`${id}-titolo`} className="scroll-mt-24 rounded-xl border border-theatre-800 bg-theatre-900/60 p-4">
+      <h2 id={`${id}-titolo`} className="flex items-center gap-2 font-display text-xl text-zinc-100">
         <span aria-hidden="true">{icona}</span> {titolo}
-        {voci.length > 0 && <span className="rounded-full bg-amber-500/20 px-2 text-sm text-amber-300">{voci.length}</span>}
+        {voci.length > 0 && <span className={`rounded-full px-2 text-sm ${COLORE_TONO[tono]}`}>{voci.length}</span>}
       </h2>
       <p className="mt-1 text-sm text-zinc-400">{spiegazione}</p>
+      {sopra}
       {voci.length === 0 ? (
         <p className="mt-3 text-sm text-emerald-300" role="status">
           {attesa ?? `✓ ${tuttoBene}`}

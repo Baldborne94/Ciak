@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import SezioneSalute from '../components/SezioneSalute'
+import RiepilogoSalute from '../components/RiepilogoSalute'
 import Modal from '../components/Modal'
 import SceltaTitolo from '../components/SceltaTitolo'
 import ScegliCartella from '../components/ScegliCartella'
@@ -12,6 +13,9 @@ import { useEsameVideoteca } from '../lib/useEsameVideoteca'
 import { useStagioniSerie } from '../lib/useStagioniSerie'
 import { buchiDelleSerie, descriviMancanti, idSerieTmdb } from '../lib/stagioniTmdb'
 import { daRiconoscere, doppioni, nomeDi, rotti, senzaItaliano } from '../lib/saluteVideoteca'
+import { daLiberare, mesiFa } from '../lib/fareSpazio'
+import { listAll } from '../lib/userTitles'
+import { usePersistedState } from '../lib/usePersistedState'
 import { raggruppaSerie } from '../lib/videoteca'
 import { abbinaAMano, voceVuota } from '../lib/riconoscimento'
 import { filmDaCercare } from '../lib/sottotitoli'
@@ -20,7 +24,7 @@ import { eLocale } from '../lib/filmLocali'
 import { dimenticaVideoteca } from '../lib/useVideoteca'
 import { logFailure } from '../lib/logFailure'
 import type { VideoFile } from '../lib/fileVideo'
-import type { MediaItem } from '../lib/types'
+import type { MediaItem, UserTitle } from '../lib/types'
 
 // La salute della videoteca: cosa non va nei file, trovato da Ciak invece che
 // un film alla volta guardando (file scaricati a metà, MKV che il browser non
@@ -29,6 +33,14 @@ import type { MediaItem } from '../lib/types'
 // Le regole stanno in saluteVideoteca.ts, l'esame dei file in esameFile.ts.
 
 const dimensione = (byte: number | null) => (!byte ? '' : byte >= 1024 ** 3 ? `${(byte / 1024 ** 3).toFixed(1)} GB` : `${Math.round(byte / 1024 ** 2)} MB`)
+// Da quanto tempo si è finito qualcosa, per proporlo da togliere.
+const PERIODI = [
+  { mesi: 3, label: '3 mesi' },
+  { mesi: 6, label: '6 mesi' },
+  { mesi: 12, label: 'un anno' },
+  { mesi: 24, label: 'due anni' },
+]
+const quando = (iso: string | null) => (iso ? `visto ${new Date(iso).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}` : 'visto, non si sa quando')
 const dove = (v: VideoFile) => (eLocale(v.id) ? 'cartella del PC' : 'server di casa')
 
 export default function SalutePage() {
@@ -44,8 +56,8 @@ export default function SalutePage() {
   const [cancellando, setCancellando] = useState<string | null>(null)
 
   const serie = useMemo(
-    () => raggruppaSerie(video.map((v) => ({ id: v.id, name: v.name, cartella: v.cartella, serie: v.serie ?? null, voce: archivio.get(v.id) }))).serie,
-    [video, archivio],
+    () => raggruppaSerie(video.map((v) => ({ id: v.id, name: v.name, cartella: v.cartella, serie: v.serie ?? null, voce: archivio.get(v.id) })), elenco.vistiNelDiario).serie,
+    [video, archivio, elenco.vistiNelDiario],
   )
   const idSerie = useMemo(() => idSerieTmdb(serie), [serie])
   const stagioni = useStagioniSerie(idSerie)
@@ -61,27 +73,46 @@ export default function SalutePage() {
   const senzaIt = useMemo(() => senzaItaliano(video.filter((v) => !esami?.get(v.id)?.rotto), esami ?? vuoto, archivio), [video, esami, archivio, vuoto])
   const attesaEsame = !esami || esame.inCorso ? 'Controllo i file…' : null
 
+  // Fare spazio: ciò che hai finito da tempo e non ti è rimasto nel cuore
+  // (preferiti e voti stanno nell'archivio).
+  const [titoli, setTitoli] = useState<UserTitle[] | null>(null)
+  useEffect(() => {
+    if (!user) return
+    listAll(user.id).then(setTitoli, (e: unknown) => {
+      logFailure('Salute della videoteca: archivio per fare spazio')(e)
+      setTitoli([])
+    })
+  }, [user])
+  const [mesi, setMesi] = usePersistedState('ciak:salute-mesi', 6)
+  const liberabili = useMemo(
+    () => (titoli ? daLiberare({ video: video.filter((v) => !esami?.get(v.id)?.rotto), archivio, serie, titoli, prima: mesiFa(mesi) }) : []),
+    [titoli, video, esami, archivio, serie, mesi],
+  )
+  const daLiberareTotale = liberabili.reduce((n, l) => n + l.byte, 0)
+
   // Un file cancellato dal disco non si recupera: lo si chiede, e lo si dice.
-  async function cancella(v: VideoFile) {
-    if (!eLocale(v.id)) {
-      setMessaggio(`«${v.name}» sta sul server di casa: si cancella dal PC (Esplora file), poi torna qui.`)
+  // Più file insieme: una serie intera, o le copie dello stesso film.
+  async function cancella(file: VideoFile[], nome: string) {
+    if (!file.every((v) => eLocale(v.id))) {
+      setMessaggio(`«${nome}» sta sul server di casa: si cancella dal PC (Esplora file), poi torna qui.`)
       return
     }
     if (!cancellabileDalDisco()) {
       setMessaggio('Questo browser lascia solo leggere i file: per cancellarli apri Ciak con Chrome o Edge, oppure cancellali da Esplora file.')
       return
     }
-    if (!window.confirm(`Vuoi cancellare «${v.name}» dal disco, coi suoi sottotitoli?\nNon finisce nel Cestino: non si recupera.`)) return
-    setCancellando(v.id)
+    const quanti = file.length === 1 ? 'coi suoi sottotitoli' : `sono ${file.length} file, coi loro sottotitoli`
+    if (!window.confirm(`Vuoi cancellare «${nome}» dal disco, ${quanti}?\nNon finisce nel Cestino: non si recupera.`)) return
+    setCancellando(nome)
     setMessaggio(null)
     try {
-      await cancellaDalDisco([v.id])
-      setMessaggio(`«${v.name}» è stato cancellato dal disco.`)
+      await cancellaDalDisco(file.map((v) => v.id))
+      setMessaggio(`«${nome}» è stato cancellato dal disco.`)
       dimenticaVideoteca()
       await elenco.carica()
       esame.rifai()
     } catch (e) {
-      setMessaggio(`Cancellazione di «${v.name}» non riuscita: ${e instanceof Error ? e.message : 'errore sconosciuto'}`)
+      setMessaggio(`Cancellazione di «${nome}» non riuscita: ${e instanceof Error ? e.message : 'errore sconosciuto'}`)
       logFailure('Salute della videoteca: cancellazione dal disco')(e)
     } finally {
       setCancellando(null)
@@ -108,8 +139,8 @@ export default function SalutePage() {
 
   const bottoneCancella = (v: VideoFile, etichetta = '🗑 Cancella dal disco') =>
     eLocale(v.id) ? (
-      <button type="button" className="btn-ghost px-3 py-1" disabled={cancellando !== null} onClick={() => void cancella(v)} aria-label={`Cancella dal disco «${v.name}»`}>
-        {cancellando === v.id ? 'Cancello…' : etichetta}
+      <button type="button" className="btn-ghost px-3 py-1" disabled={cancellando !== null} onClick={() => void cancella([v], v.name)} aria-label={`Cancella dal disco «${v.name}»`}>
+        {cancellando === v.name ? 'Cancello…' : etichetta}
       </button>
     ) : (
       <span className="text-xs text-zinc-500">Si cancella dal PC del server</span>
@@ -155,14 +186,27 @@ export default function SalutePage() {
         <Loader label="Leggo la videoteca…" />
       ) : (
         <>
+          <RiepilogoSalute
+            voci={[
+              { id: 'salute-rotti', icona: '🧨', titolo: 'File rotti', quanti: fileRotti.length, tono: 'grave', inAttesa: !!attesaEsame },
+              { id: 'salute-formati', icona: '🎞️', titolo: 'Da convertire', quanti: nonRiproducibili.length, tono: 'avviso' },
+              { id: 'salute-riconoscere', icona: '❓', titolo: 'Da riconoscere', quanti: nonRiconosciuti.length, tono: 'avviso' },
+              { id: 'salute-doppioni', icona: '👯', titolo: 'Doppioni', quanti: doppi.length, tono: 'avviso' },
+              { id: 'salute-sottotitoli', icona: '💬', titolo: 'Senza italiano', quanti: senzaIt.length, tono: 'avviso', inAttesa: !!attesaEsame },
+              { id: 'salute-episodi', icona: '📺', titolo: 'Episodi mancanti', quanti: buchi.length, tono: 'avviso', inAttesa: buchi.length === 0 && serieSenzaRisposta > 0 },
+              { id: 'salute-spazio', icona: '💾', titolo: 'Fare spazio', quanti: liberabili.length, tono: 'occasione', inAttesa: titoli === null, nota: daLiberareTotale > 0 ? dimensione(daLiberareTotale) : null },
+            ]}
+          />
           <p className="text-sm text-zinc-400">
-            {tutti.length === 1 ? 'Un video' : `${tutti.length} video`} nella videoteca.{' '}
+            {tutti.length === 1 ? 'Un video' : `${tutti.length} video`} controllati.{' '}
             <button type="button" className="text-projector hover:underline" onClick={esame.rifai} disabled={esame.inCorso}>
               ↻ Ricontrolla
             </button>
           </p>
 
           <SezioneSalute
+            id="salute-rotti"
+            tono="grave"
             icona="🧨"
             titolo="File rotti"
             spiegazione="Non si aprono: scaricati a metà, o cominciano con dati vuoti (il lettore resta nero). Vanno riscaricati."
@@ -185,6 +229,8 @@ export default function SalutePage() {
           </SezioneSalute>
 
           <SezioneSalute
+            id="salute-formati"
+            tono="avviso"
             icona="🎞️"
             titolo="Non si aprono nel browser"
             spiegazione="MKV, AVI e gli altri formati: il lettore di Ciak apre gli MP4. Convertili con prepara-ciak (nella cartella «strumenti») e premi «Aggiorna» nella videoteca."
@@ -201,6 +247,8 @@ export default function SalutePage() {
           </SezioneSalute>
 
           <SezioneSalute
+            id="salute-riconoscere"
+            tono="avviso"
             icona="❓"
             titolo="Da riconoscere"
             spiegazione="TMDB non li ha trovati dal nome del file: senza titolo non hanno locandina, né «visto», né il posto giusto sugli scaffali."
@@ -219,6 +267,8 @@ export default function SalutePage() {
           </SezioneSalute>
 
           <SezioneSalute
+            id="salute-doppioni"
+            tono="avviso"
             icona="👯"
             titolo="Doppioni"
             spiegazione="Lo stesso film, o lo stesso episodio, in più file: occupano spazio due volte. Il più grande è in cima, di solito è quello da tenere."
@@ -244,6 +294,8 @@ export default function SalutePage() {
           </SezioneSalute>
 
           <SezioneSalute
+            id="salute-sottotitoli"
+            tono="avviso"
             icona="💬"
             titolo="Senza sottotitoli in italiano"
             spiegazione="Né dentro il file né accanto, né salvati in Ciak. Aprendoli, il lettore li cerca su OpenSubtitles e li salva accanto al video."
@@ -267,6 +319,8 @@ export default function SalutePage() {
           </SezioneSalute>
 
           <SezioneSalute
+            id="salute-episodi"
+            tono="avviso"
             icona="📺"
             titolo="Episodi mancanti"
             spiegazione="Episodi già usciti (secondo TMDB) che nella videoteca non ci sono, e stagioni nuove. Quelli annunciati e non ancora trasmessi non contano."
@@ -286,6 +340,58 @@ export default function SalutePage() {
                   ))}
                 </ul>
               </div>
+            )}
+          </SezioneSalute>
+
+          <SezioneSalute
+            id="salute-spazio"
+            tono="occasione"
+            icona="💾"
+            titolo="Fare spazio sul disco"
+            spiegazione="Ciò che hai finito da tempo e che non è fra i preferiti, i voti da 4 stelle in su o i «da rivedere»; una serie solo se l’hai vista tutta. Dal più pesante: decidi tu, uno per uno."
+            tuttoBene="Niente da togliere: o è recente, o ti è piaciuto"
+            voci={liberabili}
+            attesa={titoli === null ? 'Leggo l’archivio…' : null}
+            chiave={(l) => l.chiave}
+            sopra={
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-zinc-400">Finiti da più di</span>
+                {PERIODI.map((p) => (
+                  <button
+                    key={p.mesi}
+                    type="button"
+                    aria-pressed={mesi === p.mesi}
+                    onClick={() => setMesi(p.mesi)}
+                    className={`rounded-full px-3 py-0.5 transition ${mesi === p.mesi ? 'bg-projector text-theatre-950' : 'bg-theatre-800 text-zinc-300 hover:bg-theatre-700'}`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+                {daLiberareTotale > 0 && (
+                  <span role="status" className="ml-auto font-medium text-sky-300">
+                    Potresti liberare {dimensione(daLiberareTotale)}
+                  </span>
+                )}
+              </div>
+            }
+          >
+            {(l) => (
+              <>
+                <span className="min-w-0">
+                  <span className="block truncate text-zinc-100">{l.titolo}</span>
+                  <span className="text-xs text-zinc-500">
+                    {quando(l.vistoIl)} · {l.file.length === 1 ? dove(l.file[0]) : `${l.file.length} file`}
+                  </span>
+                </span>
+                <span className="ml-auto mr-2 font-medium tabular-nums text-zinc-200">{dimensione(l.byte)}</span>
+                {l.file.every((v) => eLocale(v.id)) ? (
+                  <button type="button" className="btn-ghost px-3 py-1" disabled={cancellando !== null} onClick={() => void cancella(l.file, l.titolo)} aria-label={`Cancella dal disco «${l.titolo}»`}>
+                    {cancellando === l.titolo ? 'Cancello…' : '🗑 Cancella dal disco'}
+                  </button>
+                ) : (
+                  <span className="text-xs text-zinc-500">Si cancella dal PC del server</span>
+                )}
+              </>
             )}
           </SezioneSalute>
         </>

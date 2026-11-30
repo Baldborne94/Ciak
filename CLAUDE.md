@@ -248,8 +248,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   (`soloRiproducibili().fuori`), titoli da riconoscere (col «Riconosci»
   dell'elenco), doppioni dello stesso film o episodio (chiave composta),
   video senza sottotitoli italiani (accanto con le regole del lettore,
-  dentro il file per Jellyfin, o salvati in Ciak: «non si sa» non conta) ed
-  episodi mancanti. Le regole sono pure in `saluteVideoteca.ts`. Gli
+  dentro il file per Jellyfin, o salvati in Ciak: «non si sa» non conta),
+  episodi mancanti e **spazio da liberare** (`fareSpazio.ts`: ciò che si è
+  finito da più di 3/6/12/24 mesi, mai i preferiti, i voti da 4 in su, i «da
+  rivedere», ciò che è a metà; una serie solo finita, e intera; dal più
+  pesante, cancellabile uno per uno con la conferma). In cima un riepilogo
+  (`RiepilogoSalute`) con un riquadro per controllo, che scorre alla sezione
+  (l'àncora sola no: `ScrollManager` riporta in cima); il colore dice il peso
+  (`Tono`: rotto in rosso, spazio in azzurro). Le regole sono pure in
+  `saluteVideoteca.ts`. Gli
   **episodi mancanti** contano solo quelli già andati in onda
   (`tmdb/stagioni.ts`: fino a `last_episode_to_air`; TMDB elenca anche gli
   annunciati, e la videoteca li dava per mancanti prima che esistessero):

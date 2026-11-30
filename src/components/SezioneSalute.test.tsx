@@ -8,7 +8,7 @@ import SezioneSalute from './SezioneSalute'
 
 const sezione = (voci: string[], attesa?: string) =>
   render(
-    <SezioneSalute icona="🧨" titolo="File rotti" spiegazione="Non si aprono." tuttoBene="Nessun file rotto" voci={voci} attesa={attesa} chiave={(v) => v}>
+    <SezioneSalute id="rotti" tono="grave" icona="🧨" titolo="File rotti" spiegazione="Non si aprono." tuttoBene="Nessun file rotto" voci={voci} attesa={attesa} chiave={(v) => v}>
       {(v) => <span>{v}</span>}
     </SezioneSalute>,
   )
