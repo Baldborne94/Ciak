@@ -186,7 +186,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   poi la fa tornare indietro (`.custodia-riposta`), senza farla sparire di
   colpo. In un cofanetto il primo clic su un disco lo **sceglie**: accanto
   (`DiscoScelto`) e sul retro ci sono trama, slogan, crediti e trailer di quel
-  film (`useRetroDi` con `Disco.chiave`), e il secondo clic lo guarda. La si
+  film (`useRetroDi` con `Disco.chiave`), e il secondo clic lo guarda. Lo
+  stesso per una serie con più stagioni, un disco per stagione: scelto, il
+  libretto mostra la stagione, da dove si riprende e gli episodi coi titoli,
+  il prossimo segnato e senza trame (`StagioneScelta`, `useEpisodiStagione`). La si
   può girare, e sul retro, come su un Blu-ray, ci
   sono trama, slogan, un fotogramma, durata e crediti (`RetroCustodia`,
   `useRetroCustodia`: chiesti a TMDB con `getRetroCustodia` solo quando la si

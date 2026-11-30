@@ -3,6 +3,8 @@ import Modal from './Modal'
 import CopertinaCustodia from './CopertinaCustodia'
 import RetroCustodia from './RetroCustodia'
 import DiscoScelto from './DiscoScelto'
+import StagioneScelta from './StagioneScelta'
+import { useEpisodiStagione } from '../lib/useEpisodiStagione'
 import { useRetroCustodia, useRetroDi } from '../lib/useRetroCustodia'
 import { descriviMancanti, type BucoStagione } from '../lib/stagioniTmdb'
 import { useFilmMancantiSaga } from '../lib/sagaMancanti'
@@ -115,7 +117,12 @@ export default function CustodiaAperta({
       .map((x, posto) => [x.chiave, posto]),
   )
   // Una serie con più stagioni: un disco per stagione, quello da vedere segnato.
+  // Come in un cofanetto, il primo clic sceglie il disco (nel libretto la
+  // stagione e i suoi episodi), il secondo lo guarda.
   const stagioni = c.tipo === 'serie' && c.dischi.length > 1
+  const piuDischi = cofanetto || stagioni
+  const tvId = c.tipo === 'serie' && c.chiavi[0]?.startsWith('tv-') ? Number(c.chiavi[0].slice(3)) : null
+  const episodi = useEpisodiStagione(tvId, stagioni ? scelto?.stagione : null, stagioni && scelto !== null)
   const copertina = <CopertinaCustodia custodia={c} misura="w342" grande />
 
   // «Rimetti sullo scaffale», anche con Esc: la custodia si richiude e torna al
@@ -192,19 +199,32 @@ export default function CustodiaAperta({
           ))}
         </ol>
       )}
-      {stagioni && (
-        <ol className="space-y-0.5 text-zinc-300">
+      {stagioni && scelto && (
+        <StagioneScelta
+          disco={scelto}
+          numero={c.dischi.findIndex((d) => d.videoId === scelto.videoId) + 1}
+          totale={c.dischi.length}
+          episodi={episodi}
+          buco={buchi.find((b) => b.stagione === scelto.stagione)}
+          onGuarda={() => avvia(scelto)}
+          onTutte={() => scegli(null)}
+        />
+      )}
+      {stagioni && !scelto && (
+        <ol aria-label="Stagioni della serie" className="space-y-0.5 text-zinc-300">
           {c.dischi.map((d) => (
             <li key={d.videoId}>
-              {nomeStagione(d.stagione)}
-              <span className={d.videoId === c.disco.videoId ? 'text-projector' : 'text-zinc-500'}>
-                {' · '}
-                {d.videoId === c.disco.videoId
-                  ? `da qui: ${d.episodio}${d.stato === 'riprendi' ? ', lasciato a metà' : ''}`
-                  : d.stato === 'visto'
-                    ? '✓ Vista'
-                    : `da ${d.episodio}`}
-              </span>
+              <button type="button" onClick={() => scegli(d)} className="text-left hover:text-projector" title="Gli episodi di questa stagione">
+                {nomeStagione(d.stagione)}
+                <span className={d.videoId === c.disco.videoId ? 'text-projector' : 'text-zinc-500'}>
+                  {' · '}
+                  {d.videoId === c.disco.videoId
+                    ? `da qui: ${d.episodio}${d.stato === 'riprendi' ? ', lasciato a metà' : ''}`
+                    : d.stato === 'visto'
+                      ? '✓ Vista'
+                      : `da ${d.episodio}`}
+                </span>
+              </button>
             </li>
           ))}
         </ol>
@@ -246,7 +266,7 @@ export default function CustodiaAperta({
           </ul>
         </div>
       )}
-      {buchi.length > 0 && (
+      {buchi.length > 0 && !(stagioni && scelto) && (
         <ul aria-label="Episodi mancanti" className="space-y-0.5 text-amber-300">
           {buchi.map((b) => (
             <li key={b.stagione}>
@@ -293,7 +313,7 @@ export default function CustodiaAperta({
                 style={{ transform: `translateZ(-${SPESSORE}px) rotateY(180deg)`, backfaceVisibility: 'hidden' }}
               >
                 {retroVisto &&
-                  (scelto ? (
+                  (scelto && cofanetto ? (
                     <RetroCustodia
                       custodia={{ ...c, tipo: 'film', titolo: scelto.titolo, anno: scelto.anno, registi: scelto.registi ?? [], attori: scelto.attori ?? [], dischi: [scelto], disco: scelto }}
                       generi={[]}
@@ -360,11 +380,11 @@ export default function CustodiaAperta({
                       key={d.videoId}
                       ref={d.videoId === c.disco.videoId ? disco : undefined}
                       type="button"
-                      aria-label={cofanetto && scelto?.videoId !== d.videoId ? `Scegli il disco «${d.titolo}»` : etichettaDisco(d)}
+                      aria-label={piuDischi && scelto?.videoId !== d.videoId ? `Scegli il disco «${cofanetto ? d.titolo : nomeStagione(d.stagione)}»` : etichettaDisco(d)}
                       title={cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : 'Metti il disco nel lettore'}
                       data-da-vedere={stagioni && d.videoId === c.disco.videoId ? '' : undefined}
                       disabled={!aperta}
-                      onClick={() => (cofanetto && scelto?.videoId !== d.videoId ? scegli(d) : avvia(d))}
+                      onClick={() => (piuDischi && scelto?.videoId !== d.videoId ? scegli(d) : avvia(d))}
                       className={`relative shrink-0 rounded-full outline-none ring-projector ring-offset-2 ring-offset-black transition duration-500 focus-visible:ring-4 motion-reduce:transition-none ${
                         parte === d.videoId ? 'z-10 -translate-y-6 scale-110' : scelto?.videoId === d.videoId ? '-translate-y-1 scale-105' : 'hover:scale-105'
                       } ${scelto?.videoId === d.videoId ? 'ring-4' : stagioni && d.videoId === c.disco.videoId ? 'ring-2' : ''}`}
@@ -394,7 +414,7 @@ export default function CustodiaAperta({
                       {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
                       {/* Il disco scelto: il prossimo clic lo guarda. */}
                       {scelto?.videoId === d.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
-                      {stagioni && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
+                      {stagioni && !scelto && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
                     </button>
                   ))}
                   {/* Il posto vuoto del film che manca: si vede, ma non c'è niente da far partire. */}
@@ -440,7 +460,9 @@ export default function CustodiaAperta({
                     ? 'Clicca di nuovo il disco per guardarlo, o scegline un altro.'
                     : 'Clicca un disco per sapere di cosa parla, di nuovo per guardarlo.'
                   : stagioni
-                    ? 'Clicca il disco della stagione da guardare.'
+                    ? scelto
+                      ? 'Clicca di nuovo il disco per guardarla, o scegline un’altra.'
+                      : 'Clicca il disco di una stagione per vederne gli episodi, di nuovo per guardarla.'
                     : 'Clicca il disco per guardarlo.'}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
