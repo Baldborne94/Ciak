@@ -6,6 +6,7 @@ import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
 import SalaCinema from './SalaCinema'
 import LevettaNegozio from './LevettaNegozio'
+import { suTouch } from '../lib/dispositivo'
 import { posterUrl } from '../lib/tmdb'
 import { CINEMA, type Fase } from '../lib/salaCinema'
 import type { Arredo } from '../lib/negozioArredo'
@@ -56,7 +57,7 @@ export default function Negozio3D({
 }) {
   const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni, muoviLevetta } = useCamminata({ pianta, ingresso, destinazione, inPausa })
   // Sul telefono e sul tablet si cammina col dito: la levetta.
-  const [touch] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches)
+  const [touch] = useState(suTouch)
 
   const s = pianta.stanza
   const c = pianta.cinema
@@ -216,11 +217,15 @@ export default function Negozio3D({
           </p>
         </div>
       )}
-      <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1 text-center text-xs text-zinc-300">
+      {/* Col dito sta in alto: in basso ci sono la levetta e le frecce, e sul
+          telefono la scritta ci finiva sopra. */}
+      <p
+        className={`pointer-events-none absolute left-1/2 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1 text-center text-xs text-zinc-300 ${touch ? 'top-3' : 'bottom-4'}`}
+      >
         {bloccato
           ? 'Muovi il mouse per guardarti intorno · clic per prendere la custodia al centro · Esc libera il mouse'
           : touch
-            ? 'Trascina per guardarti intorno · la levetta per camminare'
+            ? 'Trascina per guardarti intorno · la levetta per camminare · tocca una custodia per prenderla'
             : 'Clicca nella sala per guardarti intorno col mouse'}
       </p>
       {touch && <LevettaNegozio onMuovi={muoviLevetta} />}

@@ -6,7 +6,7 @@ import { CHIAVE_NOTTE, giaCollegato, instrada, sorgenteElaborabile, type Contest
 // Un contesto solo per tutta l'app: un elemento collegato a un contesto non
 // passa più a un altro, e i browser ne permettono pochi.
 let contesto: AudioContext | null = null
-function contestoAudio(): AudioContext | null {
+export function contestoAudio(): AudioContext | null {
   if (contesto) return contesto
   const C = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!C) return null

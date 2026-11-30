@@ -60,7 +60,10 @@ export default function SezioneSalute<T>({
           )}
           <ul className="mt-3 divide-y divide-theatre-800">
             {mostrate.map((v) => (
-              <li key={chiave(v)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              // Il nome (il primo figlio) prende lo spazio che resta e si tronca:
+              // lasciato alla sua larghezza, sul telefono un nome lungo mandava
+              // il pulsante a capo e uno corto no, e le righe erano tutte diverse.
+              <li key={chiave(v)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm [&>:first-child]:min-w-[8rem] [&>:first-child]:flex-1">
                 {children(v)}
               </li>
             ))}

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
-import { EmptyState, ErrorState, Loader } from '../components/States'
+import { EmptyState, ErrorState } from '../components/States'
+import { GRIGLIA_VIDEOTECA, ScheletroLocandine, ScheletroRighe } from '../components/Scheletri'
 import { logFailure } from '../lib/logFailure'
 import { useAuth } from '../lib/auth'
 import { usePersistedState } from '../lib/usePersistedState'
@@ -413,7 +414,8 @@ export default function StreamingPage() {
           onCasaCollegata={() => void casaCollegataOra()}
         />
       ) : caricando && !caricato && copiaDel === null ? (
-        <Loader />
+        // La forma che si è scelta: la parete di locandine o le righe.
+        forma === 'griglia' ? <ScheletroLocandine griglia={GRIGLIA_VIDEOTECA} quante={12} /> : <ScheletroRighe quante={6} />
       ) : caricato && video.length === 0 ? (
         <EmptyState
           title={nascosti > 0 ? 'Nessun film in MP4' : `La cartella «${CARTELLA_CIAK}» è vuota`}

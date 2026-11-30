@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useProfiloBambini, useEtaTitoli } from './useProfiloBambini'
+import { adatto } from './profiloBambini'
 import type { User } from '@supabase/auth-js'
 import { logFailure } from './logFailure'
 import { senzaExtra, soloRiproducibili, type VideoFile } from './fileVideo'
@@ -269,12 +271,29 @@ export function useElencoVideoteca(user: User | null) {
     setVideo((attuali) => attuali.filter((v) => !eJellyfin(v.id)))
   }
 
+  // Il profilo bambini (vedi profiloBambini.ts): della videoteca solo ciò che
+  // è adatto all'età. Qui, una volta, così vale per l'elenco, la Cineteca, la
+  // valigia e ogni altra pagina che legge la videoteca.
+  const profilo = useProfiloBambini()
+  const chiaviTitoli = useMemo(
+    () => (profilo ? [...archivio.values()].flatMap((v) => (v.tmdb_id && v.media_type ? [`${v.media_type}-${v.tmdb_id}`] : [])) : []),
+    [profilo, archivio],
+  )
+  const eta = useEtaTitoli(chiaviTitoli, !!profilo)
+  const videoVisibili = useMemo(() => {
+    if (!profilo) return video
+    return video.filter((v) => {
+      const voce = archivio.get(v.id)
+      return !!voce?.tmdb_id && !!voce.media_type && adatto(eta.get(`${voce.media_type}-${voce.tmdb_id}`), profilo.eta)
+    })
+  }, [profilo, video, archivio, eta])
+
   return {
     archivio,
     setArchivio,
     vistiNelDiario,
     segnaEpisodio,
-    video,
+    video: videoVisibili,
     nascosti,
     nonRiproducibili,
     extra,

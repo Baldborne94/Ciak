@@ -118,7 +118,9 @@ export default function FileSulDisco({
           browser lascia modificarla (Chrome, Edge). */}
       {aperto?.origine === 'cartella' && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-theatre-800 bg-theatre-900/40 p-3 text-sm">
-          <p className="flex-1 text-zinc-400">
+          {/* Almeno 14rem: sul telefono la spiegazione si stringeva accanto al
+              pulsante in una colonna di tre parole a riga; così il pulsante va sotto. */}
+          <p className="min-w-[14rem] flex-1 text-zinc-400">
             {cancellabileDalDisco()
               ? 'Non lo vuoi più? Lo cancelli dal disco, coi suoi sottotitoli: sparisce dalla cartella e da Ciak. Non passa dal Cestino.'
               : 'Per cancellarlo dal disco apri Ciak con Chrome o Edge (questo browser lascia solo leggere i file), oppure usa Esplora file.'}

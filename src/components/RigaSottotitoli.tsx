@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { nomeLingua } from '../lib/sottotitoli'
 import { testoSpostamento } from '../lib/sceltaSottotitoli'
 
@@ -24,7 +25,8 @@ export default function RigaSottotitoli({
   onProvaAltro: (chiave: string) => void
   // Con un sottotitolo in vista: quanto è spostato e come cambiarlo (passi di
   // un quarto di secondo, null per rimetterlo a zero). null se sono spenti.
-  sincronia?: { spostamento: number; onSposta: (passi: number | null) => void } | null
+  // `auto`: la sincronia automatica (SincronizzaDaSolo), accanto a G e H.
+  sincronia?: { spostamento: number; onSposta: (passi: number | null) => void; auto?: ReactNode } | null
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -60,6 +62,7 @@ export default function RigaSottotitoli({
               Rimetti in sincrono
             </button>
           )}
+          {sincronia.auto}
         </span>
       )}
       {altri.map((t) => (

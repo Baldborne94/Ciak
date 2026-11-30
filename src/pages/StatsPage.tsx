@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
+import StatsNelTempo from '../components/StatsNelTempo'
 import { MONTH_LABELS } from '../lib/watchRhythm'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { useAuth } from '../lib/auth'
@@ -95,7 +96,6 @@ function StatCard({
 function WatchRhythmChart({ stats }: { stats: CinemaStats }) {
   const r = stats.rhythm
   const max = Math.max(...r.perMonth.map((m) => m.count), 1)
-  const delta = r.thisYear - r.lastYear
   const anno = new Date().getFullYear()
 
   return (
@@ -123,7 +123,10 @@ function WatchRhythmChart({ stats }: { stats: CinemaStats }) {
         ))}
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-3 text-center">
+      {/* I giorni di fila e la differenza con l'anno prima stanno nelle loro
+          sezioni: qui l'anno scorso intero contro l'anno in corso a metà dava
+          «300 in meno» ogni marzo, e la fila contava il solo diario. */}
+      <div className="mt-4 grid grid-cols-2 gap-3 text-center">
         <div>
           <p className="font-display text-2xl text-projector">{r.thisYear}</p>
           <p className="text-[11px] uppercase tracking-wider text-zinc-500">nel {anno}</p>
@@ -132,21 +135,7 @@ function WatchRhythmChart({ stats }: { stats: CinemaStats }) {
           <p className="font-display text-2xl text-zinc-300">{r.lastYear}</p>
           <p className="text-[11px] uppercase tracking-wider text-zinc-500">nel {anno - 1}</p>
         </div>
-        <div>
-          <p className="font-display text-2xl text-zinc-300">{r.currentStreakDays}</p>
-          <p className="text-[11px] uppercase tracking-wider text-zinc-500">giorni di fila</p>
-        </div>
       </div>
-
-      {r.lastYear > 0 && (
-        <p className="mt-3 text-center text-xs text-zinc-500">
-          {delta === 0
-            ? `Stesso passo dell'anno scorso.`
-            : delta > 0
-              ? `${delta} in più dell'anno scorso.`
-              : `${Math.abs(delta)} in meno dell'anno scorso.`}
-        </p>
-      )}
     </div>
   )
 }
@@ -368,6 +357,7 @@ export default function StatsPage() {
             <RankList title="Attori più visti" icon="🌟" items={stats.topActors} />
             <DecadeChart stats={stats} />
             <WatchRhythmChart stats={stats} />
+            <StatsNelTempo tempo={stats.tempo} />
             <YearsInFilm stats={stats} />
           </div>
 

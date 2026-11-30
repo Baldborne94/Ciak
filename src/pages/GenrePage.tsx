@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import { useParams, Link, useLocation, useNavigationType } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import MediaGrid from '../components/MediaGrid'
-import { EmptyState, ErrorState, Loader } from '../components/States'
+import { EmptyState, ErrorState } from '../components/States'
+import { ScheletroLocandine } from '../components/Scheletri'
 import { discoverByGenre, getGenres, resolveKeywordIds } from '../lib/tmdb'
 import { subgenresFor } from '../lib/subgenres'
 import { LANGUAGES, COUNTRIES, YEARS } from '../lib/filters'
@@ -229,7 +230,7 @@ export default function GenrePage() {
       </FilterBar>
 
       {loading ? (
-        <Loader label="Sfoglio il catalogo…" />
+        <ScheletroLocandine etichetta="Sfoglio il catalogo…" />
       ) : error ? (
         <ErrorState title="Catalogo non disponibile" message={error} />
       ) : items.length === 0 ? (

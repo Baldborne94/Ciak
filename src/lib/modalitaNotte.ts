@@ -38,10 +38,15 @@ export interface ContestoAudio {
   createMediaElementSource(el: HTMLMediaElement): Nodo
   createDynamicsCompressor(): Nodo & { [k in keyof typeof COMPRESSORE]: { value: number } }
   createGain(): Nodo & { gain: { value: number } }
+  createAnalyser(): Nodo & { fftSize: number }
 }
 
 interface Catena {
   sorgente: Nodo
+  // L'orecchio della sincronia automatica dei sottotitoli (vedi
+  // sincroniaAutomatica.ts): sta sempre in catena, e lascia passare il suono
+  // com'è.
+  analizzatore: Nodo & { fftSize: number }
   compressore: Nodo
   guadagno: Nodo
 }
@@ -55,6 +60,18 @@ export function giaCollegato(el: HTMLMediaElement): boolean {
   return catene.has(el)
 }
 
+// L'analizzatore di un elemento già collegato (null se non lo è).
+export function analizzatoreDi(el: HTMLMediaElement): Nodo | null {
+  return catene.get(el)?.analizzatore ?? null
+}
+
+// Collegato com'è (con la modalità notte accesa o spenta), o collegato ora
+// senza: per ascoltarlo senza cambiare come suona.
+export function assicuraCollegato(ctx: ContestoAudio, el: HTMLMediaElement): Nodo {
+  if (!catene.has(el)) instrada(ctx, el, false)
+  return catene.get(el)!.analizzatore
+}
+
 export function instrada(ctx: ContestoAudio, el: HTMLMediaElement, notte: boolean): void {
   let c = catene.get(el)
   if (!c) {
@@ -62,17 +79,21 @@ export function instrada(ctx: ContestoAudio, el: HTMLMediaElement, notte: boolea
     for (const [k, v] of Object.entries(COMPRESSORE) as [keyof typeof COMPRESSORE, number][]) compressore[k].value = v
     const guadagno = ctx.createGain()
     guadagno.gain.value = GUADAGNO
-    c = { sorgente: ctx.createMediaElementSource(el), compressore, guadagno }
+    const analizzatore = ctx.createAnalyser()
+    analizzatore.fftSize = 2048
+    c = { sorgente: ctx.createMediaElementSource(el), analizzatore, compressore, guadagno }
     catene.set(el, c)
   }
   c.sorgente.disconnect()
+  c.analizzatore.disconnect()
   c.compressore.disconnect()
   c.guadagno.disconnect()
+  c.sorgente.connect(c.analizzatore)
   if (notte) {
-    c.sorgente.connect(c.compressore)
+    c.analizzatore.connect(c.compressore)
     c.compressore.connect(c.guadagno)
     c.guadagno.connect(ctx.destination)
   } else {
-    c.sorgente.connect(ctx.destination)
+    c.analizzatore.connect(ctx.destination)
   }
 }

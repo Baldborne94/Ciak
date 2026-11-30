@@ -217,3 +217,39 @@
 @media (prefers-reduced-motion: reduce) {
   .custodia-presa { animation: none; }
 }
+
+/* Gli scheletri dei caricamenti (Scheletri.tsx): una luce che passa piano sulle
+   forme vuote, appena più chiara del fondo, per dire «sta arrivando» senza
+   attirare l'occhio come una rotella. Ferma per chi ha chiesto meno animazioni:
+   resta la forma, che basta. */
+@keyframes scheletro-luccica {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.scheletro {
+  background-color: rgb(var(--colour-theatre-800));
+  background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.06) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: scheletro-luccica 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scheletro { animation: none; background-image: none; }
+}
+
+/* Il passaggio fra le pagine (Layout, `passaggioPer`): la pagina nuova affiora
+   in 180 ms. Senza `fill-mode` di proposito: finita l'animazione non resta
+   niente sull'involucro, né un `transform` (che farebbe dei `position: fixed`
+   dentro la pagina figli suoi invece che dello schermo) né un contesto di
+   sovrapposizione (che metterebbe le finestre della pagina sotto la barra). */
+@keyframes pagina-scorre {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes pagina-dissolve {
+  from { opacity: 0; }
+}
+.pagina-scorre { animation: pagina-scorre 180ms ease-out; }
+.pagina-dissolve { animation: pagina-dissolve 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .pagina-scorre, .pagina-dissolve { animation: none; }
+}

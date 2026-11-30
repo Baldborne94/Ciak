@@ -107,7 +107,7 @@ function QuickActions({ item }: { item: MediaItem }) {
             }
           />
           {/* Quick rating — records the vote in the diary and marks it watched. */}
-          <div className="border-t border-theatre-800 px-3 py-2">
+          <div className="border-t border-theatre-800 px-3 py-2 [container-type:inline-size]">
             <StarRating value={lib?.rating ?? null} size="sm" showValue={false} onChange={(v) => rate(v)} />
           </div>
         </div>

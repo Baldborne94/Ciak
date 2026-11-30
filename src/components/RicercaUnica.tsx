@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { Link, useLocation } from 'react-router-dom'
 import Modal from './Modal'
 import { useAuth } from '../lib/auth'
+import { useProfiloBambini } from '../lib/useProfiloBambini'
 import { listAll } from '../lib/userTitles'
 import { chiaveVideotecaArchivio, leggiCopia } from '../lib/offlineCache'
 import { searchMulti, posterUrl } from '../lib/tmdb'
@@ -20,6 +21,7 @@ export default function RicercaUnica() {
   const { user } = useAuth()
   const [aperta, setAperta] = useState(false)
   const { pathname } = useLocation()
+  const bambini = useProfiloBambini()
 
   useEffect(() => {
     const tasto = (e: KeyboardEvent) => {
@@ -39,7 +41,8 @@ export default function RicercaUnica() {
   // Scelto un risultato si cambia pagina: la finestra si chiude da sé.
   useEffect(() => setAperta(false), [pathname])
 
-  if (!aperta || !user) return null
+  // Col profilo bambini niente ricerca: mostrerebbe l'archivio e il catalogo interi.
+  if (!aperta || !user || bambini) return null
   return <Finestra userId={user.id} onChiudi={() => setAperta(false)} />
 }
 

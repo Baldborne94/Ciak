@@ -47,7 +47,10 @@ test.describe('sul telefono', () => {
     await expect(saga.getByText('Hellbound: Hellraiser II')).toBeVisible()
     await expect(saga.getByText(/tocca ✕ sulla locandina/)).toBeVisible()
     const x = saga.getByRole('button', { name: 'Non mi interessa continuare questa saga' })
-    expect(await opacita(x)).toBe(1)
+    // A poll: la pagina appena aperta affiora in 180 ms (il passaggio di Layout),
+    // e in quell'istante anche la ✕ è un po' trasparente. Quello che conta è che
+    // finito il passaggio si veda del tutto, non che sia opaca al primo istante.
+    await expect.poll(() => opacita(x)).toBe(1)
     // Abbastanza grande da prenderla col dito.
     const box = (await x.boundingBox())!
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(36)
@@ -62,7 +65,8 @@ test.describe('sul telefono', () => {
     await page.goto('/genre/movie/27')
     const piu = page.getByRole('button', { name: 'Azioni rapide' }).first()
     await expect(piu).toBeVisible()
-    expect(await opacita(piu)).toBe(1)
+    // A poll per il passaggio fra le pagine, come sopra.
+    await expect.poll(() => opacita(piu)).toBe(1)
   })
 
   test('nel diario le stelle si possono toccare una mezza alla volta, e la ✕ si vede', async ({ page }) => {
@@ -81,7 +85,20 @@ test.describe('sul telefono', () => {
     expect(box.height).toBeGreaterThanOrEqual(26)
     const x = page.getByRole('button', { name: 'Rimuovi dal diario' }).first()
     await expect(x).toBeVisible()
-    expect(await opacita(x)).toBe(1)
+    await expect.poll(() => opacita(x)).toBe(1)
+  })
+
+  test('nei preferiti le cinque stelle stanno dentro la card', async ({ page }) => {
+    await signIn(page)
+    await mockTmdb(page)
+    await mockSupabase(page, { user_titles: [riga(550, 'Fight Club', 'watched', { is_favorite: true, personal_rating: 5 })] })
+    await page.goto('/favorites')
+    // Ingrandite per il dito, a 28 px la quinta usciva dal bordo della card.
+    const quinta = (await page.getByRole('button', { name: '5 stelle', exact: true }).boundingBox())!
+    const note = (await page.getByPlaceholder('Note personali…').boundingBox())!
+    expect(quinta.x + quinta.width).toBeLessThanOrEqual(note.x + note.width + 1)
+    // Ancora abbastanza grandi da prendere una mezza stella col dito.
+    expect((await page.getByRole('button', { name: '4.5 stelle' }).boundingBox())!.width).toBeGreaterThanOrEqual(12)
   })
 })
 

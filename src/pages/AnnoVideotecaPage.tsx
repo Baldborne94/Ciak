@@ -40,9 +40,11 @@ export default function AnnoVideotecaPage() {
     return riepilogoAnno(righe, anno, fatti)
   }, [righe, anno])
 
+  // Come la Salute e la Valigia, le altre pagine della videoteca: il ritorno è
+  // un pulsante nella testata, non un collegamento sopra.
   const indietro = (
-    <Link to="/streaming" className="text-sm text-zinc-400 hover:text-zinc-200">
-      ← Torna ai film
+    <Link to="/streaming" className="btn-ghost whitespace-nowrap">
+      ← Videoteca
     </Link>
   )
   if (errore) {
@@ -57,17 +59,19 @@ export default function AnnoVideotecaPage() {
 
   return (
     <div className="space-y-6">
-      {indietro}
-      <PageHeader eyebrow="Videoteca" title={anno === null ? 'Il tuo anno in videoteca' : `Il tuo ${anno} in videoteca`}>
-        {anni.length > 1 && (
-          <div role="group" aria-label="Anno" className="flex flex-wrap gap-1">
-            {anni.map((a) => (
-              <button key={a} onClick={() => setScelto(a)} aria-pressed={a === anno} className={a === anno ? 'btn-primary' : 'btn-ghost'}>
-                {a}
-              </button>
-            ))}
-          </div>
-        )}
+      <PageHeader eyebrow="Streaming" title={anno === null ? 'Il tuo anno in videoteca' : `Il tuo ${anno} in videoteca`}>
+        <div className="flex flex-wrap items-center gap-2">
+          {anni.length > 1 && (
+            <div role="group" aria-label="Anno" className="flex flex-wrap gap-1">
+              {anni.map((a) => (
+                <button key={a} onClick={() => setScelto(a)} aria-pressed={a === anno} className={a === anno ? 'btn-primary' : 'btn-ghost'}>
+                  {a}
+                </button>
+              ))}
+            </div>
+          )}
+          {indietro}
+        </div>
       </PageHeader>
 
       {!r ? (

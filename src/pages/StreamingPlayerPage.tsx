@@ -20,6 +20,8 @@ import RigaSottotitoli from '../components/RigaSottotitoli'
 import NoteLettore from '../components/NoteLettore'
 import TornaAllaVideoteca from '../components/TornaAllaVideoteca'
 import TastoNotte from '../components/TastoNotte'
+import Ambilight from '../components/Ambilight'
+import SincronizzaDaSolo from '../components/SincronizzaDaSolo'
 import AiutoTastiera from '../components/AiutoTastiera'
 import PuntatePrecedenti from '../components/PuntatePrecedenti'
 import { DIMENSIONI_SOTTOTITOLI, testoSottotitoli } from '../lib/sceltaSottotitoli'
@@ -51,6 +53,7 @@ import { useSceltaSottotitoli } from '../lib/useSceltaSottotitoli'
 import { useSceltaAudio } from '../lib/useSceltaAudio'
 import { useSessioneMedia, useTastiera } from '../lib/useComandiEsterni'
 import { useModalitaNotte } from '../lib/useModalitaNotte'
+import { suTouch } from '../lib/dispositivo'
 import { sorgenteAnteprime } from '../lib/anteprime'
 import { useIndiceDialoghi } from '../lib/useIndiceDialoghi'
 
@@ -96,8 +99,7 @@ function LettoreStreaming() {
   const copiaDiCasa = suCasa && disco.scaricatoAllApertura === true
   const casa = suCasa && !copiaDiCasa
   const { info: infoCasa, errore: erroreCasa } = useInfoCasa(fileId, casa && valido && disco.scaricatoAllApertura === false)
-  // Né dal disco né dal server di casa: un vecchio video di Google Drive, che
-  // Ciak non usa più (dalla cronologia, da un link salvato).
+  // Né dal disco né dal server di casa: un vecchio link a Google Drive.
   const daDrive = !suCasa && !loc
   const [errore, setErrore] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -106,10 +108,7 @@ function LettoreStreaming() {
   const { cinema } = schermo
   const posizione = useRef(0)
   // Telefono o tablet: lì un tocco sul video lo ferma e lo fa ripartire.
-  const touch = useMemo(
-    () => typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches,
-    [],
-  )
+  const touch = useMemo(suTouch, [])
   const audioControllato = useRef(false)
   // Riprese automatiche dopo un errore di rete, e da che punto è partita l'ultima:
   // il conto si azzera quando il film torna a scorrere per un po'.
@@ -366,6 +365,7 @@ function LettoreStreaming() {
         {nomeFile && nomeFile !== titolo && <p className="mt-1 truncate text-xs text-zinc-500">{nomeFile}</p>}
       </div>
 
+      <Ambilight videoRef={videoRef} spento={cinema}>
       <div
         ref={riquadroVideo}
         className={
@@ -377,9 +377,7 @@ function LettoreStreaming() {
         }
       >
         <video
-          // Dal server di casa un flusso nuovo (un'altra lingua, la
-          // conversione) è un elemento nuovo: hls.js e il file diretto non
-          // si contendono lo stesso <video>.
+          // Un flusso nuovo (lingua, conversione, CORS) è un elemento nuovo.
           key={chiaveVideo}
           crossOrigin={corsNotte ? 'anonymous' : undefined}
           ref={videoRef}
@@ -511,6 +509,7 @@ function LettoreStreaming() {
           onProssimo={sigle.prossimoDallaSigla}
         />
       </div>
+      </Ambilight>
 
       {!touch && <AiutoTastiera sottotitoli={tracce.length > 0} serie={!!serie} />}
 
@@ -587,7 +586,11 @@ function LettoreStreaming() {
         onScegli={cc.scegli}
         altri={!usaSalvati && sub.stato === 'pronti' ? sub.tracce.filter((t) => sub.altri[t.chiave]) : []}
         onProvaAltro={sub.provaAltro}
-        sincronia={cc.scelto < 0 ? null : { spostamento: cc.spostamento, onSposta: cc.sposta }}
+        sincronia={
+          cc.scelto < 0
+            ? null
+            : { spostamento: cc.spostamento, onSposta: cc.sposta, auto: <SincronizzaDaSolo videoRef={videoRef} suono={elementoAudio} vtt={tracce[cc.scelto]?.vtt ?? null} onImposta={cc.imposta} /> }
+        }
       />
 
       <NoteLettore casa={casa} diretto={flusso.diretto} />

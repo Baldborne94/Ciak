@@ -14,9 +14,10 @@ import {
   syncSeriesStatus,
   type SeriesRef,
 } from '../lib/episodes'
+import { episodiNascosti } from '../lib/senzaSpoiler'
+import { usePersistedState } from '../lib/usePersistedState'
+import EpisodioRiga from './EpisodioRiga'
 import type { Episode, Season } from '../lib/types'
-
-const STILL_BASE = 'https://image.tmdb.org/t/p/w300'
 
 export default function SeasonsSection({
   tvId,
@@ -52,6 +53,12 @@ export default function SeasonsSection({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [watched, setWatched] = useState<Set<string>>(new Set())
+  // Senza spoiler: acceso di partenza, perché chi apre una serie a metà non ha
+  // ancora scelto niente, e una trama letta per sbaglio non si dimentica.
+  const [senzaSpoiler, setSenzaSpoiler] = usePersistedState('ciak:senza-spoiler', true)
+  // Gli episodi scoperti a mano, valgono per questa visita della scheda.
+  const [rivelati, setRivelati] = useState<Set<string>>(new Set())
+  useEffect(() => setRivelati(new Set()), [tvId])
 
   useEffect(() => {
     setLoading(true)
@@ -68,7 +75,12 @@ export default function SeasonsSection({
       setWatched(new Set())
       return
     }
-    listWatchedEpisodes(user.id, tvId).then(setWatched).catch(() => setWatched(new Set()))
+    listWatchedEpisodes(user.id, tvId)
+      .then(setWatched)
+      .catch((e: unknown) => {
+        logFailure('episodi visti non caricati')(e)
+        setWatched(new Set())
+      })
   }, [user, tvId])
 
   // Una volta caricati gli episodi della stagione richiesta, scorri alla sezione
@@ -84,6 +96,7 @@ export default function SeasonsSection({
 
   const seasonWatched = episodes.filter((e) => watched.has(epKey(selected, e.episodeNumber))).length
   const allWatched = episodes.length > 0 && seasonWatched === episodes.length
+  const nascosti = episodiNascosti(episodes, selected, { attivo: senzaSpoiler, visti: watched, rivelati })
 
   async function toggleEpisode(e: Episode) {
     if (!user) return
@@ -132,9 +145,22 @@ export default function SeasonsSection({
 
   return (
     <section ref={sectionRef} id="episodi" className="scroll-mt-20">
-      <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">
-        📺 Stagioni ed episodi
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-2xl tracking-wide text-zinc-100">📺 Stagioni ed episodi</h2>
+        <button
+          type="button"
+          onClick={() => setSenzaSpoiler((v) => !v)}
+          aria-pressed={senzaSpoiler}
+          title="Nasconde trama e fotogramma degli episodi che non hai ancora visto"
+          className={`rounded-md border px-3 py-1.5 text-xs transition ${
+            senzaSpoiler
+              ? 'border-projector/50 bg-projector/10 text-projector'
+              : 'border-theatre-700 text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          🙈 Senza spoiler
+        </button>
+      </div>
 
       {/* Season selector */}
       <div className="mb-5 flex flex-wrap gap-2">
@@ -181,64 +207,17 @@ export default function SeasonsSection({
       ) : (
         <div className="space-y-3">
           {episodes.map((e) => {
-            const isWatched = watched.has(epKey(selected, e.episodeNumber))
-            const isTarget =
-              selected === deepSeason && e.episodeNumber === deepEpisode
+            const key = epKey(selected, e.episodeNumber)
             return (
-              <div
+              <EpisodioRiga
                 key={e.id}
-                className={`flex gap-4 rounded-xl border p-3 transition ${
-                  isTarget
-                    ? 'border-projector ring-1 ring-projector/50 bg-projector/10'
-                    : isWatched
-                      ? 'border-projector/30 bg-projector/5'
-                      : 'border-theatre-800 bg-theatre-900/50'
-                }`}
-              >
-                <div className="hidden h-20 w-36 shrink-0 overflow-hidden rounded-md bg-theatre-800 sm:block">
-                  {e.stillPath ? (
-                    <img
-                      src={`${STILL_BASE}${e.stillPath}`}
-                      alt={e.name}
-                      loading="lazy"
-                      className={`h-full w-full object-cover ${isWatched ? '' : 'opacity-90'}`}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-2xl opacity-30">🎞️</div>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-semibold text-zinc-100">
-                      <span className="text-projector">{e.episodeNumber}.</span> {e.name}
-                    </h3>
-                    <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
-                      {e.voteAverage > 0 && <span className="text-projector">★ {e.voteAverage.toFixed(1)}</span>}
-                      {e.runtime ? <span>{e.runtime} min</span> : null}
-                    </div>
-                  </div>
-                  {e.airDate && (
-                    <p className="text-xs text-zinc-500">
-                      {new Date(e.airDate).toLocaleDateString('it-IT')}
-                    </p>
-                  )}
-                  {e.overview && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{e.overview}</p>}
-                </div>
-                {user && (
-                  <button
-                    onClick={() => toggleEpisode(e)}
-                    aria-label={isWatched ? 'Segna come da vedere' : 'Segna come visto'}
-                    title={isWatched ? 'Visto' : 'Segna come visto'}
-                    className={`self-center flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-sm transition ${
-                      isWatched
-                        ? 'border-projector bg-projector text-theatre-950'
-                        : 'border-theatre-600 text-zinc-500 hover:border-projector/60 hover:text-projector'
-                    }`}
-                  >
-                    ✓
-                  </button>
-                )}
-              </div>
+                episodio={e}
+                visto={watched.has(key)}
+                evidenziato={selected === deepSeason && e.episodeNumber === deepEpisode}
+                nascosto={nascosti.has(e.episodeNumber)}
+                onRivela={() => setRivelati((r) => new Set(r).add(key))}
+                onSegna={user ? () => toggleEpisode(e) : undefined}
+              />
             )
           })}
         </div>

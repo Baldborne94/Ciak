@@ -618,6 +618,9 @@ test('senza l’inglese i sottotitoli partono spenti, e si scelgono dal menu CC,
   await expect(menu).toBeHidden()
   await expect(cc).toHaveText('CC IT')
   await expect(page.getByRole('combobox', { name: 'Mostra' })).toHaveValue('0')
+  // Accanto allo spostamento a mano, quello automatico: ascolta il film e
+  // mette le battute dove si parla (la logica è in sincroniaAutomatica.test.ts).
+  await expect(page.getByRole('button', { name: '🎧 Sincronizza da solo' })).toBeVisible()
 
   // La dimensione delle battute si sceglie dallo stesso menu, e resta.
   await cc.click()

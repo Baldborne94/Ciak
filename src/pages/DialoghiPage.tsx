@@ -113,15 +113,16 @@ export default function DialoghiPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/streaming" className="text-sm text-zinc-400 hover:text-zinc-200">
-        ← Torna ai film
-      </Link>
+      {/* Come la Salute e la Valigia, le altre pagine della videoteca: il ritorno nella testata. */}
       <PageHeader
-        eyebrow="Videoteca"
+        eyebrow="Streaming"
         title="Cerca nei dialoghi"
         subtitle={voci === null ? undefined : `${voci.length === 1 ? 'Un titolo' : `${voci.length} titoli`} nell’indice: ogni film che guardi coi sottotitoli si aggiunge da sé.`}
       >
         <div className="flex flex-wrap gap-2">
+          <Link to="/streaming" className="btn-ghost whitespace-nowrap">
+            ← Videoteca
+          </Link>
           {lettura && <span className="self-center text-sm text-zinc-400">Leggo… {lettura.fatti} su {lettura.di}</span>}
           {cartellaCollegata() && (
             <button onClick={() => void leggiCartella()} disabled={lettura !== null} className="btn-ghost">

@@ -149,7 +149,7 @@ export default function SalutePage() {
 
   const intestazione = (
     <PageHeader eyebrow="Streaming" title="Salute della videoteca" subtitle="Cosa non va nei file della videoteca, e cosa fare: file rotti, formati che il browser non apre, titoli da riconoscere, doppioni, sottotitoli italiani ed episodi mancanti.">
-      <Link to="/streaming" className="btn-ghost">
+      <Link to="/streaming" className="btn-ghost shrink-0">
         ← Videoteca
       </Link>
     </PageHeader>

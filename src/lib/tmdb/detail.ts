@@ -1,6 +1,7 @@
 import { ricordaVoto } from '../votiFreschi'
 import { PAROLE_SOTTOGENERI } from '../subgenres'
 import { PAROLE_STAGIONI } from '../stagioneCineteca'
+import { classificazioniDa, etaDaClassificazioni } from '../etaConsigliata'
 import { tmdbFetch } from './client'
 import { normalise, countryName, scegliTrailer, type RawMedia, type RawDetail, type RawEpisode, type RawProvider, type RawPerson } from './raw'
 import { patchReadableTitles, fallbackReadableTitle, isReadableTitle, readablePersonName } from './titles'
@@ -117,7 +118,8 @@ export async function fetchAlternativeTitles(type: TmdbType, id: number): Promis
 }
 
 export async function fetchTitleFacts(type: TmdbType, id: number): Promise<TitleFacts> {
-  const raw = await tmdbFetch<RawDetail>(`/${type}/${id}`, { append_to_response: 'credits,keywords' })
+  // Nella stessa richiesta le classificazioni d'età, per il profilo bambini.
+  const raw = await tmdbFetch<RawDetail>(`/${type}/${id}`, { append_to_response: `credits,keywords,${type === 'movie' ? 'release_dates' : 'content_ratings'}` })
   const crew = raw.credits?.crew ?? []
   const directors = crew
     .filter((c) => c.job === 'Director' || c.job === 'Creator')
@@ -140,6 +142,7 @@ export async function fetchTitleFacts(type: TmdbType, id: number): Promise<Title
     // Solo quelle che dicono un sottogenere o una festa (gli addobbi della
     // Cineteca): le altre occuperebbero spazio nella cache senza servire.
     parole: (raw.keywords?.keywords ?? raw.keywords?.results ?? []).map((k) => k.name.toLowerCase()).filter((k) => PAROLE_SOTTOGENERI.has(k) || PAROLE_STAGIONI.has(k)),
+    eta: etaDaClassificazioni(classificazioniDa(raw.release_dates, raw.content_ratings)),
   }
 }
 
