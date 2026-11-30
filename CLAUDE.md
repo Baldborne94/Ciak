@@ -131,6 +131,31 @@ Due guardie automatiche, oltre ai test veri e propri:
   file: tutto ciò che è legato all'id (`user_streaming`, punto di ripresa,
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
   chiama ancora `drive_file_id`, per storia.
+- L'**elenco della videoteca** (`StreamingPage`) di partenza è una parete di
+  locandine (`GrigliaVideoteca`, «▦ Locandine | ≡ Righe», ricordata): le
+  locandine sono le custodie della Cineteca (`custodieDaVideoteca`,
+  `vocePerGriglia` per barra, nota e qualità), un film parte e una serie o
+  una saga si apre nella sua finestra. Sopra, sulla parete intera (non
+  cercando o filtrando), la **vetrina** (`VetrinaVideoteca`): in primo piano
+  ciò che stavi guardando col suo fotogramma (`useRetroCustodia`), e le file
+  «Continua a guardare», «Aggiunti di recente» (gli espositori di
+  `arredoPer`) e «Il commesso consiglia» (`consiglia`). La testata
+  (`AzioniVideoteca`) ha le viste, «Aggiorna», la «Salute» col numero di ciò
+  che si sa senza leggere i file, e le azioni rare nel menu «⋯ Altro»
+  (`MenuAltro`, che tiene montato il contenuto: il selettore di «Apri un
+  film» deve sopravvivere alla tendina chiusa). Nelle righe anno, durata,
+  genere e il bollino di qualità (`qualitaVideo.ts`, dal nome del file);
+  formato, peso e nome del file nel suggerimento (`title`). Negli E2E le
+  righe si trovano per nome del file con `getByTitle`, e i test dell'elenco
+  a righe lo scelgono in apertura (`ciak:videoteca-forma`).
+- Più **file dello stesso film** (le parti di Memories, due copie) nell'elenco
+  dicono cosa li distingue (`distinguiFile`, `partiFilm.ts`); le parti
+  numerate non sono doppioni nella Salute (`sonoParti`). Jellyfin tiene come
+  «versioni» dello stesso film i file di una cartella che si chiamano come lei
+  seguiti da « - qualcosa», e nell'elenco ne dà uno solo: Ciak chiede
+  `MediaSourceCount` e, per chi ne ha più d'una, le versioni
+  (`espandiVersioni`), un video per ognuna; il lettore apre la sorgente con
+  quell'id, non la prima.
 - Chi cambia **come si leggono i nomi dei file** (`sottotitoli.ts`:
   `filmDaCercare`, `stagioneDaCartella`; `videoteca.ts`: le chiavi delle
   serie) alza anche `VERSIONE_RICONOSCIMENTO` (`riconoscimento.ts`): è ciò che

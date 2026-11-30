@@ -160,13 +160,18 @@ async function conVideoFermo(page: Page, video: 'fermo' | 'illeggibile' = 'fermo
 async function apriSongOfTheSea(page: Page) {
   await page.goto('/streaming')
   await collega(page)
-  // Per nome del file: il titolo mostrato cambia quando Ciak lo riconosce.
-  await page.getByRole('button', { name: /Song\.of\.the\.Sea\.2014/ }).click()
+  // Per nome del file (nel suggerimento della riga): il titolo mostrato
+  // cambia quando Ciak lo riconosce.
+  await page.getByTitle(/Song\.of\.the\.Sea\.2014/).click()
   await expect(page).toHaveURL(alLettore('video-song-0001'))
 }
 
 test.beforeEach(async ({ page }) => {
   await signIn(page)
+  // Questi test descrivono l'elenco a righe (titoli, pulsanti accanto, serie
+  // che si aprono): lo scelgono, come farebbe chi lo preferisce. La parete di
+  // locandine, che è quella di partenza, ha i suoi test in griglia.spec.ts.
+  await page.addInitScript(() => localStorage.setItem('ciak:videoteca-forma', JSON.stringify('lista')))
   await mockSupabase(page)
   await mockTmdb(page)
   // TheIntroDB non conosce gli episodi di prova: vale il punto imparato per
@@ -197,7 +202,11 @@ test('«Streaming» elenca i film della cartella Ciak e li apre nel player', asy
   // del file senza estensione.
   await expect(page.getByText('Song of the Sea (2014) [1080p]')).toBeVisible()
   await expect(page.getByText('B99 S7E2', { exact: true })).toBeVisible()
-  await expect(page.getByText(/MP4 · 6 MB · Song\.of\.the\.Sea/)).toBeVisible()
+  // Nella riga ciò che serve per scegliere (la qualità dal nome del file); il
+  // formato, il peso e il nome del file nel suggerimento.
+  const song = page.getByRole('button', { name: /Song of the Sea/ })
+  await expect(song).toContainText('HD')
+  await expect(song).toHaveAttribute('title', /Song\.of\.the\.Sea.* · MP4 · 6 MB/)
   // L'MKV non compare, ma la pagina dice che c'è e come renderlo visibile.
   await expect(page.getByText('The.Secret.of.Kells.2009', { exact: false })).toHaveCount(0)
   await expect(page.getByText(/1 video in un altro formato \(MKV, AVI…\) è nascosto/)).toBeVisible()
@@ -252,18 +261,18 @@ test('i film della stessa saga stanno in una cartella con la locandina della sag
   await expect(cartella).toContainText('Saga · 2 film · 1979–1986 · 1 visti')
   await expect(cartella.locator('img')).toHaveAttribute('src', /alien-saga\.jpg$/)
   // Chiusa, i due film non sono righe sciolte dell'elenco.
-  await expect(page.getByRole('button', { name: /Aliens\.1986\.mp4/ })).toHaveCount(0)
+  await expect(page.getByTitle(/Aliens\.1986\.mp4/)).toHaveCount(0)
 
   await cartella.click()
   const filmDellaSaga = page.getByRole('list', { name: 'Film di Alien' })
-  await expect(filmDellaSaga.getByRole('button', { name: /Alien\.1979\.mp4/ })).toBeVisible()
-  await filmDellaSaga.getByRole('button', { name: /Aliens\.1986\.mp4/ }).click()
+  await expect(filmDellaSaga.getByTitle(/Alien\.1979\.mp4/)).toBeVisible()
+  await filmDellaSaga.getByTitle(/Aliens\.1986\.mp4/).click()
   await expect(page).toHaveURL(alLettore('video-aliens-1986'))
 
   // Cercando un film della saga, la cartella si apre da sola.
   await page.getByRole('link', { name: /Torna ai film/ }).click()
   await page.getByPlaceholder(/Cerca un titolo/).fill('Aliens')
-  await expect(page.getByRole('list', { name: 'Film di Alien' }).getByRole('button', { name: /Aliens\.1986\.mp4/ })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Film di Alien' }).getByTitle(/Aliens\.1986\.mp4/)).toBeVisible()
 })
 
 test('i film di un pacchetto si riconoscono uno per uno e finiscono nella cartella della loro saga', async ({ page }) => {
@@ -348,7 +357,7 @@ test('una saga di TMDB si modifica: diventa tua, e i film tolti tornano sciolti'
   await expect(page.getByRole('button', { name: /^Transformers ▸|^Transformers ▾/ })).toHaveCount(1)
   await expect(page.getByRole('button', { name: /^Transformers/ }).first()).toContainText('Saga · 1 film')
   // Bumblebee fuori, da solo nell'elenco.
-  await expect(page.getByRole('button', { name: /06 Transformers Bumblebee/ })).toBeVisible()
+  await expect(page.getByTitle(/06 Transformers Bumblebee/)).toBeVisible()
 })
 
 test('le «Mie liste» non compaiono nella videoteca; una saga fatta a mano si sceglie la copertina', async ({ page }) => {
@@ -431,7 +440,7 @@ test('una saga fatta a mano raccoglie film che su TMDB una saga non ce l’hanno
 
   await page.goto('/streaming')
   await collega(page)
-  await expect(page.getByRole('button', { name: /Alien\.1979\.mp4/ })).toBeVisible()
+  await expect(page.getByTitle(/Alien\.1979\.mp4/)).toBeVisible()
 
   await page.getByRole('button', { name: '＋ Crea una saga' }).click()
   const finestra = page.getByRole('dialog')
@@ -446,7 +455,7 @@ test('una saga fatta a mano raccoglie film che su TMDB una saga non ce l’hanno
   // Nell'elenco una cartella come le saghe di TMDB, e i film non più sparsi.
   const cartella = page.getByRole('button', { name: /^Xenomorfi ▸/ })
   await expect(cartella).toContainText('Saga · 2 film · 1979–1986')
-  await expect(page.getByRole('button', { name: /Aliens\.1986\.mp4/ })).toHaveCount(0)
+  await expect(page.getByTitle(/Aliens\.1986\.mp4/)).toHaveCount(0)
 
   // Si cambia: via Aliens, che torna al suo posto.
   await cartella.click()
@@ -456,13 +465,13 @@ test('una saga fatta a mano raccoglie film che su TMDB una saga non ce l’hanno
   await page.getByRole('dialog').getByRole('checkbox', { name: /^Aliens ·/ }).uncheck()
   await page.getByRole('dialog').getByRole('button', { name: 'Salva' }).click()
   await expect(page.getByRole('button', { name: /^Xenomorfi/ })).toContainText('Saga · 1 film')
-  await expect(page.getByRole('button', { name: /Aliens\.1986\.mp4/ })).toBeVisible()
+  await expect(page.getByTitle(/Aliens\.1986\.mp4/)).toBeVisible()
 
   // E si scioglie: i film restano, la saga no.
   await page.getByRole('button', { name: '✎ Modifica la saga' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sciogli la saga' }).click()
   await expect(page.getByRole('button', { name: /^Xenomorfi/ })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Alien\.1979\.mp4/ })).toBeVisible()
+  await expect(page.getByTitle(/Alien\.1979\.mp4/)).toBeVisible()
   expect(db.tables.user_lists.some((l) => l.name === 'Xenomorfi')).toBe(false)
 })
 
@@ -1396,7 +1405,8 @@ test('la videoteca si cerca, si ordina e si filtra per genere', async ({ page })
   await expect.poll(righe).toEqual([expect.stringContaining('B99 S7E2'), expect.stringContaining('Song of the Sea')])
   await ordina.selectOption({ label: 'Anno: più recenti' })
   await expect.poll(righe).toEqual([expect.stringContaining('Song of the Sea'), expect.stringContaining('B99 S7E2')])
-  await expect(page.getByText(/^2020 · MP4/)).toBeVisible()
+  // Ordinati per anno, l'anno si legge sotto il titolo (il catalogo di prova dà il 2020).
+  await expect(page.getByRole('button', { name: /Song of the Sea/ })).toContainText(/Song of the Sea\s*2020/)
   await ordina.selectOption({ label: 'Aggiunti di recente' })
   await expect.poll(righe).toEqual([expect.stringContaining('B99 S7E2'), expect.stringContaining('Song of the Sea')])
 

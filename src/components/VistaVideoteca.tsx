@@ -11,7 +11,7 @@ const VISTE: { vista: Vista; etichetta: string; indirizzo: string }[] = [
 
 export default function VistaVideoteca({ attuale }: { attuale: Vista }) {
   return (
-    <nav aria-label="Vista della videoteca" className="inline-flex rounded-lg border border-theatre-700 p-0.5 text-sm">
+    <nav aria-label="Vista della videoteca" className="inline-flex shrink-0 whitespace-nowrap rounded-lg border border-theatre-700 p-0.5 text-sm">
       {VISTE.map((v) =>
         v.vista === attuale ? (
           <span key={v.vista} aria-current="page" className="rounded-md bg-theatre-800 px-3 py-1.5 text-projector">

@@ -94,7 +94,7 @@ test.beforeEach(async ({ page }) => {
 async function apri(page: Page) {
   await page.goto('/streaming')
   await page.getByRole('button', { name: '📂 Collega la cartella dei film' }).click()
-  await page.getByRole('link', { name: '🩺 Salute' }).click()
+  await page.getByRole('link', { name: /^Salute della videoteca/ }).click()
   await expect(page).toHaveURL(/\/streaming\/salute$/)
 }
 

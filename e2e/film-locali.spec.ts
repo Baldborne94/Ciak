@@ -16,6 +16,10 @@ const SOTTOTITOLI = { name: 'Song.of.the.Sea.2014.1080p.it.srt', mimeType: 'appl
 
 test.beforeEach(async ({ page }) => {
   await signIn(page)
+  // Questi test descrivono l'elenco a righe (titoli, pulsanti accanto, serie
+  // che si aprono): lo scelgono, come farebbe chi lo preferisce. La parete di
+  // locandine, che è quella di partenza, ha i suoi test in griglia.spec.ts.
+  await page.addInitScript(() => localStorage.setItem('ciak:videoteca-forma', JSON.stringify('lista')))
   await mockTmdb(page)
   // OpenSubtitles non ha niente: valgono i sottotitoli accanto al video.
   await page.route('**/api/sottotitoli', (route) => route.fulfill({ json: { candidati: [] } }))
@@ -179,6 +183,8 @@ test('collegata la cartella del PC, la serie compare per stagioni e l’episodio
   // E la videoteca si rilegge da sola, senza ricollegare niente.
   await page.goto('/streaming')
   await expect(page.getByRole('button', { name: /Paprika \(2006\)/ })).toBeVisible()
+  // Le azioni rare stanno nel menu «⋯ Altro».
+  await page.getByRole('button', { name: '⋯ Altro' }).click()
   await page.getByRole('button', { name: 'Scollega la cartella' }).click()
   await expect(page.getByRole('button', { name: '📂 Collega la cartella dei film' })).toBeVisible()
 })
@@ -444,6 +450,8 @@ test('una serie salvata in Ciak copia da sola gli episodi nuovi e toglie quelli 
   expect(await fileSulDisco(page)).toContain('SERIE TV/South Park/Season 03/01 Rainforest Shmainforest.mp4')
 
   // Senza la cartella, l'episodio parte dalla copia, con le sue lingue.
+  // Le azioni rare stanno nel menu «⋯ Altro».
+  await page.getByRole('button', { name: '⋯ Altro' }).click()
   await page.getByRole('button', { name: 'Scollega la cartella' }).click()
   await page.getByText('South Park', { exact: true }).click()
   await page.getByRole('list', { name: 'Episodi di South Park sul dispositivo' }).getByRole('button', { name: /S3E2.*Guarda/ }).click()
@@ -554,6 +562,8 @@ test('un episodio salvato in Ciak senza sottotitoli li cerca online, e li tiene 
 
   // Come sul tablet: niente cartella e un'altra visita (i file letti in
   // questa il browser li ricorda), l'episodio parte dalla copia.
+  // Le azioni rare stanno nel menu «⋯ Altro».
+  await page.getByRole('button', { name: '⋯ Altro' }).click()
   await page.getByRole('button', { name: 'Scollega la cartella' }).click()
   await page.reload()
   await page.getByText('South Park', { exact: true }).click()

@@ -2,6 +2,8 @@ import { posterUrl } from '../lib/tmdb'
 import { taglia } from '../lib/filmOffline'
 import type { VideoFile } from '../lib/fileVideo'
 import type { VoceStreaming } from '../lib/streaming'
+import { bollinoQualita, qualitaDaNome } from '../lib/qualitaVideo'
+import { durataLeggibile } from '../lib/commesso'
 
 // «video/x-matroska» → «MKV»: il sottotipo MIME è poco leggibile.
 function formato(mime: string): string {
@@ -12,14 +14,18 @@ function formato(mime: string): string {
   return sotto.replace(/^x-/, '').toUpperCase()
 }
 
-// Un film della videoteca: locandina, titolo, file e avanzamento, con «▶
-// Guarda» e ✎ per scegliere il titolo. Lo stesso nell'elenco e dentro la
-// cartella di una saga.
+// Un film della videoteca: locandina, titolo, ciò che serve per sceglierlo
+// (anno, durata, genere, la qualità) e avanzamento, con «▶ Guarda» e ✎ per
+// scegliere il titolo. Formato, peso e nome del file interessano quando
+// qualcosa non va: stanno nel suggerimento e nella «Salute», non nella riga.
+// Lo stesso nell'elenco e dentro la cartella di una saga.
 export default function FilmVideoteca({
   video,
   voce,
   nome,
   anno,
+  durata = null,
+  genere = null,
   scaricato,
   onApri,
   onScegli,
@@ -28,15 +34,20 @@ export default function FilmVideoteca({
   voce: VoceStreaming | undefined
   nome: string
   anno: string | null
+  // Minuti, quando si sanno (dal lettore o dal catalogo).
+  durata?: number | null
+  // Il primo genere, già in parole.
+  genere?: string | null
   scaricato: boolean
   onApri: () => void
   onScegli: () => void
 }) {
   const avanzamento = voce?.durata ? Math.min(1, voce.posizione / voce.durata) : 0
   const daRiprendere = avanzamento > 0.02 && !voce?.visto_il
+  const qualita = bollinoQualita(qualitaDaNome(video.name))
   return (
     <div className="flex items-center">
-      <button onClick={onApri} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition hover:bg-theatre-800/60">
+      <button onClick={onApri} title={[video.name, formato(video.mimeType), taglia(video.size)].filter(Boolean).join(' · ')} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition hover:bg-theatre-800/60">
         {voce?.poster_path ? (
           <img src={posterUrl(voce.poster_path, 'w185') ?? undefined} alt="" loading="lazy" className="h-14 w-10 shrink-0 rounded object-cover" />
         ) : (
@@ -44,13 +55,9 @@ export default function FilmVideoteca({
         )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-zinc-100">{nome}</span>
-          <span className="block truncate text-xs text-zinc-500">
-            {anno && `${anno} · `}
-            {voce?.visto_il && '✓ Visto · '}
-            {scaricato && 'Offline · '}
-            {formato(video.mimeType)}
-            {taglia(video.size) && ` · ${taglia(video.size)}`}
-            {` · ${video.name}`}
+          <span className="flex items-center gap-2 truncate text-xs text-zinc-500">
+            <span className="truncate">{[anno, durata ? durataLeggibile(durata) : null, genere, voce?.visto_il ? '✓ Visto' : null, scaricato ? 'Offline' : null].filter(Boolean).join(' · ')}</span>
+            {qualita && <span className="shrink-0 rounded border border-zinc-600 px-1 text-[10px] font-semibold leading-4 text-zinc-300">{qualita}</span>}
           </span>
           {daRiprendere && (
             <span className="mt-1 block h-1 overflow-hidden rounded bg-theatre-800" aria-hidden="true">

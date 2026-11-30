@@ -70,4 +70,11 @@ describe('saluteVideoteca', () => {
       ['Chernobyl', ['s1', 's2'], 3],
     ])
   })
+
+  it('le parti numerate di un film a episodi non sono doppioni', () => {
+    const parti = ['01 - Magnetic Rose', '02 - Stink Bomb'].map((p, i) => video(`m${i}`, `Memories (1995) - ${p}.mkv`))
+    const arch = new Map(parti.map((v) => [v.id, voce(v.id, { tmdb_id: 42994, media_type: 'movie', titolo: 'Memories' })]))
+    expect(doppioni(parti, arch)).toEqual([])
+  })
 })
+
