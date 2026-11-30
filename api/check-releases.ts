@@ -108,6 +108,97 @@ async function aggiornaDate(db: SupabaseClient, chiave: string, oggi: string): P
   return aggiornati
 }
 
+// ── Gli episodi nuovi delle serie della videoteca ───────────────────────────
+
+// Un episodio di una serie che è nella videoteca (una riga di user_streaming).
+export interface EpisodioInVideoteca {
+  user_id: string
+  tmdb_id: number
+  stagione: number | null
+  episodio: number | null
+  titolo: string | null
+}
+
+// L'ultimo episodio andato in onda, come lo dice TMDB.
+export interface UltimoUscito {
+  season_number: number
+  episode_number: number
+  air_date?: string | null
+  name?: string | null
+}
+
+export interface EpisodioDaAvvisare {
+  user_id: string
+  tmdb_id: number
+  titolo: string
+  sigla: string
+  nome: string | null
+}
+
+// Per ogni persona e serie della sua videoteca: l'episodio uscito ieri che
+// nella videoteca non c'è (più avanti dell'ultimo che ha). Solo ieri: il cron
+// gira una volta al giorno, così ogni episodio si avvisa una volta sola senza
+// dover ricordare cosa si è già detto. Gli speciali (stagione 0) non contano.
+export function episodiDaAvvisare(righe: EpisodioInVideoteca[], ultimi: Map<number, UltimoUscito>, ieri: string): EpisodioDaAvvisare[] {
+  const serie = new Map<string, { user_id: string; tmdb_id: number; titolo: string; ultimo: [number, number] }>()
+  for (const r of righe) {
+    if (!r.stagione || r.episodio === null) continue
+    const k = `${r.user_id}|${r.tmdb_id}`
+    const g = serie.get(k) ?? { user_id: r.user_id, tmdb_id: r.tmdb_id, titolo: r.titolo ?? 'Una serie', ultimo: [0, 0] as [number, number] }
+    if (r.stagione > g.ultimo[0] || (r.stagione === g.ultimo[0] && r.episodio > g.ultimo[1])) g.ultimo = [r.stagione, r.episodio]
+    serie.set(k, g)
+  }
+  const avvisi: EpisodioDaAvvisare[] = []
+  for (const g of serie.values()) {
+    const u = ultimi.get(g.tmdb_id)
+    if (!u || u.air_date !== ieri || u.season_number < 1) continue
+    const giaCe = u.season_number < g.ultimo[0] || (u.season_number === g.ultimo[0] && u.episode_number <= g.ultimo[1])
+    if (giaCe) continue
+    const sigla = `S${u.season_number}E${u.episode_number}`
+    avvisi.push({ user_id: g.user_id, tmdb_id: g.tmdb_id, titolo: g.titolo, sigla, nome: u.name?.trim() || null })
+  }
+  return avvisi
+}
+
+// Le serie si chiedono a TMDB una per una: un tetto, il cron ha pochi secondi.
+const SERIE_PER_GIRO = 150
+
+async function trovaEpisodiNuovi(db: SupabaseClient, chiave: string, ieri: string): Promise<EpisodioDaAvvisare[]> {
+  // Gli episodi riconosciuti delle videoteche, a pagine (PostgREST ne dà al più mille).
+  const righe: EpisodioInVideoteca[] = []
+  for (let da = 0; ; da += 1000) {
+    const { data, error } = await db
+      .from('user_streaming')
+      .select('user_id, tmdb_id, stagione, episodio, titolo')
+      .eq('media_type', 'tv')
+      .not('tmdb_id', 'is', null)
+      .range(da, da + 999)
+    if (error) throw new Error(error.message)
+    righe.push(...((data ?? []) as EpisodioInVideoteca[]))
+    if ((data ?? []).length < 1000) break
+  }
+  const ids = [...new Set(righe.map((r) => r.tmdb_id))].slice(0, SERIE_PER_GIRO)
+  const ultimi = new Map<number, UltimoUscito>()
+  let falliti = 0
+  for (let i = 0; i < ids.length; i += 8) {
+    await Promise.all(
+      ids.slice(i, i + 8).map(async (id) => {
+        try {
+          const risposta = await fetch(urlTmdb(`/tv/${id}`, {}, chiave))
+          if (!risposta.ok) throw new Error(`TMDB ${risposta.status}`)
+          const ultimo = ((await risposta.json()) as { last_episode_to_air?: UltimoUscito | null }).last_episode_to_air
+          if (ultimo) ultimi.set(id, ultimo)
+        } catch {
+          falliti++
+        }
+      }),
+    )
+  }
+  // Una riga col totale, non una per serie.
+  if (falliti > 0) console.error(`[check-releases] episodi nuovi: ${falliti} serie su ${ids.length} non lette`)
+  return episodiDaAvvisare(righe, ultimi, ieri)
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   // Vercel invia da sé questa intestazione ai cron quando CRON_SECRET è fra le
   // variabili d'ambiente del progetto.
@@ -148,6 +239,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
   }
 
+  // Gli episodi usciti ieri delle serie della videoteca, che nella videoteca non ci sono.
+  const ieri = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  let episodi: EpisodioDaAvvisare[] = []
+  if (chiaveTmdb) {
+    try {
+      episodi = await trovaEpisodiNuovi(db, chiaveTmdb, ieri)
+    } catch (e) {
+      console.error('[check-releases] episodi nuovi non controllati:', e instanceof Error ? e.message : e)
+    }
+  }
+
   // Alerts released and not yet pushed.
   const { data: alerts, error: aErr } = await db
     .from('user_alerts')
@@ -160,13 +262,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return
   }
   const rows = (alerts ?? []) as AlertRow[]
-  if (rows.length === 0) {
-    res.status(200).json({ sent: 0, alerts: 0, dateAggiornate })
+  if (rows.length === 0 && episodi.length === 0) {
+    res.status(200).json({ sent: 0, alerts: 0, episodi: 0, dateAggiornate })
     return
   }
 
   // Subscriptions for the involved users.
-  const userIds = [...new Set(rows.map((r) => r.user_id))]
+  const userIds = [...new Set([...rows.map((r) => r.user_id), ...episodi.map((e) => e.user_id)])]
   const { data: subs, error: sErr } = await db
     .from('push_subscriptions')
     .select('user_id, endpoint, p256dh, auth')
@@ -210,6 +312,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     notifiedIds.push(a.id) // mark handled even if user has no device subscribed
   }
 
+  for (const e of episodi) {
+    const payload = JSON.stringify({
+      title: '📺 Episodio nuovo',
+      body: `${e.sigla}${e.nome ? ` «${e.nome}»` : ''} di «${e.titolo}» è uscito, e nella videoteca non c’è.`,
+      url: `/title/tv/${e.tmdb_id}`,
+      icon: '/icon-192.png',
+      badge: '/badge-96.png',
+    })
+    for (const s of subsByUser.get(e.user_id) ?? []) {
+      try {
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload)
+        sent++
+      } catch (err) {
+        const code = (err as { statusCode?: number }).statusCode
+        if (code === 404 || code === 410) staleEndpoints.push(s.endpoint)
+      }
+    }
+  }
+
   if (notifiedIds.length > 0) {
     await db.from('user_alerts').update({ push_notified: true }).in('id', notifiedIds)
   }
@@ -217,5 +338,5 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     await db.from('push_subscriptions').delete().in('endpoint', staleEndpoints)
   }
 
-  res.status(200).json({ alerts: rows.length, sent, removedStale: staleEndpoints.length, dateAggiornate })
+  res.status(200).json({ alerts: rows.length, episodi: episodi.length, sent, removedStale: staleEndpoints.length, dateAggiornate })
 }

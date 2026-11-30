@@ -1,6 +1,7 @@
 import { CARTELLA_CIAK, titoloVideo, type VideoFile } from './fileVideo'
 import { stagioneDaCartella } from './sottotitoli'
 import { italianoDaLingue, type EsameFile } from './esameFile'
+import { logFailure } from './logFailure'
 
 // Il server di casa: Jellyfin, sul PC a cui è attaccato il disco coi film.
 // Ciak gli chiede l'elenco dei video e li riproduce da lì, come fa con la cartella:
@@ -187,6 +188,22 @@ export interface ElementoGrezzo {
   Name?: string
   Path?: string
   DateCreated?: string
+  // Quanti file ha: più di uno quando Jellyfin li tiene come versioni dello
+  // stesso film (vedi espandiVersioni).
+  MediaSourceCount?: number
+}
+
+// Jellyfin tiene come «versioni» dello stesso film i file di una cartella che
+// si chiamano come lei seguiti da « - qualcosa»: «Memories (1995) - 01 -
+// Magnetic Rose.mkv», «- 02 - Stink Bomb»… Nell'elenco dei film ne dà uno
+// solo, e le altre parti di Memories sparivano. Ogni versione è un video suo,
+// con l'id della sua sorgente (che Jellyfin apre come un elemento).
+export function espandiVersioni(elementi: ElementoGrezzo[], sorgenti: Map<string, { Id: string; Path?: string }[]>): ElementoGrezzo[] {
+  return elementi.flatMap((e) => {
+    const sue = sorgenti.get(e.Id)
+    if (!sue || sue.length < 2) return [e]
+    return sue.map((s) => ({ ...e, Id: s.Id, Path: s.Path ?? e.Path }))
+  })
 }
 
 const parti = (percorso: string) => percorso.split(/[\\/]+/).filter(Boolean)
@@ -243,11 +260,27 @@ export async function elencaVideoJellyfin(): Promise<VideoFile[]> {
     return [] as LibreriaGrezza[]
   })
   const { Items } = await richiesta<{ Items: ElementoGrezzo[] }>(
-    `/Items?userId=${config.userId}&Recursive=true&IncludeItemTypes=Movie,Episode,Video&Fields=Path,DateCreated&EnableImages=false&EnableUserData=false`,
+    `/Items?userId=${config.userId}&Recursive=true&IncludeItemTypes=Movie,Episode,Video&Fields=Path,DateCreated,MediaSourceCount&EnableImages=false&EnableUserData=false`,
     {},
     config,
   )
-  return videoDaJellyfin(Items ?? [], librerie)
+  // Le versioni si chiedono solo per chi ne ha: sono pochi film.
+  const conVersioni = (Items ?? []).filter((e) => (e.MediaSourceCount ?? 1) > 1)
+  const sorgenti = new Map<string, { Id: string; Path?: string }[]>()
+  let falliti = 0
+  let ultimo: unknown = null
+  for (const e of conVersioni) {
+    const item = await richiesta<{ MediaSources?: { Id: string; Path?: string }[] }>(`/Users/${config.userId}/Items/${e.Id}`, {}, config).catch((err: unknown) => {
+      if (err instanceof ErroreJellyfin && err.sessione) throw err
+      // Senza, resta la versione principale: si dice una volta, col totale.
+      falliti++
+      ultimo = err
+      return { MediaSources: [] }
+    })
+    sorgenti.set(e.Id, item.MediaSources ?? [])
+  }
+  if (falliti > 0) logFailure('Versioni dei film del server di casa')(new Error(`${falliti} film su ${conVersioni.length}: ${String(ultimo)}`))
+  return videoDaJellyfin(espandiVersioni(Items ?? [], sorgenti), librerie)
 }
 
 // ── La scansione ────────────────────────────────────────────────────────────
@@ -447,7 +480,8 @@ export async function infoVideoJellyfin(fileId: string): Promise<InfoJellyfin> {
   const id = idJellyfin(fileId)
   if (!config || !id) throw new ErroreJellyfin('Il server di casa non è collegato.')
   const item = await richiesta<{ MediaSources?: SorgenteGrezza[] }>(`/Users/${config.userId}/Items/${id}`, {}, config)
-  const sorgente = item.MediaSources?.[0]
+  // Di un film con più versioni (le parti di Memories), proprio quella scelta.
+  const sorgente = item.MediaSources?.find((s) => s.Id.toLowerCase() === id.toLowerCase()) ?? item.MediaSources?.[0]
   if (!sorgente) throw new ErroreJellyfin('Il server non trova più questo video.')
   const info = infoDaSorgente(sorgente)
   if (fileIllegibile(info)) {

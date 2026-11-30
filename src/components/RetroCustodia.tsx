@@ -8,7 +8,7 @@ import type { Custodia } from '../lib/negozio'
 // La trama ha lo spazio che resta, e se è lunga scorre: con un titolo su due
 // righe e i crediti su tre ne restavano due righe, tagliate a metà frase.
 
-export default function RetroCustodia({ custodia: c, generi, retro }: { custodia: Custodia; generi: string[]; retro: StatoRetro }) {
+export default function RetroCustodia({ custodia: c, generi, retro, onTrailer }: { custodia: Custodia; generi: string[]; retro: StatoRetro; onTrailer?: (chiave: string) => void }) {
   const cofanetto = c.tipo === 'cofanetto'
   const pronto = retro.stato === 'pronto' ? retro.retro : null
   const durata = pronto?.durata ? `${pronto.durata} min${c.tipo === 'serie' ? ' a episodio' : ''}` : null
@@ -21,6 +21,15 @@ export default function RetroCustodia({ custodia: c, generi, retro }: { custodia
         {pronto?.slogan && <p className="line-clamp-2 shrink-0 text-[8px] italic leading-tight text-sky-200">{pronto.slogan}</p>}
         {pronto?.immagine && (
           <img src={backdropUrl(pronto.immagine, 'w300') ?? undefined} alt="" draggable={false} className="aspect-[5/2] w-full shrink-0 rounded-sm object-cover ring-1 ring-sky-900" />
+        )}
+        {pronto?.trailer && onTrailer && (
+          <button
+            type="button"
+            onClick={() => onTrailer(pronto.trailer as string)}
+            className="shrink-0 self-start rounded-sm bg-sky-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white hover:bg-sky-500"
+          >
+            ▶ Trailer
+          </button>
         )}
         {cofanetto ? (
           <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto text-[9px] leading-tight text-zinc-300">

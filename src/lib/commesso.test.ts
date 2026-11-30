@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { consiglia, durataLeggibile, pesiGeneri } from './commesso'
+import { consiglia, durataLeggibile, maratonaDi, pesiGeneri } from './commesso'
 import { custodia } from './negozioProva'
 import type { UserTitle } from './types'
 
@@ -72,3 +72,33 @@ describe('consiglia', () => {
     expect(durataLeggibile(95)).toBe('1 h 35 min')
   })
 })
+
+describe('la maratona', () => {
+  const nomiGeneri = new Map<number, string>()
+  const giorno = '2026-11-30'
+  const serie = custodia('Shōgun', { tipo: 'serie', generi: [18], durata: 58, rimasti: 8 }, { episodio: 'S1E3' })
+  const dischi = ['Alien', 'Aliens', 'Alien³'].map((t, i) => custodia(t, {}, { stato: i === 0 ? 'visto' : 'nuovo' }).disco)
+  const saga = custodia('Alien', { tipo: 'cofanetto', generi: [27], dischi, disco: dischi[1], durata: 137, durate: [117, 137, 114] })
+  const film = custodia('Dune', { generi: [878], durata: 155 })
+
+  it('una serie: quanti episodi stanno nel tempo; senza tempo contato, tutti quelli che restano', () => {
+    expect(maratonaDi(serie, 240)).toEqual({ quanti: 4, minuti: 232 })
+    expect(maratonaDi(serie, null)).toEqual({ quanti: 8, minuti: 464 })
+    // Uno solo non è una maratona.
+    expect(maratonaDi(serie, 90)).toBeNull()
+  })
+
+  it('un cofanetto: i film non visti da quello proposto in avanti, finché stanno nel tempo', () => {
+    expect(maratonaDi(saga, 255)).toEqual({ quanti: 2, minuti: 251, film: ['Aliens', 'Alien³'] })
+    expect(maratonaDi(saga, 200)).toBeNull()
+  })
+
+  it('un film solo non fa maratona; il commesso propone solo ciò che la fa, e dice quanti e quanto', () => {
+    expect(maratonaDi(film, null)).toBeNull()
+    const proposte = consiglia([serie, saga, film], { minuti: null, umore: null, maratona: true }, new Map(), { nomiGeneri, giorno })
+    expect(proposte.map((p) => p.custodia.titolo).sort()).toEqual(['Alien', 'Shōgun'])
+    expect(proposte.find((p) => p.custodia.titolo === 'Shōgun')?.perche[0]).toBe('Maratona: 8 episodi, da S1E3 · 7 h 44 min')
+    expect(proposte.find((p) => p.custodia.titolo === 'Alien')?.perche[0]).toBe('Maratona: Aliens, Alien³ · 4 h 11 min')
+  })
+})
+

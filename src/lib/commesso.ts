@@ -58,9 +58,45 @@ export function durataLeggibile(minuti: number): string {
   return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`
 }
 
+// La maratona: più episodi di fila di una serie, o più film di un cofanetto
+// (da quello proposto in avanti, quelli non visti), quanti ne stanno nel
+// tempo. Almeno due, se no è una serata normale. Senza tempo contato, tutto
+// ciò che resta.
+export interface Maratona {
+  quanti: number
+  minuti: number
+  // Di un cofanetto, quali film.
+  film?: string[]
+}
+
+export function maratonaDi(c: Custodia, minuti: number | null): Maratona | null {
+  const tetto = minuti === null ? Infinity : minuti + TOLLERANZA
+  if (c.tipo === 'serie') {
+    const d = c.durata
+    const rimasti = c.rimasti ?? 0
+    if (!d || rimasti < 2) return null
+    const quanti = Math.min(rimasti, Math.floor(tetto / d))
+    return quanti >= 2 ? { quanti, minuti: quanti * d } : null
+  }
+  if (c.tipo === 'cofanetto') {
+    const da = Math.max(0, c.dischi.indexOf(c.disco))
+    const film: string[] = []
+    let somma = 0
+    for (let i = da; i < c.dischi.length; i++) {
+      const d = c.durate?.[i]
+      if (c.dischi[i].stato === 'visto') continue
+      if (!d || somma + d > tetto) break
+      somma += d
+      film.push(c.dischi[i].titolo)
+    }
+    return film.length >= 2 ? { quanti: film.length, minuti: somma, film } : null
+  }
+  return null
+}
+
 export function consiglia(
   custodie: Custodia[],
-  { minuti, umore }: { minuti: number | null; umore: Umore | null },
+  { minuti, umore, maratona = false }: { minuti: number | null; umore: Umore | null; maratona?: boolean },
   pesi: Map<number, number>,
   { nomiGeneri, giorno }: { nomiGeneri: Map<number, string>; giorno: string },
 ): Proposta[] {
@@ -69,6 +105,8 @@ export function consiglia(
     custodie
       // Ciò che è da vedere: un film mai visto o a metà, una serie da continuare.
       .filter((c) => c.disco.stato !== 'visto')
+      // La maratona: solo ciò che ne fa una nel tempo che si ha.
+      .filter((c) => !maratona || maratonaDi(c, minuti) !== null)
       // Senza durata non si sa se ci sta: col tempo contato resta fuori.
       .filter((c) => minuti === null || (!!c.durata && c.durata <= minuti + TOLLERANZA))
       .filter((c) => !generiUmore || c.generi.some((g) => generiUmore.has(g)))
@@ -79,12 +117,14 @@ export function consiglia(
         const iniziato = c.inCorso !== undefined || c.disco.stato === 'riprendi'
         const punti = gusto + (iniziato ? 1000 : 0) + mescola(`${giorno}|${c.id}`)
         const perche: string[] = []
+        const m = maratona ? maratonaDi(c, minuti) : null
+        if (m) perche.push(`Maratona: ${m.film ? m.film.join(', ') : `${m.quanti} episodi${c.disco.episodio ? `, da ${c.disco.episodio}` : ''}`} · ${durataLeggibile(m.minuti)}`)
         if (c.disco.stato === 'riprendi') perche.push(c.disco.episodio ? `Avevi lasciato a metà ${c.disco.episodio}` : 'L’avevi lasciato a metà')
         else if (iniziato && c.disco.episodio) perche.push(`Continui da ${c.disco.episodio}`)
         if (c.tipo === 'cofanetto') perche.push(`Dal cofanetto, «${c.disco.titolo}»`)
         const preferito = gusti.find((x) => x.peso > 0 && nomiGeneri.has(x.g))
         if (preferito) perche.push(`Ti piace il genere ${nomiGeneri.get(preferito.g)}`)
-        if (c.durata) perche.push(`Dura ${durataLeggibile(c.durata)}${c.tipo === 'serie' ? ' a episodio' : ''}`)
+        if (c.durata && !m) perche.push(`Dura ${durataLeggibile(c.durata)}${c.tipo === 'serie' ? ' a episodio' : ''}`)
         return { custodia: c, perche, punti }
       })
       .sort((a, b) => b.punti - a.punti)

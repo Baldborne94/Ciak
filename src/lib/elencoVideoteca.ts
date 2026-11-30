@@ -1,6 +1,7 @@
 import { titoloVideo, type VideoFile } from './fileVideo'
 import type { Raccolta } from './raccolte'
 import { raggruppaPerCartella, raggruppaSaghe, unisciSaghe, type GruppoSaga } from './saghe'
+import { distinguiFile } from './partiFilm'
 import { titoloDaMostrare, type VoceStreaming } from './streaming'
 import { posterUrl } from './tmdb'
 import type { InfoTitoli } from './useInfoTitoli'
@@ -63,6 +64,22 @@ export function componiVideoteca(
   const chiaveTitolo = (id: string) => {
     const voce = archivio.get(id)
     return voce?.tmdb_id && voce.media_type === 'movie' ? `movie-${voce.tmdb_id}` : null
+  }
+  // Più file dello stesso film (le parti di Memories, due copie): ognuno dice
+  // cosa lo distingue, se no erano righe uguali (vedi partiFilm.ts).
+  const stessoFilm = new Map<string, FilmDellElenco[]>()
+  for (const f of film) {
+    // Non riconosciuti, valgono come lo stesso film se hanno lo stesso nome
+    // (quello della cartella: «Memories (1995)» per tutte e tre le parti).
+    const k = chiaveTitolo(f.riga.id) ?? `nome:${f.riga.nome}`
+    stessoFilm.set(k, [...(stessoFilm.get(k) ?? []), f])
+  }
+  for (const gruppo of stessoFilm.values()) {
+    if (gruppo.length < 2) continue
+    const resti = distinguiFile(gruppo.map((f) => f.video.name))
+    gruppo.forEach((f, i) => {
+      if (resti[i]) f.riga.nome = `${f.riga.nome} · ${resti[i]}`
+    })
   }
   const filmPerId = new Map(film.map((f) => [f.riga.id, f]))
   const perSaghe = raggruppaSaghe(

@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { logFailure } from '../lib/logFailure'
 import { useAuth } from '../lib/auth'
 import { usePersistedState } from '../lib/usePersistedState'
 import { posterUrl } from '../lib/tmdb'
+import { getCachedFacts } from '../lib/titleFactsCache'
 import { filtraVideoteca, generiPresenti, ordinaVideoteca, sigla, type GruppoSerie, type OrdineVideoteca, type RigaVideoteca } from '../lib/videoteca'
 import SerieVideoteca from '../components/SerieVideoteca'
 import SagaVideoteca from '../components/SagaVideoteca'
@@ -28,13 +29,16 @@ import { CARTELLA_CIAK, schedeCategorie, type VideoFile } from '../lib/fileVideo
 import { etichettaCopia } from '../lib/offlineCache'
 import { leggiJellyfin } from '../lib/jellyfin'
 import CollegaJellyfin from '../components/CollegaJellyfin'
-import ApriFilmLocale from '../components/ApriFilmLocale'
-import VistaVideoteca from '../components/VistaVideoteca'
+import AzioniVideoteca from '../components/AzioniVideoteca'
+import { daRiconoscere, doppioni } from '../lib/saluteVideoteca'
 import { dimenticaRitorno, leggiVistaVideoteca } from '../lib/viaggioCineteca'
-import ScegliCartella from '../components/ScegliCartella'
 import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
 import { componiVideoteca, type FilmDellElenco } from '../lib/elencoVideoteca'
+import { custodieDaVideoteca, type Custodia } from '../lib/negozio'
+import { vocePerGriglia } from '../lib/grigliaVideoteca'
+import { GrigliaVideoteca } from '../components/GrigliaVideoteca'
+import VetrinaVideoteca from '../components/VetrinaVideoteca'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { useSulDispositivo } from '../lib/useSulDispositivo'
@@ -79,11 +83,17 @@ export default function StreamingPage() {
   // Le serie aperte, per nome di cartella: la chiave della serie cambia quando
   // viene riconosciuta, e la lista aperta si richiudeva da sola.
   const [serieAperte, setSerieAperte] = useState<Set<string>>(new Set())
+  // Locandine (la parete) o righe (l'elenco di prima): si ricorda.
+  const [forma, setForma] = usePersistedState<'griglia' | 'lista'>('ciak:videoteca-forma', 'griglia')
+  // La serie o la saga aperta dalla griglia, nella sua finestra.
+  const [dettagli, setDettagli] = useState<string | null>(null)
   // «Scegli il titolo» dalla videoteca: per una serie intera o per un film.
   const [scelta, setScelta] = useState<{ nome: string; ricerca: string; video: VideoFile[] } | null>(null)
   // Dopo «Scegli il titolo»: i file che sono della serie ma non dicono che episodio sono.
   const [senzaNumero, setSenzaNumero] = useState<string | null>(null)
   const { info: infoTitoli, nomiGeneri } = useInfoTitoli(archivio)
+  // I fatti del catalogo in cache, letti una volta per tutto l'elenco.
+  const fatti = useMemo(() => getCachedFacts([...archivio.values()].flatMap((v) => (v.tmdb_id && v.media_type ? [`${v.media_type}-${v.tmdb_id}`] : []))), [archivio])
   // Le «Mie liste», che qui diventano raccolte: cartelle coi titoli della videoteca.
   const [raccolte, setRaccolte] = useState<Raccolta[]>([])
   // La saga fatta a mano di cui si sta scegliendo la copertina, e quella che si
@@ -179,9 +189,25 @@ export default function StreamingPage() {
   // Un genere che in questa scheda non c'è (cambiando scheda) vale «tutti».
   const genereValido = genere !== null && generiScheda.some((g) => g.id === genere) ? genere : null
   const quantiDaSistemare = righe.filter((r) => r.daSistemare).length
+  // Il numero sulla «Salute»: ciò che si sa senza leggere i file (quelli rotti
+  // e i sottotitoli li controlla la pagina, file per file).
+  const problemiNoti = daRiconoscere(video, archivio).length + doppioni(video, archivio).length + elenco.nonRiproducibili.length
   // Sistemato l'ultimo, il filtro si spegne da solo invece di lasciare un elenco vuoto.
   const filtroDaSistemare = soloDaSistemare && quantiDaSistemare > 0
   const elencoMostrato = ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine)
+
+  // Le locandine: le custodie della Cineteca, una per riga dell'elenco.
+  const custodie = new Map(custodieDaVideoteca(composta, archivio).map((c) => [c.id, c]))
+  const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
+  // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
+  const guarda = (c: Custodia) => navigate(`/streaming/${c.disco.videoId}`, { state: { titolo: c.disco.titoloLettore, file: c.disco.file } })
+  // Un film parte; una serie o una saga si apre nella sua finestra (aperta).
+  function apri(c: Custodia) {
+    if (c.tipo === 'film') return guarda(c)
+    const g = serie.get(c.id)
+    if (g) setSerieAperte((prima) => new Set(prima).add(g.cartella))
+    setDettagli(c.id)
+  }
 
   const rigaSerie = (gruppo: GruppoSerie) => (
     <SerieVideoteca
@@ -224,19 +250,30 @@ export default function StreamingPage() {
     />
   )
 
+  // Quanto dura un film: dal lettore, se l'ha già aperto, o dai fatti del
+  // catalogo in cache (le Statistiche e la Cineteca li hanno già chiesti).
+  const durataDi = (id: string) => {
+    const voce = archivio.get(id)
+    if (voce?.durata) return Math.round(voce.durata / 60)
+    const chiave = voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : null
+    return chiave ? (fatti.get(chiave)?.runtime ?? null) : null
+  }
+
   const rigaFilm = (v: VideoFile, riga: RigaVideoteca) => (
     <FilmVideoteca
       video={v}
       voce={archivio.get(v.id)}
       nome={riga.nome}
       anno={riga.anno}
+      durata={durataDi(v.id)}
+      genere={riga.generi.map((g) => nomiGeneri.get(g)).find(Boolean) ?? null}
       scaricato={scaricati.has(v.id)}
       onApri={() => navigate(`/streaming/${v.id}`, { state: { titolo: riga.nome, file: v.name } })}
       onScegli={() => setScelta({ nome: riga.nome, ricerca: filmDaCercare(v.name, v.cartella, v.serie ?? null).titolo, video: [v] })}
     />
   )
 
-  const rigaSaga = (chiave: string) => {
+  const rigaSaga = (chiave: string, sempreAperta = false) => {
     const saga = saghe.get(chiave)
     if (!saga) return null
     const suoi = saga.ids.map((id) => filmPerId.get(id) as FilmDellElenco)
@@ -289,7 +326,7 @@ export default function StreamingPage() {
         quanti={suoi.length}
         visti={suoi.filter((f) => !!archivio.get(f.video.id)?.visto_il).length}
         anni={anni.length === 0 ? null : anni[0] === anni[anni.length - 1] ? anni[0] : `${anni[0]}–${anni[anni.length - 1]}`}
-        apertaSempre={query.trim() !== ''}
+        apertaSempre={sempreAperta || query.trim() !== ''}
         onCancella={() => void cancellaGruppo(saga.chiave, saga.saga.name, suoi.map((f) => f.video))}
         cancellando={cancellando === saga.chiave}
       >
@@ -307,46 +344,22 @@ export default function StreamingPage() {
         title="La mia videoteca"
         subtitle="Film, serie, anime e cartoni della cartella collegata del PC, quelli che apri dal dispositivo e quelli salvati in Ciak, col lettore di Ciak."
       >
-        {video.length > 0 && <VistaVideoteca attuale="elenco" />}
-        {collegato && (
-          <Link to="/streaming/salute" className="btn-ghost" title="File rotti, doppioni, sottotitoli ed episodi mancanti">
-            🩺 Salute
-          </Link>
-        )}
-        {collegato && (
-          <div className="flex flex-wrap items-start gap-2">
-            {elenco.cartellaDaRiaprire && (
-              <ScegliCartella
-                riapri
-                etichetta={`📂 Riapri la cartella «${cartella}»`}
-                className="btn-primary"
-                onFatto={() => void elenco.cartellaPronta()}
-                onErrore={setErrore}
-              />
-            )}
-            <ApriFilmLocale />
-            <button onClick={() => void elenco.aggiorna()} disabled={caricando || elenco.scansione !== null} className="btn-ghost">
-              🔄 Aggiorna
-            </button>
-            {cartella ? (
-              <button onClick={() => void elenco.scollegaLaCartella()} className="btn-ghost">
-                Scollega la cartella
-              </button>
-            ) : (
-              <ScegliCartella etichetta="📂 Collega una cartella" onFatto={() => void elenco.cartellaPronta()} onErrore={setErrore} />
-            )}
-            {!elenco.casaCollegata && !moduloCasa && (
-              <button onClick={() => setModuloCasa(true)} className="btn-ghost">
-                🏠 Server di casa
-              </button>
-            )}
-            {elenco.casaCollegata && (
-              <button onClick={elenco.scollegaCasa} className="btn-ghost" title={leggiJellyfin()?.url}>
-                Scollega il server di casa
-              </button>
-            )}
-          </div>
-        )}
+        <AzioniVideoteca
+          conVista={video.length > 0}
+          collegato={collegato}
+          cartella={cartella}
+          cartellaDaRiaprire={elenco.cartellaDaRiaprire}
+          onCartellaPronta={() => void elenco.cartellaPronta()}
+          onErrore={setErrore}
+          onAggiorna={() => void elenco.aggiorna()}
+          aggiornando={caricando || elenco.scansione !== null}
+          onScollegaCartella={() => void elenco.scollegaLaCartella()}
+          casaCollegata={elenco.casaCollegata}
+          urlCasa={leggiJellyfin()?.url}
+          onScollegaCasa={elenco.scollegaCasa}
+          onServerCasa={moduloCasa ? null : () => setModuloCasa(true)}
+          problemi={problemiNoti}
+        />
       </PageHeader>
 
       {errore && <ErrorState title="Qualcosa è andato storto" message={errore} />}
@@ -459,8 +472,32 @@ export default function StreamingPage() {
               una serie aprila e premi «Scegli il titolo».
             </p>
           )}
+          <div role="group" aria-label="Come mostrare la videoteca" className="mb-3 flex justify-end gap-1 text-sm">
+            {(['griglia', 'lista'] as const).map((f) => (
+              <button key={f} type="button" aria-pressed={forma === f} onClick={() => setForma(f)} className={`rounded-lg px-3 py-1 transition ${forma === f ? 'bg-theatre-800 text-projector' : 'text-zinc-400 hover:text-zinc-100'}`}>
+                {f === 'griglia' ? '▦ Locandine' : '≡ Righe'}
+              </button>
+            ))}
+          </div>
           {elencoMostrato.length === 0 ? (
             <EmptyState title="Nessun titolo" message="Nessun video corrisponde alla ricerca o al genere scelto." icon="🔍" />
+          ) : forma === 'griglia' ? (
+            <>
+              {/* La vetrina solo sulla parete intera: cercando o filtrando si vuole l'elenco. */}
+              {!query.trim() && genereValido === null && !filtroDaSistemare && (
+                <>
+                  <VetrinaVideoteca custodie={[...custodie.values()]} userId={user?.id ?? null} nomiGeneri={nomiGeneri} vocePer={vocePer} onGuarda={guarda} />
+                  <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">Tutta la videoteca</h2>
+                </>
+              )}
+              <GrigliaVideoteca
+                voci={elencoMostrato.flatMap((riga) => {
+                  const c = custodie.get(riga.id)
+                  return c ? [vocePer(c)] : []
+                })}
+                onApri={apri}
+              />
+            </>
           ) : (
             <ul aria-label="Video della videoteca" className="divide-y divide-theatre-800 rounded-2xl border border-theatre-800 bg-theatre-900/40">
               {elencoMostrato.map((riga) => {
@@ -489,6 +526,13 @@ export default function StreamingPage() {
         archivio={archivio}
         onErrore={setErrore}
       />
+      {dettagli && (serie.has(dettagli) || saghe.has(dettagli)) && (
+        <Modal title={serie.get(dettagli)?.titolo ?? saghe.get(dettagli)?.saga.name ?? ''} onClose={() => setDettagli(null)} largo>
+          <ul className="divide-y divide-theatre-800 rounded-2xl border border-theatre-800 bg-theatre-900/40">
+            <li>{serie.has(dettagli) ? rigaSerie(serie.get(dettagli) as GruppoSerie) : rigaSaga(dettagli, true)}</li>
+          </ul>
+        </Modal>
+      )}
       {scelta && (
         <Modal title={`Che titolo è «${scelta.nome}»?`} onClose={() => setScelta(null)}>
           <p className="mb-3 text-sm text-zinc-400">

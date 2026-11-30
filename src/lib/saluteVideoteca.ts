@@ -1,6 +1,8 @@
 import { titoloVideo, type VideoFile } from './fileVideo'
 import { titoloDaMostrare, type VoceStreaming } from './streaming'
 import type { EsameFile } from './esameFile'
+import { sonoParti } from './partiFilm'
+import { pesoQualita, qualitaDaNome } from './qualitaVideo'
 
 // La «Salute della videoteca»: cosa non va nei file, trovato invece di
 // scoprirlo a mano un film alla volta. Qui le regole, logica pura; l'esame dei
@@ -44,9 +46,15 @@ export function doppioni(video: VideoFile[], archivio: Map<string, VoceStreaming
     gruppi.set(chiave, [...(gruppi.get(chiave) ?? []), v])
   }
   return [...gruppi.entries()]
-    .filter(([, file]) => file.length > 1)
-    // Il più grande prima: di solito è la versione da tenere.
-    .map(([chiave, file]) => ({ chiave, titolo: nomeDi(file[0], archivio), file: [...file].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)) }))
+    // Le parti numerate di un film a episodi (Memories) non sono copie.
+    .filter(([, file]) => file.length > 1 && !sonoParti(file.map((v) => v.name)))
+    // La versione migliore prima (4K HDR, 4K, 1080p…, dal nome del file), e a
+    // pari qualità la più grande: di solito è quella da tenere.
+    .map(([chiave, file]) => ({
+      chiave,
+      titolo: nomeDi(file[0], archivio),
+      file: [...file].sort((a, b) => pesoQualita(qualitaDaNome(b.name)) - pesoQualita(qualitaDaNome(a.name)) || (b.size ?? 0) - (a.size ?? 0)),
+    }))
     .sort((a, b) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true }))
 }
 

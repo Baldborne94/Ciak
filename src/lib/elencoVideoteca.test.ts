@@ -77,6 +77,29 @@ describe('componiVideoteca', () => {
   })
 })
 
+describe('più file dello stesso film', () => {
+  it('le parti di un film a episodi sono righe che dicono quale parte, non tre righe uguali', () => {
+    const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) =>
+      video(`jf-${i}`, `Memories (1995) - ${p}.mkv`, { categoria: 'Anime', cartella: 'Memories (1995)' }),
+    )
+    const arch = new Map(parti.map((v) => [v.id, voce(v.id, { tmdb_id: 42994, media_type: 'movie', titolo: 'Memories', poster_path: '/m.jpg' })]))
+    const nomi = componiVideoteca(parti, arch, VUOTE, []).voci.map((v) => v.riga.nome)
+    expect(nomi).toEqual(['Memories · 01 - Magnetic Rose', 'Memories · 02 - Stink Bomb', 'Memories · 03 - Cannon Fodder'])
+  })
+
+  it('anche non riconosciuti: due file nella stessa cartella, che ne prendono il nome, non si confondono', () => {
+    const copie = ['1080p', '2160p'].map((q) => video(`loc-${q}`, `Dune.2021.${q}.mp4`, { categoria: 'FILM', cartella: 'Dune (2021)' }))
+    const nomi = componiVideoteca(copie, new Map(), VUOTE, []).voci.map((v) => v.riga.nome)
+    expect(nomi).toEqual(['Dune (2021) · 1080p', 'Dune (2021) · 2160p'])
+  })
+
+  it('un film solo resta col suo nome', () => {
+    const solo = [video('a', 'Alien.1979.mp4')]
+    const arch = new Map([['a', voce('a', { tmdb_id: 348, media_type: 'movie', titolo: 'Alien' })]])
+    expect(componiVideoteca(solo, arch, VUOTE, []).voci[0].riga.nome).toBe('Alien')
+  })
+})
+
 describe('saghe dalla cartella', () => {
   // Dal NAS: i quattro film di Attack on Titan, che TMDB non riconosce dal
   // nome («[Anime Time] … Movie 03 - Kakusei no Houkou»), stavano sciolti

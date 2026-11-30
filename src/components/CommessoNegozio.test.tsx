@@ -47,4 +47,18 @@ describe('CommessoNegozio', () => {
     expect(within(proposte).getAllByRole('listitem')).toHaveLength(1)
     expect(proposte).toHaveTextContent('Una commedia')
   })
+
+  it('la maratona propone più episodi di fila che stanno nel tempo, e dice quanti', async () => {
+    const serie = custodia('Shōgun', { tipo: 'serie', generi: [27], durata: 58, rimasti: 8 }, { episodio: 'S1E3' })
+    render(<CommessoNegozio custodie={[...scaffali, serie]} titoli={[]} nomiGeneri={nomiGeneri} onPrendi={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Due ore e mezza' }))
+    await userEvent.click(screen.getByRole('button', { name: '🍿 Maratona' }))
+    const proposte = screen.getByRole('list', { name: 'Le proposte del commesso' })
+    expect(within(proposte).getAllByRole('listitem')).toHaveLength(1)
+    expect(proposte).toHaveTextContent('Maratona: 2 episodi, da S1E3 · 1 h 56 min')
+    // In mezz'ora nessuna maratona: lo dice.
+    await userEvent.click(screen.getByRole('button', { name: 'Mezz’ora' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Per una maratona servono almeno due episodi')
+  })
 })
+

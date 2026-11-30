@@ -3,6 +3,7 @@ import {
   collegaJellyfin,
   elencaVideoJellyfin,
   esameDaElemento,
+  espandiVersioni,
   flussoDiretto,
   flussoHls,
   flussoMp4,
@@ -221,6 +222,19 @@ describe('i file che Jellyfin non sa leggere', () => {
   })
 })
 
+describe('infoVideoJellyfin con più versioni (le parti di Memories)', () => {
+  it('apre proprio la versione scelta, non la prima', async () => {
+    localStorage.setItem('ciak:jellyfin', JSON.stringify({ url: 'https://casa.ts.net', token: 't', userId: 'u', utente: 'ale' }))
+    const versione = (id: string, nome: string) => ({ Id: id, Path: `Z:\\Anime\\Memories (1995)\\${nome}`, MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'h264' }] })
+    const prima = versione('1'.repeat(32), 'Memories (1995) - 01 - Magnetic Rose.mkv')
+    const seconda = versione('2'.repeat(32), 'Memories (1995) - 02 - Stink Bomb.mkv')
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ Id: '2'.repeat(32), MediaSources: [prima, seconda] }))))
+    const info = await infoVideoJellyfin(`jf-${'2'.repeat(32)}`)
+    expect(info.nome).toBe('Memories (1995) - 02 - Stink Bomb.mkv')
+    expect(info.sorgente).toBe('2'.repeat(32))
+  })
+})
+
 describe('flussoHlsRidotto', () => {
   // Il tablet lontano dal router si fermava a caricare: la qualità ridotta
   // pesa meno della metà di un episodio da 8 Mbit al secondo.
@@ -341,5 +355,26 @@ describe('esameDaElemento (la pagina «Salute della videoteca»)', () => {
     expect(esameDaElemento({ Id: 'a', MediaStreams: [video, sub('ita')] }).italiano).toBe(true)
     expect(esameDaElemento({ Id: 'a', MediaStreams: [video, sub('ita', false)] }).italiano).toBe(false)
     expect(esameDaElemento({ Id: 'a', MediaStreams: [video, sub('eng'), sub(undefined)] }).italiano).toBeNull()
+  })
+})
+
+describe('espandiVersioni (le parti di Memories)', () => {
+  it('un film con più versioni diventa un video per versione, col suo id e il suo file', () => {
+    const memories = { Id: 'a'.repeat(32), Type: 'Movie', Path: 'Z:\\Anime\\Memories (1995)\\Memories (1995) - 01 - Magnetic Rose.mkv', MediaSourceCount: 3 }
+    const altro = { Id: 'b'.repeat(32), Type: 'Movie', Path: 'Z:\\Film\\Alien.mkv' }
+    const sorgenti = new Map([
+      [
+        memories.Id,
+        ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) => ({ Id: String(i + 1).repeat(32), Path: `Z:\\Anime\\Memories (1995)\\Memories (1995) - ${p}.mkv` })),
+      ],
+    ])
+    const tutti = espandiVersioni([memories, altro], sorgenti)
+    expect(tutti.map((e) => e.Id)).toEqual(['1'.repeat(32), '2'.repeat(32), '3'.repeat(32), 'b'.repeat(32)])
+    expect(tutti[1].Path).toMatch(/02 - Stink Bomb\.mkv$/)
+  })
+
+  it('senza le sue versioni (non lette) resta com’era', () => {
+    const e = { Id: 'a'.repeat(32), Type: 'Movie', Path: 'x.mkv', MediaSourceCount: 2 }
+    expect(espandiVersioni([e], new Map())).toEqual([e])
   })
 })

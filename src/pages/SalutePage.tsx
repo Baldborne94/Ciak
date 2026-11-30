@@ -14,6 +14,7 @@ import { useStagioniSerie } from '../lib/useStagioniSerie'
 import { buchiDelleSerie, descriviMancanti, idSerieTmdb } from '../lib/stagioniTmdb'
 import { daRiconoscere, doppioni, nomeDi, rotti, senzaItaliano } from '../lib/saluteVideoteca'
 import { daLiberare, mesiFa } from '../lib/fareSpazio'
+import { bollinoQualita, qualitaDaNome } from '../lib/qualitaVideo'
 import { listAll } from '../lib/userTitles'
 import { usePersistedState } from '../lib/usePersistedState'
 import { raggruppaSerie } from '../lib/videoteca'
@@ -271,7 +272,7 @@ export default function SalutePage() {
             tono="avviso"
             icona="👯"
             titolo="Doppioni"
-            spiegazione="Lo stesso film, o lo stesso episodio, in più file: occupano spazio due volte. Il più grande è in cima, di solito è quello da tenere."
+            spiegazione="Lo stesso film, o lo stesso episodio, in più file: occupano spazio due volte. In cima la versione migliore (4K prima di HD, poi la più grande): di solito è quella da tenere."
             tuttoBene="Nessun doppione"
             voci={doppi}
             chiave={(d) => d.chiave}
@@ -283,6 +284,9 @@ export default function SalutePage() {
                   {d.file.map((v) => (
                     <li key={v.id} className="flex flex-wrap items-center justify-between gap-2">
                       <span className="min-w-0 truncate text-zinc-300">
+                        {bollinoQualita(qualitaDaNome(v.name)) && (
+                          <span className="mr-1.5 rounded border border-zinc-600 px-1 text-[10px] font-semibold text-zinc-200">{bollinoQualita(qualitaDaNome(v.name))}</span>
+                        )}
                         {v.name} <span className="text-xs text-zinc-500">· {dove(v)} {dimensione(v.size) && `· ${dimensione(v.size)}`}</span>
                       </span>
                       {bottoneCancella(v, '🗑 Cancella questo')}

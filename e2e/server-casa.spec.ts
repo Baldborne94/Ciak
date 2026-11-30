@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { mockTmdb, mockSupabase, signIn } from './support/mocks'
+import { mockTmdb, mockSupabase, signIn, E2E_USER } from './support/mocks'
 
 // Il server di casa: Jellyfin sul PC col disco dei film, al posto di (o
 // accanto a) Google Drive. Ermetico: il server è finto, risponde come
@@ -139,6 +139,10 @@ async function collega(page: Page) {
 
 test.beforeEach(async ({ page }) => {
   await signIn(page)
+  // Questi test descrivono l'elenco a righe (titoli, pulsanti accanto, serie
+  // che si aprono): lo scelgono, come farebbe chi lo preferisce. La parete di
+  // locandine, che è quella di partenza, ha i suoi test in griglia.spec.ts.
+  await page.addInitScript(() => localStorage.setItem('ciak:videoteca-forma', JSON.stringify('lista')))
   await mockTmdb(page)
 })
 
@@ -161,9 +165,45 @@ test('collegato il server di casa, la videoteca mostra i suoi film, MKV compresi
   // Ricaricando la pagina il collegamento resta, e si può togliere.
   await page.reload()
   await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+  // Le azioni rare stanno nel menu «⋯ Altro».
+  await page.getByRole('button', { name: '⋯ Altro' }).click()
   await page.getByRole('button', { name: 'Scollega il server di casa' }).click()
   await expect(page.getByRole('button', { name: '🏠 Collega il server di casa' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('ciak:jellyfin'))).toBeNull()
+})
+
+test('un film a episodi che Jellyfin tiene come versioni (Memories) compare con tutte le sue parti', async ({ page }) => {
+  // Le tre parti di Memories: per Jellyfin un film solo con tre versioni.
+  const MEMORIES = 'c'.repeat(32)
+  const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((nome, i) => ({ id: String(i + 1).repeat(32), nome }))
+  const percorso = (nome: string) => `E:\\Ciak\\ANIME\\Memories (1995)\\Memories (1995) - ${nome}.mkv`
+  await mockSupabase(page, {
+    user_streaming: parti.map((p) => ({
+      user_id: E2E_USER.id, drive_file_id: `jf-${p.id}`, nome_file: `Memories (1995) - ${p.nome}.mkv`, tmdb_id: 42994, media_type: 'movie', titolo: 'Memories',
+      poster_path: '/memories.jpg', stagione: null, episodio: null, abbinato_a_mano: true, posizione: 0, durata: null, secondi_visti: 0, visto_il: null,
+    })),
+  })
+  await mockJellyfin(page)
+  const campi: string[] = []
+  await page.route(`${SERVER}/**`, async (route) => {
+    const url = new URL(route.request().url())
+    const json = (dati: unknown) => route.fulfill({ json: dati, headers: { 'Access-Control-Allow-Origin': '*' } })
+    if (url.pathname === '/Items') {
+      campi.push(url.searchParams.get('Fields') ?? '')
+      return json({ Items: [{ Id: MEMORIES, Type: 'Movie', Name: 'Memories', Path: percorso(parti[0].nome), MediaSourceCount: 3 }], TotalRecordCount: 1 })
+    }
+    if (url.pathname === `/Users/utente1/Items/${MEMORIES}`) return json({ Id: MEMORIES, MediaSources: parti.map((p) => ({ Id: p.id, Path: percorso(p.nome) })) })
+    return route.fallback()
+  })
+  await collega(page)
+
+  // Tre righe, ognuna con la sua parte: non tre «Memories» uguali.
+  // (Il titolo lo dà il catalogo, quello di prova lo chiama «Titolo 42994».)
+  for (const p of parti) await expect(page.getByRole('button', { name: new RegExp(` · ${p.nome}`) })).toBeVisible()
+  expect(campi[0]).toContain('MediaSourceCount')
+  // Ogni parte apre la sua versione.
+  await page.getByRole('button', { name: / · 02 - Stink Bomb/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/jf-${parti[1].id}$`))
 })
 
 test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa alla conversione', async ({ page }) => {

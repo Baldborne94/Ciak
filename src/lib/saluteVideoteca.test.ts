@@ -70,4 +70,17 @@ describe('saluteVideoteca', () => {
       ['Chernobyl', ['s1', 's2'], 3],
     ])
   })
+
+  it('le parti numerate di un film a episodi non sono doppioni', () => {
+    const parti = ['01 - Magnetic Rose', '02 - Stink Bomb'].map((p, i) => video(`m${i}`, `Memories (1995) - ${p}.mkv`))
+    const arch = new Map(parti.map((v) => [v.id, voce(v.id, { tmdb_id: 42994, media_type: 'movie', titolo: 'Memories' })]))
+    expect(doppioni(parti, arch)).toEqual([])
+  })
+
+  it('fra i doppioni la versione migliore va in cima, anche se pesa meno', () => {
+    const copie = [video('x1', 'Dune.2021.1080p.mp4', 9), video('x2', 'Dune.2021.2160p.HDR.mp4', 7)]
+    const arch = new Map(copie.map((v) => [v.id, voce(v.id, { tmdb_id: 438631, media_type: 'movie', titolo: 'Dune' })]))
+    expect(doppioni(copie, arch)[0].file.map((f) => f.id)).toEqual(['x2', 'x1'])
+  })
 })
+

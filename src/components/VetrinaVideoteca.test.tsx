@@ -1,0 +1,48 @@
+import { describe, it, expect, vi } from 'vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import VetrinaVideoteca from './VetrinaVideoteca'
+import { custodia } from '../lib/negozioProva'
+import { vocePerGriglia } from '../lib/grigliaVideoteca'
+
+// La vetrina: in primo piano ciò che stavi guardando, col suo fotogramma e
+// «Riprendi»; sotto, le file. Qui il clic fa partire il disco.
+
+vi.mock('../lib/userTitles', () => ({ listAll: vi.fn(async () => []) }))
+vi.mock('../lib/tmdb', async (originale) => ({
+  ...(await originale<typeof import('../lib/tmdb')>()),
+  getRetroCustodia: vi.fn(async () => ({ trama: '', slogan: 'Questa volta è guerra', immagine: '/aliens-sfondo.jpg', durata: 137 })),
+}))
+
+describe('VetrinaVideoteca', () => {
+  const aliens = custodia('Aliens', { chiavi: ['movie-679'], inCorso: '2026-11-29T21:00:00Z' }, { stato: 'riprendi' })
+  const shogun = custodia('Shōgun', { tipo: 'serie', chiavi: ['tv-126308'], inCorso: '2026-11-20T21:00:00Z' }, { episodio: 'S1E2' })
+  const song = custodia('Song of the Sea', { aggiunto: '2026-11-28T10:00:00Z' })
+  const vecchio = custodia('Vecchio', { aggiunto: '2025-01-01T10:00:00Z' })
+
+  it('in primo piano l’ultimo in corso, col suo sfondo, e «Riprendi» fa partire il disco', async () => {
+    const onGuarda = vi.fn()
+    render(<VetrinaVideoteca custodie={[aliens, shogun, song, vecchio]} userId="u" nomiGeneri={new Map()} vocePer={(c) => vocePerGriglia(c)} onGuarda={onGuarda} />)
+    const primo = screen.getByRole('region', { name: 'In primo piano' })
+    expect(within(primo).getByRole('heading', { name: 'Aliens' })).toBeInTheDocument()
+    expect(await within(primo).findByText('Questa volta è guerra')).toBeInTheDocument()
+    expect(primo.querySelector('img')?.getAttribute('src')).toContain('/aliens-sfondo.jpg')
+    await userEvent.click(within(primo).getByRole('button', { name: '▶ Riprendi' }))
+    expect(onGuarda).toHaveBeenCalledWith(aliens)
+  })
+
+  it('le file: in corso (senza quello in primo piano), gli ultimi arrivi, i consigli del commesso', async () => {
+    const onGuarda = vi.fn()
+    render(<VetrinaVideoteca custodie={[aliens, shogun, song, vecchio]} userId="u" nomiGeneri={new Map()} vocePer={(c) => vocePerGriglia(c)} onGuarda={onGuarda} />)
+    const inCorso = screen.getByRole('region', { name: 'Continua a guardare' })
+    expect(within(inCorso).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.click(within(inCorso).getByRole('button', { name: /^Shōgun/ }))
+    expect(onGuarda).toHaveBeenCalledWith(shogun)
+    // Del primo giorno della videoteca non c'è niente di nuovo; Song of the Sea sì.
+    expect(within(screen.getByRole('region', { name: 'Aggiunti di recente' })).getAllByRole('listitem')).toHaveLength(1)
+    // Il commesso consiglia ciò che non è in corso.
+    const consigli = screen.getByRole('region', { name: 'Il commesso consiglia' })
+    expect(consigli).toHaveTextContent('Song of the Sea')
+    expect(consigli).not.toHaveTextContent('Aliens')
+  })
+})
