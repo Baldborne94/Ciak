@@ -10,27 +10,33 @@ import { riquadroTrickplay, type SorgenteAnteprime } from '../lib/anteprime'
 const LARGHEZZA = 176 // pixel, come le miniature di Jellyfin rimpicciolite
 
 interface Props {
-  sorgente: NonNullable<SorgenteAnteprime>
+  // Senza sorgente (nessuna miniatura, ma i capitoli sì) solo nome e minuto.
+  sorgente: SorgenteAnteprime
   secondi: number
+  capitolo?: string | null
   x: number // dal bordo sinistro della barra
   larghezzaBarra: number
   visibile: boolean
 }
 
-export default function AnteprimaBarra({ sorgente, secondi, x, larghezzaBarra, visibile }: Props) {
+export default function AnteprimaBarra({ sorgente, secondi, capitolo = null, x, larghezzaBarra, visibile }: Props) {
   const sinistra = Math.min(Math.max(0, x - LARGHEZZA / 2), Math.max(0, larghezzaBarra - LARGHEZZA))
   return (
     <div
       role="img"
-      aria-label={`Anteprima a ${formattaTempo(secondi)}`}
+      aria-label={`Anteprima a ${formattaTempo(secondi)}${capitolo ? `, ${capitolo}` : ''}`}
       aria-hidden={!visibile}
       className={`pointer-events-none absolute bottom-full mb-2 overflow-hidden rounded-lg border border-white/20 bg-black shadow-lg transition-opacity ${
         visibile ? 'opacity-100' : 'opacity-0'
       }`}
       style={{ left: sinistra, width: LARGHEZZA }}
     >
-      {sorgente.tipo === 'trickplay' ? <Mosaico sorgente={sorgente} secondi={secondi} /> : <VideoPiccolo src={sorgente.src} secondi={secondi} />}
-      <span className="absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-center text-xs tabular-nums text-zinc-100">{formattaTempo(secondi)}</span>
+      {sorgente?.tipo === 'trickplay' && <Mosaico sorgente={sorgente} secondi={secondi} />}
+      {sorgente?.tipo === 'video' && <VideoPiccolo src={sorgente.src} secondi={secondi} />}
+      <span className={`${sorgente ? 'absolute inset-x-0 bottom-0' : 'block'} bg-black/70 px-1 py-0.5 text-center text-xs tabular-nums text-zinc-100`}>
+        {capitolo && <span className="block truncate font-medium">{capitolo}</span>}
+        {formattaTempo(secondi)}
+      </span>
     </div>
   )
 }

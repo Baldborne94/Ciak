@@ -2,6 +2,7 @@ import { useEffect, useState, type PointerEvent, type ReactNode, type RefObject 
 import { formattaTempo } from '../lib/streaming'
 import { useElementoVideo } from '../lib/useElementoVideo'
 import { tempoDaPuntatore, type SorgenteAnteprime } from '../lib/anteprime'
+import { capitoloAl, type Capitolo } from '../lib/capitoli'
 import AnteprimaBarra from './AnteprimaBarra'
 
 // La barra dei comandi di Ciak, al posto di quella del browser. Il suo ⛶
@@ -21,6 +22,8 @@ interface Props {
   suono?: HTMLMediaElement | null
   // Da dove prendere il fotogramma sopra la barra (vedi anteprime.ts).
   anteprime?: SorgenteAnteprime
+  // I capitoli del file: tacche sulla barra, e il nome nell'anteprima.
+  capitoli?: Capitolo[]
   children?: ReactNode // il menu dei sottotitoli
 }
 
@@ -34,7 +37,7 @@ interface Stato {
 
 const VUOTO: Stato = { inPausa: true, tempo: 0, durata: null, muto: false, volume: 1 }
 
-export default function BarraLettore({ videoRef, visibile, cinema, onSchermoIntero, suono, anteprime = null, children }: Props) {
+export default function BarraLettore({ videoRef, visibile, cinema, onSchermoIntero, suono, anteprime = null, capitoli = [], children }: Props) {
   const video = useElementoVideo(videoRef)
   const volumeDi = suono ?? video
   const [stato, setStato] = useState<Stato>(VUOTO)
@@ -44,7 +47,7 @@ export default function BarraLettore({ videoRef, visibile, cinema, onSchermoInte
   const [punto, setPunto] = useState<{ secondi: number; x: number; larghezza: number } | null>(null)
   const [sopra, setSopra] = useState(false)
   const suBarra = (e: PointerEvent<HTMLInputElement>) => {
-    if (stato.durata === null || !anteprime) return
+    if (stato.durata === null || (!anteprime && capitoli.length === 0)) return
     const r = e.currentTarget.getBoundingClientRect()
     const x = e.clientX - r.left
     setPunto({ secondi: tempoDaPuntatore(x, r.width, stato.durata), x, larghezza: r.width })
@@ -92,8 +95,34 @@ export default function BarraLettore({ videoRef, visibile, cinema, onSchermoInte
       }`}
     >
       <div className="relative">
-        {anteprime && punto && stato.durata !== null && (
-          <AnteprimaBarra sorgente={anteprime} secondi={punto.secondi} x={punto.x} larghezzaBarra={punto.larghezza} visibile={sopra && visibile} />
+        {(anteprime || capitoli.length > 0) && punto && stato.durata !== null && (
+          <AnteprimaBarra
+            sorgente={anteprime}
+            secondi={punto.secondi}
+            capitolo={capitoloAl(capitoli, punto.secondi)?.nome ?? null}
+            x={punto.x}
+            larghezzaBarra={punto.larghezza}
+            visibile={sopra && visibile}
+          />
+        )}
+        {stato.durata !== null && capitoli.length > 0 && (
+          // Le tacche dei capitoli, appena sopra la barra: sopra la barra
+          // stessa avrebbero rubato il trascinamento.
+          <div role="group" aria-label="Capitoli" className="relative mb-0.5 h-2.5">
+            {capitoli.map((c) => (
+              <button
+                key={c.inizio}
+                type="button"
+                aria-label={`Capitolo: ${c.nome}`}
+                title={c.nome}
+                onClick={() => vaiA(c.inizio)}
+                className="absolute top-0 flex h-2.5 w-3 -translate-x-1/2 justify-center"
+                style={{ left: `${(c.inizio / (stato.durata as number)) * 100}%` }}
+              >
+                <span aria-hidden="true" className="h-full w-0.5 rounded-full bg-white/70" />
+              </button>
+            ))}
+          </div>
         )}
         <input
           type="range"

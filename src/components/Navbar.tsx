@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useIdentityCtx } from '../lib/identityCtx'
+import { EVENTO_CERCA_OVUNQUE } from '../lib/ricercaUnica'
 
 // Primary links shown inline. Anime/Cartoni now live inside "Cerca".
 const primary = [
@@ -144,6 +145,15 @@ export default function Navbar() {
         <div className="flex shrink-0 items-center gap-2">
           {user ? (
             <>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(EVENTO_CERCA_OVUNQUE))}
+                title="Cerca ovunque (Ctrl+K)"
+                aria-label="Cerca ovunque"
+                className="rounded-lg px-2 py-2 text-lg text-zinc-400 transition hover:text-zinc-100"
+              >
+                🔎
+              </button>
               <NavLink
                 to="/settings"
                 title="Impostazioni"

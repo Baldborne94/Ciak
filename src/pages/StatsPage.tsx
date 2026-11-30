@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { MONTH_LABELS } from '../lib/watchRhythm'
 import { EmptyState, ErrorState, Loader } from '../components/States'
@@ -305,7 +306,11 @@ export default function StatsPage() {
         eyebrow="Il tuo cinema"
         title="Statistiche"
         subtitle="Un ritratto dei tuoi gusti: quanto guardi, cosa preferisci, registi e attori ricorrenti e l'evoluzione anno per anno."
-      />
+      >
+        <Link to="/anno" className="btn-ghost">
+          📅 Il tuo anno
+        </Link>
+      </PageHeader>
 
       {loading ? (
         <Loader label="Calcolo le statistiche… (leggo i dettagli dei tuoi titoli)" />

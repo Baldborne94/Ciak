@@ -68,6 +68,9 @@ export default function AzioniVideoteca({
             <Link to="/streaming/anno" className="btn-ghost">
               📅 Il tuo anno in videoteca
             </Link>
+            <Link to="/streaming/valigia" className="btn-ghost">
+              🧳 Prepara la valigia
+            </Link>
             <ApriFilmLocale />
             {cartella ? (
               <button onClick={onScollegaCartella} className="btn-ghost">

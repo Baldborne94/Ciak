@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
+import RiquadroAnno from '../components/RiquadroAnno'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { useAuth } from '../lib/auth'
 import { elencaStreaming, type VoceStreaming } from '../lib/streaming'
@@ -74,34 +75,34 @@ export default function AnnoVideotecaPage() {
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Riquadro titolo="Davanti allo schermo" grande={`${r.ore} ${r.ore === 1 ? 'ora' : 'ore'}`}>
+            <RiquadroAnno titolo="Davanti allo schermo" grande={`${r.ore} ${r.ore === 1 ? 'ora' : 'ore'}`}>
               {r.film} film e {r.episodi} {r.episodi === 1 ? 'episodio' : 'episodi'} finiti
-            </Riquadro>
+            </RiquadroAnno>
             {r.serie && (
-              <Riquadro titolo="La serie dell’anno" grande={r.serie.titolo}>
+              <RiquadroAnno titolo="La serie dell’anno" grande={r.serie.titolo}>
                 {r.serie.episodi} {r.serie.episodi === 1 ? 'episodio' : 'episodi'}
-              </Riquadro>
+              </RiquadroAnno>
             )}
             {r.genere && (
-              <Riquadro titolo="Il genere" grande={r.genere.nome}>
+              <RiquadroAnno titolo="Il genere" grande={r.genere.nome}>
                 {r.genere.titoli} {r.genere.titoli === 1 ? 'titolo' : 'titoli'}
-              </Riquadro>
+              </RiquadroAnno>
             )}
             {r.mese && (
-              <Riquadro titolo="Il mese più pieno" grande={MESI[r.mese.mese]}>
+              <RiquadroAnno titolo="Il mese più pieno" grande={MESI[r.mese.mese]}>
                 {r.mese.finiti} {r.mese.finiti === 1 ? 'titolo finito' : 'titoli finiti'}
-              </Riquadro>
+              </RiquadroAnno>
             )}
             {r.giornoPiuLungo && (
-              <Riquadro titolo="La maratona più lunga" grande={data(r.giornoPiuLungo.data)}>
+              <RiquadroAnno titolo="La maratona più lunga" grande={data(r.giornoPiuLungo.data)}>
                 {r.giornoPiuLungo.titoli} di fila, {durata(r.giornoPiuLungo.minuti)}
-              </Riquadro>
+              </RiquadroAnno>
             )}
             {r.primo && (
-              <Riquadro titolo="Il primo dell’anno" grande={r.primo.titolo}>
+              <RiquadroAnno titolo="Il primo dell’anno" grande={r.primo.titolo}>
                 il {data(r.primo.data)}
                 {r.ultimo && ` · l’ultimo: ${r.ultimo.titolo}, il ${data(r.ultimo.data)}`}
-              </Riquadro>
+              </RiquadroAnno>
             )}
           </div>
 
@@ -120,15 +121,5 @@ export default function AnnoVideotecaPage() {
         </>
       )}
     </div>
-  )
-}
-
-function Riquadro({ titolo, grande, children }: { titolo: string; grande: string; children: ReactNode }) {
-  return (
-    <section aria-label={titolo} className="rounded-2xl border border-white/10 bg-gradient-to-br from-white/[0.06] to-transparent p-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-projector/80">{titolo}</p>
-      <p className="mt-2 font-display text-3xl tracking-wide first-letter:uppercase text-zinc-50">{grande}</p>
-      <p className="mt-1 text-sm text-zinc-400">{children}</p>
-    </section>
   )
 }

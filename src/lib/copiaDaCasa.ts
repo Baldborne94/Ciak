@@ -1,5 +1,7 @@
 import { salvaRispostaSulDispositivo, type SottotitoloOffline } from './filmOffline'
-import { ErroreJellyfin, fermaConversione, flussoDiretto, flussoMp4, riproducibileDirettamente, tracciaPredefinita, type InfoJellyfin } from './jellyfin'
+import { ErroreJellyfin, fermaConversione, flussoDiretto, flussoMp4, riproducibileDirettamente, sottotitoliDaChiedere, sottotitoloJellyfin, tracciaPredefinita, type InfoJellyfin } from './jellyfin'
+import { nomeLingua } from './sottotitoli'
+import { logFailure } from './logFailure'
 
 // «Salva in Ciak» per un video del server di casa: lo si scarica da Jellyfin
 // nella cache del lettore (vedi filmOffline), e poi si guarda anche col PC
@@ -122,4 +124,26 @@ export async function copiaDaCasa(p: {
     // Una conversione che non serve più si ferma: il PC lavorerebbe per niente.
     if (piano.convertito) fermaConversione(sessione)
   }
+}
+
+// I sottotitoli da portare con una copia fatta senza aprire il lettore (la
+// valigia): uno in italiano e uno in inglese, quelli interi prima dei soli
+// cartelli. Uno che non arriva si salta, la copia vale lo stesso (il lettore
+// li cerca da sé, con la rete).
+export async function sottotitoliPerCopia(fileId: string, info: InfoJellyfin): Promise<SottotitoloOffline[]> {
+  const fatti: SottotitoloOffline[] = []
+  for (const s of sottotitoliDaChiedere(info.sottotitoli)) {
+    const chiave = s.lingua === 'ita' || s.lingua === 'it' ? 'it' : s.lingua === 'eng' || s.lingua === 'en' ? 'en' : 'altro'
+    if (fatti.some((f) => f.chiave === chiave) || s.forzato) continue
+    try {
+      const r = await fetch(sottotitoloJellyfin(fileId, info, s.indice))
+      if (!r.ok) continue
+      // Jellyfin dice «ita», il lettore di Ciak «it» (come i file accanto).
+      const lingua = chiave === 'altro' ? s.lingua : chiave
+      fatti.push({ chiave, lingua, etichetta: `${nomeLingua(lingua)} · dal server di casa`, vtt: await r.text() })
+    } catch (e) {
+      logFailure('Sottotitoli per la copia dal server di casa')(e)
+    }
+  }
+  return fatti
 }

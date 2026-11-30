@@ -24,6 +24,8 @@ const NegozioPage = lazy(() => import('./pages/NegozioPage'))
 const SalutePage = lazy(() => import('./pages/SalutePage'))
 const DialoghiPage = lazy(() => import('./pages/DialoghiPage'))
 const AnnoVideotecaPage = lazy(() => import('./pages/AnnoVideotecaPage'))
+const AnnoPage = lazy(() => import('./pages/AnnoPage'))
+const ValigiaPage = lazy(() => import('./pages/ValigiaPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const UpcomingPage = lazy(() => import('./pages/UpcomingPage'))
 const DaRecuperare = lazy(() => import('./pages/DaRecuperare'))
@@ -156,6 +158,15 @@ export default function App() {
             </RequireAuth>
           }
         />
+        {/* La valigia per i viaggi: cosa salvare per guardarlo senza rete. */}
+        <Route
+          path="streaming/valigia"
+          element={
+            <RequireAuth>
+              <ValigiaPage />
+            </RequireAuth>
+          }
+        />
         {/* Il tuo anno in videoteca: il riepilogo di ciò che si è guardato. */}
         <Route
           path="streaming/anno"
@@ -184,6 +195,15 @@ export default function App() {
         />
         {/* Il primo indirizzo della sezione, prima che diventasse «Streaming». */}
         <Route path="drive" element={<Navigate to="/streaming" replace />} />
+        {/* Il tuo anno: il riepilogo di tutto l'archivio (vedi AnnoPage). */}
+        <Route
+          path="anno"
+          element={
+            <RequireAuth>
+              <AnnoPage />
+            </RequireAuth>
+          }
+        />
         <Route
           path="statistiche"
           element={

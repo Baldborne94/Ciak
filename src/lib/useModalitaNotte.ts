@@ -16,17 +16,21 @@ function contestoAudio(): AudioContext | null {
 
 // La modalità notte del lettore (vedi modalitaNotte.ts) sull'elemento che
 // suona: il video, o l'<audio> della lingua scelta. È una scelta ricordata.
+// `conCors`: la sorgente è di un'altra origine ma il lettore la può
+// richiedere col CORS (il file diretto del server di casa), e allora la
+// modalità si può accendere: chiesto così, il suono si elabora.
 //
 // Un contesto audio nato senza un gesto resta sospeso, e un elemento
 // collegato a un contesto sospeso tace: si collega solo a contesto acceso, e
 // si prova a riaccenderlo quando il film riparte.
-export function useModalitaNotte(elemento: HTMLMediaElement | null) {
+export function useModalitaNotte(elemento: HTMLMediaElement | null, conCors = false) {
   const [attiva, setAttiva] = usePersistedState(CHIAVE_NOTTE, false)
   const [elaborabile, setElaborabile] = useState(false)
 
   useEffect(() => {
     if (!elemento) return setElaborabile(false)
-    const leggi = () => setElaborabile(sorgenteElaborabile(elemento.currentSrc || elemento.src, window.location.origin))
+    const leggi = () =>
+      setElaborabile(sorgenteElaborabile(elemento.currentSrc || elemento.src, window.location.origin) || elemento.crossOrigin === 'anonymous')
     leggi()
     elemento.addEventListener('loadstart', leggi)
     elemento.addEventListener('loadedmetadata', leggi)
@@ -59,5 +63,5 @@ export function useModalitaNotte(elemento: HTMLMediaElement | null) {
   }, [elemento, elaborabile, attiva])
 
   const alterna = useCallback(() => setAttiva((a) => !a), [setAttiva])
-  return { attiva, disponibile: elaborabile, alterna }
+  return { attiva, disponibile: elaborabile || conCors, alterna }
 }

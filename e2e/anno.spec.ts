@@ -67,3 +67,55 @@ test('senza niente di finito, lo si dice', async ({ page }) => {
   await page.goto('/streaming/anno')
   await expect(page.getByText('Ancora niente da raccontare')).toBeVisible()
 })
+
+test('il tuo anno di tutto l’archivio: dal diario e dagli episodi, coi registi dalla cache delle Statistiche', async ({ page }) => {
+  await signIn(page)
+  await mockTmdb(page)
+  // I fatti dei titoli come li lasciano le Statistiche.
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'ciak:title-facts:v1',
+      JSON.stringify({
+        'movie-348': { genres: ['Fantascienza'], directors: ['Ridley Scott'], cast: ['Sigourney Weaver'], runtime: 117, year: 1979, episodes: null },
+        'movie-78': { genres: ['Fantascienza'], directors: ['Ridley Scott'], cast: ['Harrison Ford'], runtime: 117, year: 1982, episodes: null },
+        'tv-126308': { genres: ['Dramma'], directors: [], cast: [], runtime: 60, year: 2024, episodes: 10 },
+      }),
+    ),
+  )
+  const visione = (id: string, tmdb_id: number, title: string, watched_on: string, rating: number | null, media_type = 'movie') => ({
+    id, user_id: E2E_USER.id, tmdb_id, media_type, title, poster_path: `/p${tmdb_id}.jpg`, watched_on, rating, note: null, created_at: `${watched_on}T20:00:00Z`,
+  })
+  await mockSupabase(page, {
+    user_diary: [
+      visione('d1', 348, 'Alien', `${ANNO}-01-10`, 5),
+      visione('d2', 78, 'Blade Runner', `${ANNO}-02-14`, 4),
+      visione('d3', 348, 'Alien', `${ANNO}-02-20`, 5),
+      visione('d4', 1091, 'La cosa', `${ANNO - 1}-10-31`, 3),
+    ],
+    user_episodes: [1, 2, 3].map((n) => ({ id: `e${n}`, user_id: E2E_USER.id, tv_id: 126308, season_number: 1, episode_number: n, watched_at: `${ANNO}-03-0${n}T21:00:00Z` })),
+  })
+
+  // Dal Diario, accanto al titolo.
+  await page.goto('/diario')
+  await page.getByRole('link', { name: '📅 Il tuo anno' }).click()
+  await expect(page).toHaveURL(/\/anno$/)
+  await expect(page.getByRole('heading', { name: `Il tuo ${ANNO}` })).toBeVisible()
+  // 2×117 + 117 minuti di film, 3 episodi da un'ora.
+  const schermo = page.getByRole('region', { name: 'Davanti allo schermo' })
+  await expect(schermo).toContainText('9 ore')
+  await expect(schermo).toContainText('2 film, 1 serie e 3 episodi · 1 titolo rivisto')
+  await expect(page.getByRole('region', { name: 'Il regista dell’anno' })).toContainText('Ridley Scott')
+  await expect(page.getByRole('region', { name: 'Il voto medio' })).toContainText('★ 4,7')
+  await expect(page.getByRole('region', { name: 'I più amati' }).getByRole('img')).toHaveCount(1)
+
+  await page.getByRole('group', { name: 'Anno' }).getByRole('button', { name: String(ANNO - 1) }).click()
+  await expect(page.getByRole('region', { name: 'Il primo dell’anno' })).toContainText('La cosa')
+})
+
+test('il tuo anno senza niente nel diario lo dice', async ({ page }) => {
+  await signIn(page)
+  await mockTmdb(page)
+  await mockSupabase(page, { user_diary: [], user_episodes: [] })
+  await page.goto('/anno')
+  await expect(page.getByText('Ancora niente da raccontare')).toBeVisible()
+})

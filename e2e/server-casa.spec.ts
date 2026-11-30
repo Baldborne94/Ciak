@@ -79,6 +79,12 @@ async function mockJellyfin(page: Page): Promise<Richieste> {
         MediaSources: [sorgente(FILM, 'mov,mp4,m4a', 'Song.of.the.Sea.2014.1080p.mp4')],
         // Le miniature per la barra del tempo, come le prepara Jellyfin.
         Trickplay: { [FILM]: { '320': { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 360, Interval: 10000 } } },
+        // I capitoli del file, come li legge Jellyfin (in tick da 100 ns).
+        Chapters: [
+          { StartPositionTicks: 0, Name: 'Il faro' },
+          { StartPositionTicks: 1200 * 10_000_000, Name: 'La tempesta' },
+          { StartPositionTicks: 2400 * 10_000_000, Name: 'Il mare' },
+        ],
       })
     }
     if (p === `/Users/utente1/Items/${JACK}`) {
@@ -230,9 +236,17 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   // Il sottotitolo accanto al file, dal server.
   await expect(page.getByText(/Italiano · dalla cartella/)).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Mostra' }).locator('option')).toHaveText(['Nessun sottotitolo', 'Italiano'])
-  // Il file diretto viene da un'altra origine: il suono non si può
-  // elaborare, e la modalità notte lo dice invece di lasciarlo muto.
-  await expect(page.getByRole('button', { name: 'Modalità notte' })).toBeDisabled()
+  // Il file diretto viene da un'altra origine: la modalità notte lo richiede
+  // col CORS (lo stesso file, da dove si era), così il suono si elabora.
+  const notte = page.getByRole('button', { name: 'Modalità notte' })
+  await expect(notte).toBeEnabled()
+  await expect(video).not.toHaveAttribute('crossorigin')
+  await notte.click()
+  await expect(notte).toHaveAttribute('aria-pressed', 'true')
+  await expect(video).toHaveAttribute('crossorigin', 'anonymous')
+  await expect(video).toHaveAttribute('src', `${SERVER}/Videos/${FILM}/stream?static=true&ApiKey=TOKEN-CASA&api_key=TOKEN-CASA`)
+  await notte.click()
+  await expect(video).not.toHaveAttribute('crossorigin')
 
   // Le lingue del file: l'inglese si sente da sé, l'italiano (Dolby) lo
   // converte Jellyfin, ripartendo dallo stesso punto.
@@ -260,6 +274,24 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   await expect.poll(() => db.writes.some((w) => w.table === 'user_streaming' && JSON.stringify(w.body).includes(`jf-${FILM}`))).toBe(true)
 })
 
+test('modalità notte col file diretto: se il server di casa non concede il CORS, si passa alla conversione', async ({ page }) => {
+  await mockSupabase(page)
+  const richieste = await mockJellyfin(page)
+  // Un Jellyfin senza CORS per il file: il browser lo rifiuta a un <video>
+  // che lo chiede col CORS.
+  await page.route(`${SERVER}/Videos/${FILM}/stream?*`, (route) =>
+    route.request().headers()['range'] ? route.fallback() : route.fulfill({ status: 200, body: Buffer.alloc(1024), contentType: 'video/mp4' }),
+  )
+  await page.addInitScript(() => localStorage.setItem('ciak:modalita-notte', 'true'))
+  await collega(page)
+  await page.getByRole('button', { name: /Song of the Sea \(2014\)/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/jf-${FILM}$`))
+  await expect.poll(() => richieste.hls.length).toBeGreaterThan(0)
+  await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
+  // Convertito arriva da Ciak stesso: la modalità notte resta accesa.
+  await expect(page.getByRole('button', { name: 'Modalità notte' })).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('sopra la barra del tempo, le miniature che Jellyfin ha preparato', async ({ page }) => {
   await mockSupabase(page)
   await mockJellyfin(page)
@@ -280,6 +312,27 @@ test('sopra la barra del tempo, le miniature che Jellyfin ha preparato', async (
   // La miniatura 180 sta nel secondo mosaico: niente secondo video dal server.
   await expect(page.getByTestId('anteprima-mosaico')).toHaveAttribute('style', new RegExp(`/Videos/${FILM}/Trickplay/320/1\\.jpg\\?MediaSourceId=${FILM}`))
   await expect(page.getByTestId('anteprima-video')).toHaveCount(0)
+  // Il nome del capitolo in cui cade il punto, nell'anteprima.
+  await expect(page.getByRole('img', { name: 'Anteprima a 30:00, La tempesta' })).toBeVisible()
+})
+
+test('i capitoli del file sono tacche sulla barra del tempo, e una tacca porta al suo capitolo', async ({ page }) => {
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  await collega(page)
+  await page.getByRole('button', { name: /Song of the Sea \(2014\)/ }).click()
+  await expect(page.locator('video')).toHaveAttribute('src', /stream\?static=true/)
+  await page.evaluate(() => {
+    const v = document.querySelector('video') as HTMLVideoElement & { salto?: number }
+    Object.defineProperty(v, 'duration', { configurable: true, get: () => 3600 })
+    Object.defineProperty(v, 'currentTime', { configurable: true, get: () => 0, set: (t: number) => (v.salto = t) })
+    v.dispatchEvent(new Event('durationchange'))
+  })
+  const capitoli = page.getByRole('group', { name: 'Capitoli' })
+  await expect(capitoli.getByRole('button')).toHaveText(['', '', ''])
+  await expect(capitoli.getByRole('button', { name: 'Capitolo: La tempesta' })).toBeVisible()
+  await capitoli.getByRole('button', { name: 'Capitolo: La tempesta' }).click()
+  expect(await page.evaluate(() => (document.querySelector('video') as HTMLVideoElement & { salto?: number }).salto)).toBe(1200)
 })
 
 test('un MKV si apre già convertito dal server', async ({ page }) => {
@@ -541,4 +594,37 @@ test('con la rete che non tiene il passo passa da solo alla qualità ridotta, e 
   await expect(video).toHaveAttribute('src', /stream\?static=true/)
   await expect.poll(() => richieste.fermate.length).toBeGreaterThan(0)
   await expect(page.getByRole('status').filter({ hasText: /qualità ridotta/ })).toHaveCount(0)
+})
+
+test('cerca nei dialoghi: i sottotitoli accanto ai file del server di casa si leggono in una volta', async ({ page }) => {
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  // Song of the Sea ha un .srt italiano accanto; Kells solo sottotitoli dentro
+  // il file, che non si chiedono (Jellyfin dovrebbe leggere il film intero).
+  await page.route(`${SERVER}/Items?*`, (route) => {
+    if (!route.request().url().includes('MediaStreams')) return route.fallback()
+    return route.fulfill({
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: {
+        Items: [
+          { Id: FILM, Type: 'Movie', Name: 'Song of the Sea', MediaStreams: [{ Index: 0, Type: 'Subtitle', Codec: 'subrip', Language: 'ita', IsExternal: true, IsTextSubtitleStream: true }] },
+          { Id: MKV, Type: 'Movie', Name: 'The Secret of Kells', MediaStreams: [{ Index: 3, Type: 'Subtitle', Codec: 'subrip', Language: 'ita', IsTextSubtitleStream: true }] },
+        ],
+      },
+    })
+  })
+  const chiesti: string[] = []
+  page.on('request', (r) => {
+    if (r.url().includes('/Subtitles/')) chiesti.push(new URL(r.url()).pathname)
+  })
+  await collega(page)
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+
+  await page.goto('/streaming/dialoghi')
+  await page.getByRole('button', { name: '🏠 Leggi i sottotitoli del server di casa' }).click()
+  await expect(page.getByText('Letti i sottotitoli di 1 video.')).toBeVisible()
+  expect(chiesti).toEqual([`/Videos/${FILM}/${FILM}/Subtitles/0/0/Stream.vtt`])
+  await page.getByRole('searchbox', { name: 'Una battuta da cercare' }).fill('una volta')
+  await page.getByRole('button', { name: /Song of the Sea, a 0:01: C’era una volta/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/jf-${FILM}$`))
 })
