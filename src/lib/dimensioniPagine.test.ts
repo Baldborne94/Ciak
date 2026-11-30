@@ -14,7 +14,6 @@ const dir = new URL('../pages/', import.meta.url)
 const TETTO = 600
 const ECCEZIONI: Record<string, number> = {
   'Search.tsx': 814,
-  'DiaryPage.tsx': 717,
 }
 
 const righe = (nome: string) => readFileSync(new URL(nome, dir), 'utf8').split('\n').length
