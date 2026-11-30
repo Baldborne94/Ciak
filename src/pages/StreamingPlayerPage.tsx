@@ -456,7 +456,7 @@ function LettoreStreaming() {
             schermo.concediDalTocco()
             return alternaRiproduzione()
           }}
-          onSalta={salta}
+          onSalta={salta} videoRef={videoRef}
         />
         <AvvisoRipresa
           da={archivio.ripresoDa}

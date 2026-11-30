@@ -165,7 +165,12 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
       // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
       data-custodia=""
       onClick={() => onScegli(c)}
-      className="relative shrink-0 overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector transition-transform hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
+      // Si alza di colpo, senza `transition`: durante un'animazione il browser
+      // porta la custodia su un livello grafico suo e alla fine la rimette
+      // nello scaffale, e a ogni cambio di livelli lo scaffale intero (disegnato
+      // al doppio, vedi nitidezzaPer) si ridisegnava da capo: per un fotogramma
+      // restava vuoto, un lampo ogni volta che il mirino passava su una copertina.
+      className="relative shrink-0 overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
       style={{
         width: u(MISURE.custodiaL),
         height: u(MISURE.custodiaA),
