@@ -21,6 +21,7 @@ import NoteLettore from '../components/NoteLettore'
 import TornaAllaVideoteca from '../components/TornaAllaVideoteca'
 import TastoNotte from '../components/TastoNotte'
 import AiutoTastiera from '../components/AiutoTastiera'
+import PuntatePrecedenti from '../components/PuntatePrecedenti'
 import { DIMENSIONI_SOTTOTITOLI, testoSottotitoli } from '../lib/sceltaSottotitoli'
 import { useComandiVisibili } from '../lib/useComandiVisibili'
 import { SALTO_TASTIERA } from '../lib/comandiLettore'
@@ -510,6 +511,8 @@ function LettoreStreaming() {
       </div>
 
       {!touch && <AiutoTastiera sottotitoli={tracce.length > 0} serie={!!serie} />}
+
+      <PuntatePrecedenti voce={archivio.voce} />
 
       {serie && sigle.durataSigla !== null && (
         <SigleSerie
