@@ -456,9 +456,11 @@ Lo stesso vale per le pagine: stanno sotto le 600 righe
 (`src/lib/dimensioniPagine.test.ts`). Il lettore e la videoteca erano arrivati
 a 1222 e 1044; ora la logica sta in hook (`src/lib/use*.ts`: `useFileDelDisco`,
 `useSigleLettore`, `useElencoVideoteca`…), il calcolo puro in `src/lib` coi suoi
-test (`elencoVideoteca.ts`) e i pezzi d'interfaccia in `src/components/`. Le
-tre pagine ancora oltre il tetto sono eccezioni ferme alla lunghezza di oggi:
-possono solo scendere. Una pagina che cresce si divide, non si alza il tetto.
+test (`elencoVideoteca.ts`) e i pezzi d'interfaccia in `src/components/`.
+Così anche la Ricerca (814 righe: `useRicercaCatalogo`, `filtriRicerca.ts`) e
+il Diario (717: `useDiario`, `diaryTimeline.ts`), le ultime eccezioni: ora
+nessuna pagina ne ha, e `ECCEZIONI` resta vuota. Una pagina che cresce si
+divide, non si alza il tetto.
 
 ## Schema del database
 
