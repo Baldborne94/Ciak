@@ -104,3 +104,22 @@ test('con lo spazio del browser pieno di copie, l’accesso si salva lo stesso e
   // Per farle posto se n'è andata una copia, non l'accesso.
   expect(await page.evaluate(() => localStorage.getItem('sb-e2e-fake-auth-token'))).toContain('e2e-access-token')
 })
+
+// Il server che non risponde, come col tablet fuori casa e Tailscale spento:
+// al posto di «Failed to fetch» si dice cosa fare.
+for (const caso of [
+  { nome: 'sul NAS consiglia Tailscale', suNas: true, testo: /Il server di casa non risponde\. Fuori casa serve Tailscale acceso su questo dispositivo/ },
+  { nome: 'altrove consiglia la connessione', suNas: false, testo: 'Ciak non riesce a raggiungere il server: controlla la connessione e riprova.' },
+]) {
+  test(`login col server che non risponde: ${caso.nome}`, async ({ page }) => {
+    // Sul NAS la configurazione la scrive il server nella pagina.
+    if (caso.suNas) await page.addInitScript(() => ((window as unknown as { __CIAK__: object }).__CIAK__ = {}))
+    await page.route('**/auth/v1/token**', (route) => route.abort('internetdisconnected'))
+    await page.goto('/login')
+    await page.getByPlaceholder('tu@esempio.com').fill('spettatore@ciak.test')
+    await page.getByPlaceholder('••••••••').fill('popcorn-1979')
+    await page.getByRole('button', { name: '🎟️ Accedi' }).click()
+    await expect(page.getByText(caso.testo)).toBeVisible()
+    await expect(page.getByText(/Failed to fetch/)).toHaveCount(0)
+  })
+}
