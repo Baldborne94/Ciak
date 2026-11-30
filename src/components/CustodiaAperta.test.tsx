@@ -135,7 +135,7 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('dialog')).not.toHaveTextContent(/Regia di|Con /)
   })
 
-  it('un cofanetto ha un disco per film, e si guarda quello che si sceglie', async () => {
+  it('un cofanetto ha un disco per film: il primo clic lo sceglie, il secondo lo guarda', async () => {
     const dischi: Disco[] = [
       { videoId: 'loc-a1', file: 'Alien.mp4', titoloLettore: 'Alien', titolo: 'Alien', anno: '1979', episodio: null, stato: 'visto', poster: '/a1.jpg' },
       { videoId: 'loc-a2', file: 'Aliens.mp4', titoloLettore: 'Aliens', titolo: 'Aliens', anno: '1986', episodio: null, stato: 'nuovo', poster: null },
@@ -148,10 +148,13 @@ describe('CustodiaAperta', () => {
     expect(within(finestra).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Alien · 1979 · ✓ Visto', 'Aliens · 1986', 'Alien³ · 1992'])
 
     await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Clicca il disco del film da guardare.')
-    // Il focus va sul primo film non ancora visto.
-    expect(screen.getByRole('button', { name: '▶ Guarda «Aliens»' })).toHaveFocus()
-    // Ma si può scegliere un altro disco.
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca un disco per sapere di cosa parla, di nuovo per guardarlo.')
+    // Il focus va sul primo film non ancora visto: Invio lo sceglie, Invio di nuovo lo guarda.
+    expect(screen.getByRole('button', { name: 'Scegli il disco «Aliens»' })).toHaveFocus()
+    // Ma si può scegliere un altro disco: il primo clic non fa partire niente.
+    await userEvent.click(screen.getByRole('button', { name: 'Scegli il disco «Alien»' }))
+    expect(onGuarda).not.toHaveBeenCalled()
+    expect(screen.getByRole('region', { name: 'Disco 1: Alien' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '▶ Riguarda «Alien»' }))
     await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[0]))
     expect(onGuarda).toHaveBeenCalledTimes(1)
@@ -195,12 +198,36 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('button', { name: 'Apri la custodia' })).toHaveTextContent('Alien')
   })
 
-  it('si rimette sullo scaffale col pulsante e con Esc', async () => {
+  it('si rimette sullo scaffale col pulsante e con Esc: prima si richiude, poi torna al suo posto', async () => {
     const { onChiudi } = prendi()
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
     await userEvent.click(screen.getByRole('button', { name: 'Rimetti sullo scaffale' }))
-    expect(onChiudi).toHaveBeenCalledTimes(1)
+    // Non sparisce di colpo: si richiude, e il disco non si prende più.
+    expect(onChiudi).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent('La custodia torna sullo scaffale…')
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
+    await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+  })
+
+  it('con Esc lo stesso, e una volta sola anche premendolo due volte', async () => {
+    const { onChiudi } = prendi()
     await userEvent.keyboard('{Escape}')
-    expect(onChiudi).toHaveBeenCalledTimes(2)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    await new Promise((fatto) => setTimeout(fatto, 700))
+    expect(onChiudi).toHaveBeenCalledTimes(1)
+  })
+
+  it('chi ha chiesto meno animazioni la rimette subito', async () => {
+    const prima = window.matchMedia
+    window.matchMedia = ((q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+    try {
+      const { onChiudi } = prendi()
+      await userEvent.click(screen.getByRole('button', { name: 'Rimetti sullo scaffale' }))
+      expect(onChiudi).toHaveBeenCalledTimes(1)
+    } finally {
+      window.matchMedia = prima
+    }
   })
 
   it('si gira: sul retro, come su un Blu-ray, la trama, lo slogan, un fotogramma, durata e generi', async () => {
@@ -232,6 +259,54 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
     expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeDisabled()
+  })
+
+  it('scelto un disco del cofanetto, accanto c’è di cosa parla quel film, chi l’ha fatto e il suo trailer', async () => {
+    vi.mocked(getRetroCustodia).mockClear()
+    const dischi: Disco[] = [
+      { ...custodiaDiProva('Alien', { anno: '1979' }).disco, videoId: 'loc-a1', chiave: 'movie-348', registi: ['Ridley Scott'], attori: ['Sigourney Weaver'] },
+      { ...custodiaDiProva('Aliens', { anno: '1986' }).disco, videoId: 'loc-a2', chiave: 'movie-679', registi: ['James Cameron'], attori: [] },
+    ]
+    const { onGuarda } = prendi(custodia({ tipo: 'cofanetto', dischi, disco: dischi[0], chiavi: ['movie-348', 'movie-679'] }))
+    // Anche dall'elenco accanto, a custodia chiusa.
+    await userEvent.click(within(screen.getByRole('list', { name: 'Dischi del cofanetto' })).getByRole('button', { name: /Aliens/ }))
+    const disco = screen.getByRole('region', { name: 'Disco 2: Aliens' })
+    expect(disco).toHaveTextContent('Disco 2 di 2')
+    expect(disco).toHaveTextContent('Regia di James Cameron')
+    expect(await within(disco).findByLabelText('Trama del disco')).toHaveTextContent('Nello spazio nessuno può sentirti urlare.')
+    expect(disco).toHaveTextContent('Il nono passeggero')
+    expect(getRetroCustodia).toHaveBeenCalledWith('movie', 679)
+    await userEvent.click(within(disco).getByRole('button', { name: '🎬 Guarda il trailer' }))
+    expect(screen.getByTitle('Trailer di Aliens')).toBeInTheDocument()
+    // Si guarda da qui, o si torna all'elenco.
+    await userEvent.click(within(disco).getByRole('button', { name: '▶ Guarda questo film' }))
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[1]))
+  })
+
+  it('un disco scelto torna all’elenco del cofanetto', async () => {
+    const dischi = ['Alien', 'Aliens'].map((t, i) => ({ ...custodiaDiProva(t, { anno: String(1979 + 7 * i) }).disco, videoId: `loc-${i}` }))
+    prendi(custodia({ tipo: 'cofanetto', dischi, disco: dischi[0] }))
+    await userEvent.click(within(screen.getByRole('list', { name: 'Dischi del cofanetto' })).getByRole('button', { name: /^Alien ·/ }))
+    // Un film non riconosciuto: si dice, senza chiedere niente.
+    expect(screen.getByLabelText('Trama del disco')).toHaveTextContent('Questo film non è riconosciuto')
+    await userEvent.click(screen.getByRole('button', { name: '← Tutto il cofanetto' }))
+    expect(screen.queryByRole('region', { name: /^Disco 1/ })).toBeNull()
+    expect(screen.getByRole('list', { name: 'Dischi del cofanetto' })).toBeInTheDocument()
+  })
+
+  it('sul retro di un cofanetto un disco si sceglie, e il retro diventa il suo', async () => {
+    const dischi = [
+      { ...custodiaDiProva('Alien', { anno: '1979' }).disco, videoId: 'loc-a1', chiave: 'movie-348' },
+      { ...custodiaDiProva('Aliens', { anno: '1986' }).disco, videoId: 'loc-a2', chiave: 'movie-679' },
+    ]
+    prendi(custodia({ tipo: 'cofanetto', dischi, disco: dischi[0], chiavi: ['movie-348', 'movie-679'] }))
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    const retro = screen.getByRole('region', { name: 'Retro della custodia' })
+    await userEvent.click(within(retro).getByRole('button', { name: /Disco 2 · Aliens/ }))
+    expect(await within(retro).findByLabelText('Trama')).toHaveTextContent('Nello spazio nessuno può sentirti urlare.')
+    expect(within(retro).getByRole('button', { name: '▶ Trailer' })).toBeInTheDocument()
+    await userEvent.click(within(retro).getByRole('button', { name: '← Tutti i dischi' }))
+    expect(retro).toHaveTextContent('Disco 1 · Alien (1979)')
   })
 
   it('il retro di un cofanetto elenca i dischi, senza chiedere niente al catalogo', async () => {

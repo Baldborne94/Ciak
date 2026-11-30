@@ -25,6 +25,11 @@ export interface Disco {
   stagione?: number | null
   stato: 'nuovo' | 'riprendi' | 'visto'
   poster: string | null // percorso TMDB
+  // Di un film: il suo titolo su TMDB (`movie-348`) e chi l'ha fatto. In un
+  // cofanetto si sceglie un disco e se ne legge il retro, come di un film solo.
+  chiave?: string
+  registi?: string[]
+  attori?: string[]
 }
 
 export interface Custodia {
@@ -170,7 +175,17 @@ export function custodieDaVideoteca(
     const voce = archivio.get(video.id)
     const chiave = voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : ''
     const poster = voce?.poster_path ?? null
-    const disco: Disco = { videoId: video.id, file: video.name, titoloLettore: riga.nome, titolo: riga.nome, anno: riga.anno, episodio: null, stato: statoFilm(voce), poster }
+    const disco: Disco = {
+      videoId: video.id,
+      file: video.name,
+      titoloLettore: riga.nome,
+      titolo: riga.nome,
+      anno: riga.anno,
+      episodio: null,
+      stato: statoFilm(voce),
+      poster,
+      ...(chiave ? { chiave, registi: persone.get(chiave)?.registi ?? [], attori: persone.get(chiave)?.attori ?? [] } : {}),
+    }
     return {
       id: riga.id,
       titolo: riga.nome,

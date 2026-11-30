@@ -12,11 +12,22 @@ const letti = new Map<string, RetroCustodia>()
 export type StatoRetro = { stato: 'niente' } | { stato: 'leggo' } | { stato: 'pronto'; retro: RetroCustodia } | { stato: 'errore' }
 
 export function useRetroCustodia(c: Custodia, girata: boolean): StatoRetro {
-  const chiave = c.tipo === 'cofanetto' ? undefined : c.chiavi[0]
+  return useRetroDi(c.tipo === 'cofanetto' ? undefined : c.chiavi[0], girata)
+}
+
+// Il retro di un titolo qualunque (`movie-348`): anche di un disco scelto
+// dentro un cofanetto, chiesto quando lo si sceglie.
+export function useRetroDi(chiave: string | undefined, attivo: boolean): StatoRetro {
+  const girata = attivo
   const [stato, setStato] = useState<StatoRetro>(() => {
     const gia = chiave ? letti.get(chiave) : undefined
     return gia ? { stato: 'pronto', retro: gia } : { stato: 'niente' }
   })
+  // Un altro titolo (un altro disco scelto): si riparte da ciò che si sa.
+  useEffect(() => {
+    const gia = chiave ? letti.get(chiave) : undefined
+    setStato(gia ? { stato: 'pronto', retro: gia } : { stato: 'niente' })
+  }, [chiave])
   useEffect(() => {
     if (!girata || !chiave || letti.has(chiave)) return
     const [tipo, id] = chiave.split('-')

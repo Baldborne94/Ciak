@@ -433,8 +433,13 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   const cofanetto = page.getByRole('dialog', { name: 'Alien' })
   await expect(cofanetto.getByText('Cofanetto · 2 film · 1979–1986', { exact: false })).toBeVisible()
   await cofanetto.getByRole('button', { name: 'Apri la custodia' }).click()
-  // Il primo film non ancora visto ha il focus; Aliens si riprende da dove si era lasciato.
-  await expect(cofanetto.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeFocused()
+  // Il primo film non ancora visto ha il focus. Il primo clic su un disco lo
+  // sceglie e accanto dice di cosa parla; il secondo lo guarda, e Aliens si
+  // riprende da dove si era lasciato.
+  await expect(cofanetto.getByRole('button', { name: 'Scegli il disco «Alien»' })).toBeFocused()
+  await cofanetto.getByRole('button', { name: 'Scegli il disco «Aliens»' }).click()
+  await expect(cofanetto.getByRole('region', { name: 'Disco 2: Aliens' })).toBeVisible()
+  await expect(page).toHaveURL(/\/streaming\/cineteca/)
   await cofanetto.getByRole('button', { name: '▶ Riprendi «Aliens»' }).click()
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`), { timeout: 10_000 })
 })

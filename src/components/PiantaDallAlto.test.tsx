@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import PiantaDallAlto from './PiantaDallAlto'
 import { arredaSala, disponiNegozio } from '../lib/negozio'
@@ -36,10 +36,35 @@ describe('PiantaDallAlto', () => {
     expect(screen.queryByRole('img', { name: 'Sei qui' })).toBeNull()
   })
 
-  it('la legenda dice di che corsia è ogni colore', () => {
+  it('l’indice dice i reparti di ogni corsia e i moduli dove stanno; sulla mappa solo i numeri', () => {
     render(<PiantaDallAlto pianta={pianta} qui={null} onVai={() => {}} />)
-    const legenda = screen.getByRole('list')
-    expect(legenda).toHaveTextContent('Film')
-    expect(legenda).toHaveTextContent('Serie TV')
+    const indice = screen.getByRole('navigation', { name: 'Reparti' })
+    const film = within(indice).getByRole('region', { name: 'Film' })
+    expect(within(film).getAllByRole('button').map((b) => b.textContent)).toEqual(['Horror1', 'Western1'])
+    expect(within(indice).getByRole('region', { name: 'Serie TV' })).toHaveTextContent('Horror2')
+    // Sulla mappa un numero per modulo, che dice cosa c'è.
+    expect(screen.getByRole('button', { name: 'Modulo 1: Film, Horror, Western' })).toHaveTextContent('1')
+    expect(screen.getByRole('button', { name: 'Modulo 2: Serie TV, Horror' })).toBeInTheDocument()
+  })
+
+  it('passando su un reparto dell’indice i suoi moduli si accendono; un numero toccato porta lì', async () => {
+    const onVai = vi.fn()
+    render(<PiantaDallAlto pianta={pianta} qui={null} onVai={onVai} />)
+    await userEvent.hover(screen.getByRole('button', { name: 'Vai a Serie TV › Horror' }))
+    expect(screen.getByRole('button', { name: /^Modulo 2/ }).className).toContain('ring-2')
+    expect(screen.getByRole('button', { name: /^Modulo 1/ }).className).toContain('opacity-40')
+    await userEvent.click(screen.getByRole('button', { name: /^Modulo 1/ }))
+    expect(onVai).toHaveBeenCalledWith('Film', 'Horror')
+  })
+
+  it('un reparto su più moduli li dice di fila', () => {
+    const lungo = arredaSala(
+      disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Horror', custodie: Array.from({ length: 60 }, (_, i) => custodia(`Horror ${String(i).padStart(2, '0')}`)) }] }]),
+      { consigliati: 0, quadri: 0, inCorso: 0 },
+    )
+    render(<PiantaDallAlto pianta={lungo} qui={null} onVai={() => {}} />)
+    const n = lungo.moduli.length
+    expect(n).toBeGreaterThan(1)
+    expect(screen.getByRole('button', { name: 'Vai a Film › Horror' })).toHaveTextContent(`Horror1–${n}`)
   })
 })

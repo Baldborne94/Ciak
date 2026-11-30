@@ -172,7 +172,12 @@ Due guardie automatiche, oltre ai test veri e propri:
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
   Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia
   arriva in mano dallo scaffale (`.custodia-presa`), si apre, e il disco fa
-  partire il lettore; la si può girare, e sul retro, come su un Blu-ray, ci
+  partire il lettore; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
+  poi la fa tornare indietro (`.custodia-riposta`), senza farla sparire di
+  colpo. In un cofanetto il primo clic su un disco lo **sceglie**: accanto
+  (`DiscoScelto`) e sul retro ci sono trama, slogan, crediti e trailer di quel
+  film (`useRetroDi` con `Disco.chiave`), e il secondo clic lo guarda. La si
+  può girare, e sul retro, come su un Blu-ray, ci
   sono trama, slogan, un fotogramma, durata e crediti (`RetroCustodia`,
   `useRetroCustodia`: chiesti a TMDB con `getRetroCustodia` solo quando la si
   gira, una richiesta leggera; di un cofanetto, i suoi dischi). Sulla
@@ -255,7 +260,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   l'elenco intero (prima, «non c'è» sarebbe «non ancora»), toglie scheda e
   ricerca se lo nascondono, porta davanti al modulo (`moduloCon`) e mette la
   custodia in mano. «🗺️ Pianta» apre la sala vista dall'alto
-  (`PiantaDallAlto`, HTML posizionato: i reparti sono pulsanti) con dove si è,
+  (`PiantaDallAlto`, HTML posizionato) con dove si è: sulla mappa solo un
+  numero per modulo, accanto l'indice dei reparti per corsia coi numeri dei
+  moduli (i nomi scritti sulla mappa, con una videoteca vera, finivano uno
+  sopra l'altro); reparti e numeri sono pulsanti. Dove si è viene
   letto con una destinazione che lascia dove si è (la posa vive in una ref).
   Una custodia sa la sua saga di TMDB (`Custodia.saga`, anche un film solo,
   da `info.saghe`): aprendola, `useFilmMancantiSaga` chiede la saga e i film
