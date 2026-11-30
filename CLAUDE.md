@@ -155,7 +155,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   seguiti da « - qualcosa», e nell'elenco ne dà uno solo: Ciak chiede
   `MediaSourceCount` e, per chi ne ha più d'una, le versioni
   (`espandiVersioni`), un video per ognuna; il lettore apre la sorgente con
-  quell'id, non la prima.
+  quell'id, non la prima. Anche nella cartella collegata vale la stessa
+  regola: «Memories (1995)/Memories (1995) - 01 - Magnetic Rose.mkv» è il
+  film in parti, non l'episodio 1 di un anime (`parteDelFilm` in
+  `sottotitoli.ts`; ci vuole l'anno nella cartella).
 - Chi cambia **come si leggono i nomi dei file** (`sottotitoli.ts`:
   `filmDaCercare`, `stagioneDaCartella`; `videoteca.ts`: le chiavi delle
   serie) alza anche `VERSIONE_RICONOSCIMENTO` (`riconoscimento.ts`): è ciò che

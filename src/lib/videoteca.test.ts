@@ -202,6 +202,19 @@ describe('raggruppaSerie', () => {
     ])
   })
 
+  it('le parti di un film nella sua cartella non sono una serie (Memories)', () => {
+    const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) => ({
+      id: `m${i}`,
+      name: `Memories (1995) - ${p}.mkv`,
+      cartella: 'Memories (1995)',
+      serie: null,
+      voce: null,
+    }))
+    const { serie, sciolti } = raggruppaSerie(parti)
+    expect(serie).toEqual([])
+    expect(sciolti).toEqual(['m0', 'm1', 'm2'])
+  })
+
   it('un episodio spuntato nel diario della serie è visto anche se nel lettore non l’hai finito', () => {
     // La Sala legge il diario degli episodi: la videoteca diceva «Stagione 1
     // 0/13 visti» di una stagione spuntata tutta dalla scheda della serie.

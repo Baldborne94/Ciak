@@ -70,7 +70,9 @@ function segnaControllato(fileId: string): void {
 // S2»), gli episodi doppi («S03E03E04») e le cartelle di extra coi nomi lunghi
 // («Shorts & Specials»). Le regole erano arrivate senza questo numero, e i
 // file già provati restavano senza titolo.
-export const VERSIONE_RICONOSCIMENTO = 16
+// v17: le parti di un film nella sua cartella («Memories (1995)/Memories
+// (1995) - 02 - Stink Bomb.mkv»), che finivano sotto una serie omonima.
+export const VERSIONE_RICONOSCIMENTO = 17
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {

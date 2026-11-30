@@ -360,6 +360,10 @@ export function filmDaCercare(nomeFile: string, cartella: string | null, serie: 
   if (serieEStagione) return filmDaCercare(nomeFile, `Season ${Number(serieEStagione[2])}`, serieEStagione[1])
   const { anime, ...daFile } = leggiNome(nomeFile)
   const stagione = stagioneDaCartella(cartella)
+  if (!serie && anime && parteDelFilm(nomeFile, cartella)) {
+    const film = analizzaNomeFilm(cartella as string)
+    return { titolo: film.titolo, ...(film.anno !== undefined && { anno: film.anno }) }
+  }
   if (serie && stagione !== null) {
     const daSerie = analizzaNomeFilm(serie)
     // Senza numero: un mezzo episodio, o uno speciale che il file chiama
@@ -396,6 +400,15 @@ export function filmDaCercare(nomeFile: string, cartella: string | null, serie: 
   }
   const daCartella = analizzaNomeFilm(cartella)
   return daCartella.anno !== undefined ? daCartella : daFile
+}
+
+// «Memories (1995)/Memories (1995) - 01 - Magnetic Rose.mkv»: un film diviso in
+// parti (o in versioni), come lo vuole Jellyfin: il nome della cartella del
+// film, con l'anno, poi « - qualcosa». Il « - 01 - » sembra un episodio di un
+// anime, ma una serie non si chiama come la cartella di un film con l'anno.
+function parteDelFilm(nomeFile: string, cartella: string | null): boolean {
+  if (!cartella || stagioneDaCartella(cartella) !== null || analizzaNomeFilm(cartella).anno === undefined) return false
+  return nomeFile.toLowerCase().startsWith(`${cartella.trim().toLowerCase()} - `)
 }
 
 // «Band of Brothers/Band Of Brothers Part 6 Bastogne.mkv»: una miniserie che
