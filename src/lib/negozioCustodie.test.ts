@@ -210,6 +210,25 @@ describe('custodieDaVideoteca', () => {
     expect(serie.dischi.every((d) => d.titoloLettore.startsWith('The Last Kingdom · S'))).toBe(true)
   })
 
+  it('sa cosa è in corso, e da quando: un film a metà, il cofanetto che lo contiene, una serie cominciata e non finita', () => {
+    // Aliens è a metà: il cofanetto di Alien è in corso.
+    expect(di('Alien').inCorso).toBe('')
+    expect(di('Blade Runner').inCorso).toBeUndefined()
+    expect(di('Paprika.2006').inCorso).toBeUndefined()
+    // Shōgun: visto il primo episodio (fino ai titoli di coda), il secondo da cominciare.
+    const cominciata = new Map(archivio)
+    cominciata.set('loc-s1', { ...archivio.get('loc-s1')!, posizione: 2500, durata: 2600, secondi_visti: 2500 })
+    const shogun = custodieDaVideoteca(componiVideoteca(mostrati, cominciata, info, []), cominciata).find((c) => c.tipo === 'serie')
+    expect(shogun?.inCorso).toBe('2026-02-01T00:00:00Z')
+    expect(di('Shōgun').inCorso).toBe('')
+    const tutti = new Map([...archivio].map(([id, v]) => [id, v.media_type === 'tv' ? { ...v, visto_il: '2026-03-01T00:00:00Z' } : v]))
+    const finita = custodieDaVideoteca(componiVideoteca(mostrati, tutti, info, []), tutti).find((c) => c.tipo === 'serie') as Custodia
+    expect(finita.inCorso).toBeUndefined()
+    const mai = new Map([...archivio].filter(([, v]) => v.media_type !== 'tv'))
+    const nuova = custodieDaVideoteca(componiVideoteca(mostrati, mai, info, []), mai).find((c) => c.tipo === 'serie')
+    expect(nuova?.inCorso).toBeUndefined()
+  })
+
   it('una serie di una stagione sola resta un disco solo', () => {
     expect(di('Shōgun').dischi).toEqual([di('Shōgun').disco])
   })

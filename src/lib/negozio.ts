@@ -306,6 +306,8 @@ export interface Pianta {
   // Lo scaffale degli ultimi arrivi: come l'espositore, davanti alla prima
   // gondola, dall'altra parte della prima corsia.
   novita?: { x: number; z: number } | null
+  // «Continua a guardare»: il primo espositore che si incontra entrando.
+  continua?: { x: number; z: number } | null
   // La pianta del negozio, appesa alla parete di sinistra appena entrati, al
   // posto del primo quadro: dove trovi cosa.
   tabellone?: { x: number; z: number; larghezza: number } | null
@@ -458,19 +460,26 @@ export function arredaSala(
     consigliati,
     quadri,
     novita = 0,
+    inCorso = 0,
     tabellone = false,
-  }: { consigliati: number; quadri: number; novita?: number; tabellone?: boolean },
+  }: { consigliati: number; quadri: number; novita?: number; inCorso?: number; tabellone?: boolean },
 ): Pianta {
   const s = pianta.stanza
   const testa = pianta.gondole[0]?.z1 ?? 0
   const fondo = pianta.gondole[0]?.z0 ?? s.z0
-  // I due espositori stanno ai due lati dell'ingresso della prima corsia,
-  // davanti alle teste delle sue gondole: i consigliati a destra, le novità
-  // a sinistra. Fra i due si passa.
+  // Gli espositori stanno davanti alle teste delle gondole, e fra l'uno e
+  // l'altro si passa. I primi due ai lati dell'ingresso della prima corsia (a
+  // destra, poi a sinistra), il terzo alla gondola dopo. In ordine di quanto
+  // servono: ciò che si stava guardando, i consigliati, le novità; uno vuoto
+  // non prende posto, e se le gondole sono due il terzo resta fuori.
   const davantiAllaGondola = (g: Rettangolo | undefined) => (g ? { x: (g.x0 + g.x1) / 2, z: testa + ESPOSITORE.daTesta } : null)
-  const espositore = consigliati > 0 && pianta.gondole.length > 1 ? davantiAllaGondola(pianta.gondole[1]) : null
-  const scaffaleNovita = novita > 0 && pianta.gondole.length > 1 ? davantiAllaGondola(pianta.gondole[0]) : null
-  const arredi: Rettangolo[] = [espositore, scaffaleNovita].flatMap((e) =>
+  const teste = pianta.gondole.length > 1 ? [1, 0, 2].flatMap((i) => davantiAllaGondola(pianta.gondole[i]) ?? []) : []
+  let libere = 0
+  const posto = (quanti: number) => (quanti > 0 ? (teste[libere++] ?? null) : null)
+  const continua = posto(inCorso)
+  const espositore = posto(consigliati)
+  const scaffaleNovita = posto(novita)
+  const arredi: Rettangolo[] = [continua, espositore, scaffaleNovita].flatMap((e) =>
     e ? [{ x0: e.x - LARGHEZZA_MODULO / 2, x1: e.x + LARGHEZZA_MODULO / 2, z0: e.z - ESPOSITORE.profondita / 2, z1: e.z + ESPOSITORE.profondita / 2 }] : [],
   )
 
@@ -494,13 +503,20 @@ export function arredaSala(
     if (larga > 1800) posti.push({ x: s.x0 + larga * frazione, z: s.z0, altezza: 260, verso: 0, grande: true })
   }
 
-  return { ...pianta, espositore, novita: scaffaleNovita, tabellone: pannello, arredi, quadri: posti.slice(0, quadri) }
+  return { ...pianta, espositore, novita: scaffaleNovita, continua, tabellone: pannello, arredi, quadri: posti.slice(0, quadri) }
 }
 
 // Il modulo dove comincia un reparto di una sezione: è dove porta «Vai al
 // reparto».
 export function moduloDi(pianta: Pianta, sezione: string, reparto: string): Modulo | undefined {
   return pianta.moduli.find((m) => m.sezione === sezione && m.blocchi.some((b) => b.reparto === reparto && b.primo))
+}
+
+// Il modulo che tiene una custodia (per id): è dove porta «Prendilo dalla
+// cineteca» dalla scheda di un titolo. Per regista o attore una custodia può
+// stare in più reparti: il primo basta.
+export function moduloCon(pianta: Pianta, id: string): Modulo | undefined {
+  return pianta.moduli.find((m) => m.blocchi.some((b) => b.righe.some((riga) => riga.some((c) => c.id === id))))
 }
 
 // ── Camminare ───────────────────────────────────────────────────────────────

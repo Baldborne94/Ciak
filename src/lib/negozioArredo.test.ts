@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { arredoPer, MAX_CONSIGLIATI, MAX_NOVITA, MAX_QUADRI } from './negozioArredo'
+import { arredoPer, MAX_CONSIGLIATI, MAX_IN_CORSO, MAX_NOVITA, MAX_QUADRI } from './negozioArredo'
 import { custodia } from './negozioProva'
 import type { UserTitle } from './types'
 
@@ -94,6 +94,19 @@ describe('arredoPer', () => {
     // Tutto arrivato lo stesso giorno, a ore diverse: niente di nuovo.
     const inBlocco = Array.from({ length: 5 }, (_, i) => custodia(`B${i}`, { aggiunto: `2026-03-01T1${i}:00:00Z` }))
     expect(arredoPer({ custodie: inBlocco, titoli: [], nickname: null }).novita).toEqual([])
+  })
+
+  it('«Continua a guardare»: ciò che è in corso, dall’ultimo guardato', () => {
+    const tutte = [
+      custodia('Mai cominciato'),
+      custodia('Ieri', { inCorso: '2026-11-29T21:00:00Z' }),
+      custodia('Il mese scorso', { tipo: 'serie', inCorso: '2026-10-10T21:00:00Z' }),
+      custodia('Non si sa quando', { inCorso: '' }),
+      custodia('Stasera', { tipo: 'cofanetto', inCorso: '2026-11-30T20:00:00Z' }),
+    ]
+    expect(arredoPer({ custodie: tutte, titoli: [], nickname: null }).inCorso.map((c) => c.titolo)).toEqual(['Stasera', 'Ieri', 'Il mese scorso', 'Non si sa quando'])
+    const tante = Array.from({ length: 20 }, (_, i) => custodia(`T${i}`, { inCorso: `2026-01-${String(i + 1).padStart(2, '0')}` }))
+    expect(arredoPer({ custodie: tante, titoli: [], nickname: null }).inCorso).toHaveLength(MAX_IN_CORSO)
   })
 
   it('mai più dei posti che ci sono', () => {

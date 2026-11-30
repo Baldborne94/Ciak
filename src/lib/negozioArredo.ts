@@ -37,6 +37,9 @@ export interface Arredo {
   // Gli ultimi arrivati nella videoteca, dal più recente: lo scaffale delle
   // novità, come all'ingresso di ogni videonoleggio.
   novita: Custodia[]
+  // Ciò che si è cominciato e non finito, dal più recente: lo scaffale
+  // «Continua a guardare», il primo che si incontra entrando.
+  inCorso: Custodia[]
   // I quadri alle pareti: i preferiti di tutto l'archivio, anche quelli che
   // nella videoteca non ci sono. Si guardano e basta.
   quadri: Quadro[]
@@ -44,6 +47,7 @@ export interface Arredo {
 
 export const MAX_CONSIGLIATI = 12
 export const MAX_NOVITA = 12
+export const MAX_IN_CORSO = 12
 export const MAX_QUADRI = 16
 
 // Un numero da 0 a 1 che dipende solo dal testo (FNV-1a): mescola senza caso.
@@ -115,6 +119,11 @@ export function arredoPer({
     .sort((a, b) => (b.aggiunto as string).localeCompare(a.aggiunto as string) || a.titolo.localeCompare(b.titolo, 'it'))
     .slice(0, MAX_NOVITA)
 
+  const inCorso = custodie
+    .filter((c) => c.inCorso !== undefined)
+    .sort((a, b) => (b.inCorso as string).localeCompare(a.inCorso as string) || a.titolo.localeCompare(b.titolo, 'it'))
+    .slice(0, MAX_IN_CORSO)
+
   // I quadri: i preferiti prima, poi i voti più alti; con la locandina, uno
   // per titolo.
   const visti = new Set<string>()
@@ -138,6 +147,7 @@ export function arredoPer({
     tema: TEMI[persona.id] ?? TEMA_DEL_NEGOZIO,
     consigliati,
     novita,
+    inCorso,
     quadri,
   }
 }

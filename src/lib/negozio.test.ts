@@ -401,6 +401,26 @@ describe('arredaSala', () => {
     expect(arredaSala(pianta, { consigliati: 5, novita: 0, quadri: 0 }).novita).toBeNull()
   })
 
+  it('«Continua a guardare» è il primo espositore che si incontra: prende il posto dei consigliati, che passano a sinistra', () => {
+    const arredata = arredaSala(pianta, { consigliati: 5, novita: 3, inCorso: 2, quadri: 0 })
+    const testa = (i: number) => ({ x: (arredata.gondole[i].x0 + arredata.gondole[i].x1) / 2, z: arredata.gondole[i].z1 + ESPOSITORE.daTesta })
+    expect(arredata.continua).toEqual(testa(1))
+    expect(arredata.espositore).toEqual(testa(0))
+    // Le novità vanno alla gondola dopo, e non si attraversano neanche loro.
+    expect(arredata.novita).toEqual(testa(2))
+    expect(arredata.arredi).toHaveLength(3)
+    // Senza niente in corso tutto resta com'era.
+    expect(arredaSala(pianta, { consigliati: 5, novita: 3, inCorso: 0, quadri: 0 })).toMatchObject({ continua: null, espositore: testa(1), novita: testa(0) })
+  })
+
+  it('con due gondole sole gli espositori sono due: le novità restano fuori', () => {
+    const piccola = arredaSala(disponiNegozio([sezione('Film', scaffale('Horror', 4))]), { consigliati: 5, novita: 3, inCorso: 2, quadri: 0 })
+    expect(piccola.gondole).toHaveLength(2)
+    expect(piccola.continua).not.toBeNull()
+    expect(piccola.espositore).not.toBeNull()
+    expect(piccola.novita).toBeNull()
+  })
+
   it('la pianta del negozio sta sulla parete di sinistra, appena entrati, al posto del primo quadro', () => {
     const senza = arredaSala(pianta, { consigliati: 0, quadri: 6 })
     const con = arredaSala(pianta, { consigliati: 0, quadri: 6, tabellone: true })

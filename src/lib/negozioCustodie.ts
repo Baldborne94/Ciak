@@ -3,7 +3,7 @@ import { nomeCategoria } from './fileVideo'
 import { copertinaUrl } from './raccolte'
 import { corrispondeRicerca } from './ricercaLista'
 import type { VoceStreaming } from './streaming'
-import { episodioIniziato, perStagione, prossimoDaGuardare, sigla, type EpisodioVideoteca, type GruppoSerie } from './videoteca'
+import { episodioConcluso, episodioIniziato, perStagione, prossimoDaGuardare, sigla, type EpisodioVideoteca, type GruppoSerie } from './videoteca'
 import { contaComeVisto } from './fineVisione'
 
 // Le custodie del negozio: una per film, una per serie, una per cofanetto (i
@@ -71,6 +71,9 @@ export interface Custodia {
   // Tutti i dischi: uno per un film, uno per film in un cofanetto, uno per
   // stagione in una serie (uno solo se ne ha una).
   dischi: Disco[]
+  // Iniziato e non finito: l'ultima volta che lo si è guardato (ISO, vuoto se
+  // non si sa). Fa lo scaffale «Continua a guardare» all'ingresso.
+  inCorso?: string
 }
 
 // Iniziato e non finito, con la stessa soglia della riga del film.
@@ -164,6 +167,7 @@ export function custodieDaVideoteca(
       titoli: riga.titoli,
       disco,
       dischi: [disco],
+      ...(disco.stato === 'riprendi' ? { inCorso: riga.guardato ?? '' } : {}),
     }
   })
   const filmPerId = new Map(film.map((c) => [c.id, c]))
@@ -204,6 +208,8 @@ export function custodieDaVideoteca(
         titoli: unici(suoi.flatMap((c) => [c.titolo, ...c.titoli])),
         disco: { ...disco, stato: suoi.every((c) => c.disco.stato === 'visto') ? 'visto' : disco.stato },
         dischi: suoi.map((c) => c.disco),
+        // Un film del cofanetto lasciato a metà: il cofanetto è in corso.
+        ...(suoi.some((c) => c.inCorso !== undefined) ? { inCorso: suoi.map((c) => c.inCorso ?? '').sort().pop() } : {}),
       },
     ]
   })
@@ -234,6 +240,10 @@ export function custodieDaVideoteca(
         titoli: info.titoli,
         disco,
         dischi,
+        // Cominciata (un episodio visto o lasciato a metà) e non finita.
+        ...(disco.stato !== 'visto' && g.episodi.some((e) => episodioConcluso(e) || episodioIniziato(e))
+          ? { inCorso: g.episodi.map((e) => e.guardato ?? '').sort().pop() }
+          : {}),
       }
     })
   return [...film.filter((c) => !inCofanetto.has(c.id)), ...cofanetti, ...serie]
@@ -322,4 +332,10 @@ export function schedeNegozio(custodie: Custodia[], ordine: string[] = []): { no
 // in un catalogo.
 export function filtraCustodie(custodie: Custodia[], { scheda, cerca }: { scheda: string | null; cerca: string }): Custodia[] {
   return custodie.filter((c) => (scheda === null || c.scheda === scheda) && corrispondeRicerca(cerca, [c.titolo, ...c.titoli, ...c.registi, ...c.attori]))
+}
+
+// La custodia di un titolo del catalogo (`movie-348`): un film di una saga sta
+// nel suo cofanetto. Undefined se nella videoteca non c'è.
+export function custodiaDi(custodie: Custodia[], chiave: string): Custodia | undefined {
+  return custodie.find((c) => c.chiavi.includes(chiave))
 }
