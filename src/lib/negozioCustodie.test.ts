@@ -189,6 +189,31 @@ describe('custodieDaVideoteca', () => {
     expect(etichettaDisco(finita.disco)).toBe('▶ Riguarda «Shōgun» · S1E1')
   })
 
+  it('una serie con più stagioni è un cofanetto di dischi, uno per stagione', () => {
+    // The Last Kingdom: la prima vista tutta, la seconda a metà, la terza mai iniziata.
+    const tlk = (id: string, s: number, e: number) => video(id, `The Last Kingdom S0${s}E0${e}.mp4`, { categoria: 'SERIE TV' })
+    const ep = (id: string, s: number, e: number, campi: Partial<VoceStreaming> = {}) =>
+      [id, voce(id, { tmdb_id: 63333, media_type: 'tv', titolo: 'The Last Kingdom', poster_path: '/tlk.jpg', stagione: s, episodio: e, ...campi })] as const
+    const visto = (giorno: number) => ({ visto_il: `2026-04-0${giorno}T00:00:00Z`, updated_at: `2026-04-0${giorno}T00:00:00Z` })
+    const video3 = [tlk('t11', 1, 1), tlk('t12', 1, 2), tlk('t21', 2, 1), tlk('t22', 2, 2), tlk('t23', 2, 3), tlk('t31', 3, 1), tlk('t32', 3, 2)]
+    const arch = new Map([ep('t11', 1, 1, visto(1)), ep('t12', 1, 2, visto(2)), ep('t21', 2, 1, visto(3)), ep('t22', 2, 2, visto(4)), ep('t23', 2, 3), ep('t31', 3, 1), ep('t32', 3, 2)])
+    const serie = custodieDaVideoteca(componiVideoteca(video3, arch, { ...info, anni: new Map([['tv-63333', '2015']]) }, []), arch).find((c) => c.tipo === 'serie') as Custodia
+    // Il disco da proporre è sempre quello di «▶ Continua».
+    expect(serie.disco).toMatchObject({ videoId: 't23', episodio: 'S2E3', stato: 'nuovo' })
+    expect(serie.dischi.map((d) => [d.stagione, d.episodio, d.stato])).toEqual([
+      [1, 'S1E1', 'visto'],
+      [2, 'S2E3', 'nuovo'],
+      [3, 'S3E1', 'nuovo'],
+    ])
+    // Il disco della stagione in corso è proprio quello proposto.
+    expect(serie.dischi[1]).toBe(serie.disco)
+    expect(serie.dischi.every((d) => d.titoloLettore.startsWith('The Last Kingdom · S'))).toBe(true)
+  })
+
+  it('una serie di una stagione sola resta un disco solo', () => {
+    expect(di('Shōgun').dischi).toEqual([di('Shōgun').disco])
+  })
+
   it('ogni custodia sa in che scheda della videoteca sta: la serie, quella dei suoi episodi', () => {
     expect(custodie.map((c) => [c.titolo, c.scheda]).sort()).toEqual([
       ['Alien', 'Film'],

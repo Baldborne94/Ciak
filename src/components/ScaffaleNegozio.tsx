@@ -167,12 +167,17 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
       style={{
         width: u(MISURE.custodiaL),
         height: u(MISURE.custodiaA),
-        // Un cofanetto è più spesso: si vedono i dorsi delle custodie dietro.
-        boxShadow: cofanetto ? '3px -3px 0 #3f3f46, 6px -6px 0 #27272a, 8px 8px 10px rgba(0,0,0,0.6)' : undefined,
+        // Un cofanetto (o una serie con più stagioni) è più spesso: si vedono i
+        // dorsi delle custodie dietro.
+        boxShadow: cofanetto || c.dischi.length > 1 ? '3px -3px 0 #3f3f46, 6px -6px 0 #27272a, 8px 8px 10px rgba(0,0,0,0.6)' : undefined,
       }}
     >
       <CopertinaCustodia custodia={c} misura="w185" />
-      {c.tipo === 'serie' && <span className="absolute inset-x-0 top-0 bg-curtain/90 text-xs font-bold uppercase tracking-wider text-white">Serie</span>}
+      {c.tipo === 'serie' && (
+        <span className="absolute inset-x-0 top-0 bg-curtain/90 text-xs font-bold uppercase tracking-wider text-white">
+          {c.dischi.length > 1 ? `Serie · ${c.dischi.length} stagioni` : 'Serie'}
+        </span>
+      )}
       {cofanetto && <span className="absolute inset-x-0 top-0 bg-projector/90 text-xs font-bold uppercase tracking-wider text-black">{c.dischi.length} film</span>}
       {c.disco.stato === 'visto' && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1 text-sm text-emerald-300">✓</span>}
     </button>

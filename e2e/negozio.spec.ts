@@ -251,7 +251,10 @@ test('nel negozio si cerca per titolo, regista o attore: sugli scaffali resta ci
   const ferma = await sala(page)
   await cerca.fill('')
   await cerca.pressSequentially('wasd')
-  expect(await sala(page)).toBe(ferma)
+  // Ogni lettera cambia gli scaffali e riporta la vista all'ingresso: si
+  // aspetta che si assesti, invece di leggerla a metà (col browser carico il
+  // test falliva ogni tanto per questo, non per un passo).
+  await expect.poll(() => sala(page)).toBe(ferma)
   await expect(page.getByText('Nessun titolo corrisponde a «wasd»: gli scaffali sono vuoti.')).toBeVisible()
 })
 
