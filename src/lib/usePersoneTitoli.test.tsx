@@ -14,7 +14,7 @@ vi.mock('./logFailure', () => ({ logFailure: (contesto: string) => (e: unknown) 
 import { usePersoneTitoli } from './usePersoneTitoli'
 import { cacheFacts, getCachedFacts } from './titleFactsCache'
 
-const fatti = (regista: string, cast: string[]): TitleFacts => ({ genres: [], directors: [regista], cast, runtime: null, year: null, episodes: null })
+const fatti = (regista: string, cast: string[], runtime: number | null = null): TitleFacts => ({ genres: [], directors: [regista], cast, runtime, year: null, episodes: null })
 
 beforeEach(() => {
   localStorage.clear()
@@ -23,10 +23,10 @@ beforeEach(() => {
 })
 
 describe('usePersoneTitoli', () => {
-  it('ciò che è già in cache non si richiede', () => {
-    cacheFacts(new Map([['movie-348', fatti('Ridley Scott', ['Sigourney Weaver'])]]))
+  it('ciò che è già in cache non si richiede; con la durata, per il commesso', () => {
+    cacheFacts(new Map([['movie-348', fatti('Ridley Scott', ['Sigourney Weaver'], 117)]]))
     const { result } = renderHook(() => usePersoneTitoli(['movie-348']))
-    expect(result.current.persone.get('movie-348')).toEqual({ registi: ['Ridley Scott'], attori: ['Sigourney Weaver'] })
+    expect(result.current.persone.get('movie-348')).toEqual({ registi: ['Ridley Scott'], attori: ['Sigourney Weaver'], durata: 117 })
     expect(result.current.mancanti).toBe(0)
     expect(fetchTitleFacts).not.toHaveBeenCalled()
   })
@@ -42,7 +42,7 @@ describe('usePersoneTitoli', () => {
       ['movie', 679],
       ['tv', 126308],
     ])
-    expect(result.current.persone.get('tv-126308')).toEqual({ registi: ['tv 126308'], attori: ['Attrice'] })
+    expect(result.current.persone.get('tv-126308')).toEqual({ registi: ['tv 126308'], attori: ['Attrice'], durata: null })
     expect(result.current.persone.get('movie-348')?.registi).toEqual(['Ridley Scott'])
     // La prossima visita, e le Statistiche, non li richiedono.
     expect(getCachedFacts(['movie-679']).get('movie-679')?.directors).toEqual(['movie 679'])

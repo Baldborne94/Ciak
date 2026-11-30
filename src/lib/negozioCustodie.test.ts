@@ -229,6 +229,20 @@ describe('custodieDaVideoteca', () => {
     expect(nuova?.inCorso).toBeUndefined()
   })
 
+  it('sa di che saga di TMDB è, anche un film solo, e quanto dura il disco proposto', () => {
+    const conPersone = new Map([...persone].map(([k, p]) => [k, { ...p, durata: k === 'movie-679' ? 137 : k === 'tv-126308' ? 58 : 100 }]))
+    const sagaSola = new Map([...info.saghe, ['movie-78', { id: 422837, name: 'Blade Runner Collection', posterPath: null }]])
+    const tutte = custodieDaVideoteca(composta, archivio, conPersone, sagaSola)
+    const di = (t: string) => tutte.find((c) => c.titolo === t) as Custodia
+    expect(di('Alien').saga).toEqual({ id: 8091, nome: 'Alien' })
+    // Il cofanetto propone Aliens (il primo non visto): dura quanto lui.
+    expect(di('Alien').durata).toBe(137)
+    expect(di('Blade Runner').saga).toEqual({ id: 422837, nome: 'Blade Runner Collection' })
+    expect(di('Paprika.2006').saga).toBeUndefined()
+    // Di una serie, un episodio.
+    expect(di('Shōgun').durata).toBe(58)
+  })
+
   it('una serie di una stagione sola resta un disco solo', () => {
     expect(di('Shōgun').dischi).toEqual([di('Shōgun').disco])
   })

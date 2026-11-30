@@ -5,14 +5,14 @@ import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Reparto } from '../lib/negozio'
+import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloCon, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Reparto } from '../lib/negozio'
 import { raccolteUtente } from '../lib/lists'
 import { logFailure } from '../lib/logFailure'
 import type { Raccolta } from '../lib/raccolte'
 import { usePersoneTitoli } from '../lib/usePersoneTitoli'
 import { leggiSottogeneri, salvaSottogenere } from '../lib/sottogeneriSalvati'
 import { arredoPer } from '../lib/negozioArredo'
-import { listAll } from '../lib/userTitles'
+import { listAll, upsertUserTitle } from '../lib/userTitles'
 import { useIdentityCtx } from '../lib/identityCtx'
 import type { UserTitle } from '../lib/types'
 import { schedeCategorie } from '../lib/fileVideo'
@@ -26,6 +26,7 @@ import type { Disco, Posa } from '../lib/negozio'
 import CustodiaAperta from '../components/CustodiaAperta'
 import VistaVideoteca from '../components/VistaVideoteca'
 import PiantaDallAlto from '../components/PiantaDallAlto'
+import CommessoNegozio from '../components/CommessoNegozio'
 import Modal from '../components/Modal'
 import { usePrendiDallaCineteca } from '../lib/usePrendiDallaCineteca'
 import { useStagioniSerie } from '../lib/useStagioniSerie'
@@ -95,8 +96,8 @@ export default function NegozioPage() {
   const conStudi = useMemo(() => chiaviPerLoghi(composta, archivio), [composta, archivio])
   const { persone, mancanti } = usePersoneTitoli(chiavi, conStudi, reparto === 'sottogenere')
   const custodie = useMemo(
-    () => custodieDaVideoteca(composta, archivio, persone).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
-    [composta, archivio, persone, sottogeneri],
+    () => custodieDaVideoteca(composta, archivio, persone, info.saghe).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
+    [composta, archivio, persone, sottogeneri, info.saghe],
   )
   // Gli episodi usciti che mancano nella cartella, serie per serie.
   const stagioniTmdb = useStagioniSerie(useMemo(() => idSerieTmdb(composta.serieGruppi), [composta]))
@@ -184,6 +185,8 @@ export default function NegozioPage() {
   // la camminata (si scrive a ogni passo senza passare da React): la si legge
   // con una destinazione che lascia dove si è.
   const [mappa, setMappa] = useState<{ qui: Posa | null } | null>(null)
+  // Il commesso: «stasera cosa guardo?» fra ciò che c'è sugli scaffali (commesso.ts).
+  const [commesso, setCommesso] = useState(false)
   function apriMappa() {
     setMappa({ qui: null })
     setDestinazione((d) => ({
@@ -245,7 +248,7 @@ export default function NegozioPage() {
               role="tab"
               aria-selected={reparto === r.value}
               onClick={() => setReparto(r.value)}
-              className={`rounded-lg px-3 py-1.5 text-sm transition ${reparto === r.value ? 'bg-theatre-800 text-projector' : 'text-zinc-400 hover:text-zinc-100'}`}
+              className={`rounded-lg px-2 py-1.5 text-sm transition 2xl:px-3 ${reparto === r.value ? 'bg-theatre-800 text-projector' : 'text-zinc-400 hover:text-zinc-100'}`}
             >
               {r.label}
             </button>
@@ -300,6 +303,9 @@ export default function NegozioPage() {
         <button type="button" onClick={apriMappa} aria-label="Pianta" title="La cineteca vista dall’alto" className="rounded-lg px-2 py-1.5 text-sm text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
           🗺️<span className="hidden 2xl:inline"> Pianta</span>
         </button>
+        <button type="button" onClick={() => setCommesso(true)} aria-label="Il commesso" title="Stasera cosa guardo? Te lo dice il commesso" className="rounded-lg px-2 py-1.5 text-sm text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
+          🧑‍💼<span className="hidden 2xl:inline"> Il commesso</span>
+        </button>
         <div className="ml-auto flex items-center gap-2">
           {riapri}
           {uscita}
@@ -335,7 +341,7 @@ export default function NegozioPage() {
           pianta={pianta}
           ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`}
           destinazione={destinazione}
-          inPausa={presa !== null || proiezione !== null || mappa !== null}
+          inPausa={presa !== null || proiezione !== null || mappa !== null || commesso}
           onScegli={setPresa}
           onVai={vaiAlReparto}
           arredo={arredo}
@@ -363,6 +369,22 @@ export default function NegozioPage() {
           <span className="hidden sm:inline">WASD o frecce per camminare (Maiusc per correre). </span>Clicca una custodia per prenderla.
         </p>
       </div>
+      {commesso && (
+        <Modal title="Stasera cosa guardo?" onClose={() => setCommesso(false)} largo>
+          <CommessoNegozio
+            custodie={mostrate}
+            titoli={titoli}
+            nomiGeneri={nomiGeneri}
+            onPrendi={(c) => {
+              // Il commesso ti porta allo scaffale e ti mette la custodia in mano.
+              setCommesso(false)
+              const modulo = moduloCon(pianta, c.id)
+              if (modulo) setDestinazione((d) => ({ posa: davantiA(modulo), n: (d?.n ?? 0) + 1 }))
+              setPresa(c)
+            }}
+          />
+        </Modal>
+      )}
       {mappa && (
         <Modal title="La cineteca vista dall’alto" onClose={() => setMappa(null)} largo>
           <PiantaDallAlto
@@ -379,6 +401,12 @@ export default function NegozioPage() {
         <CustodiaAperta
           custodia={presa}
           buchi={buchi.get(presa.id)}
+          statoTitolo={(chiave) => titoli.find((t) => `${t.media_type}-${t.tmdb_id}` === chiave)?.status ?? null}
+          onDaVedere={async (f) => {
+            if (!user) return
+            const salvato = await upsertUserTitle(user.id, { tmdbId: f.id, mediaType: 'movie', title: f.title, posterPath: f.posterPath, genreIds: f.genreIds }, { status: 'to_watch' })
+            setTitoli((prima) => [...prima.filter((t) => t.id !== salvato.id), salvato])
+          }}
           generi={presa.generi.flatMap((g) => nomiGeneri.get(g) ?? []).slice(0, 3)}
           onChiudi={() => setPresa(null)}
           onGuarda={(d) => {

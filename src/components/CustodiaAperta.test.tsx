@@ -10,6 +10,21 @@ import { getRetroCustodia } from '../lib/tmdb'
 vi.mock('../lib/tmdb', async (originale) => ({
   ...(await originale<typeof import('../lib/tmdb')>()),
   getRetroCustodia: vi.fn(async () => ({ trama: 'Nello spazio nessuno può sentirti urlare.', slogan: 'Il nono passeggero', immagine: '/nostromo.jpg', durata: 117 })),
+  // La saga di Alien: tre film usciti e uno annunciato.
+  getCollection: vi.fn(async () => ({
+    id: 8091,
+    name: 'Alien Collection',
+    overview: null,
+    posterPath: null,
+    backdropPath: null,
+    items: [
+      [348, 'Alien', '1979-05-25'],
+      [679, 'Aliens', '1986-07-18'],
+      [8077, 'Alien³', '1992-05-22'],
+      [8078, 'Alien - La clonazione', '1997-11-12'],
+      [9999, 'Alien: il ritorno', '2099-01-01'],
+    ].map(([id, title, releaseDate]) => ({ id, mediaType: 'movie', title, originalTitle: title, overview: '', posterPath: null, backdropPath: null, releaseDate, voteAverage: 0, genreIds: [], originalLanguage: 'en' })),
+  })),
 }))
 
 // La custodia presa dallo scaffale: prima si apre, poi si clicca il disco. Il
@@ -252,6 +267,36 @@ describe('CustodiaAperta', () => {
   it('senza buchi non dice niente', () => {
     prendi()
     expect(screen.queryByRole('list', { name: 'Episodi mancanti' })).toBeNull()
+  })
+
+  it('un cofanetto di una saga incompleta ha i dischi vuoti dei film che mancano, e li mette in «Da vedere»', async () => {
+    const dischi = [custodiaDiProva('Alien', { anno: '1979' }).disco, custodiaDiProva('Aliens', { anno: '1986' }).disco]
+    const onDaVedere = vi.fn().mockResolvedValue(undefined)
+    render(
+      <CustodiaAperta
+        custodia={custodia({ tipo: 'cofanetto', dischi, disco: dischi[0], chiavi: ['movie-348', 'movie-679'], saga: { id: 8091, nome: 'Alien Collection' } })}
+        generi={[]}
+        onChiudi={vi.fn()}
+        onGuarda={vi.fn()}
+        statoTitolo={(k) => (k === 'movie-8078' ? 'watched' : null)}
+        onDaVedere={onDaVedere}
+      />,
+    )
+    // Nella vaschetta, al loro posto; l'annunciato no.
+    expect(await screen.findByRole('img', { name: 'Manca: Alien³' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: 'Manca: Alien: il ritorno' })).toBeNull()
+    const mancano = screen.getByRole('list', { name: 'Film della saga che mancano' })
+    expect(screen.getByText('Della saga «Alien» nella videoteca manca:')).toBeInTheDocument()
+    // Già visto: lo si dice, niente pulsante.
+    expect(within(mancano).getByText('Visto, ma qui non c’è')).toBeInTheDocument()
+    await userEvent.click(within(mancano).getByRole('button', { name: 'Metti «Alien³» in Da vedere' }))
+    expect(onDaVedere).toHaveBeenCalledWith(expect.objectContaining({ id: 8077, title: 'Alien³' }))
+    expect(await within(mancano).findByText('✓ In «Da vedere»')).toBeInTheDocument()
+  })
+
+  it('senza saga non chiede niente al catalogo e non dice niente', () => {
+    prendi()
+    expect(screen.queryByRole('list', { name: 'Film della saga che mancano' })).toBeNull()
   })
 })
 

@@ -1,0 +1,93 @@
+import { mescola } from './negozioArredo'
+import type { Custodia } from './negozioCustodie'
+import type { UserTitle } from './types'
+
+// Il commesso della cineteca: «stasera cosa guardo?», ma solo fra ciò che hai
+// sugli scaffali e non hai visto. Non serve l'AI (che ha un tetto al giorno e
+// pesca da tutto il catalogo): i candidati sono pochi e tuoi, i gusti li dice
+// l'archivio (preferiti e voti), la durata il catalogo. Ogni proposta dice
+// perché, come farebbe un commesso vero. Logica pura, coi suoi test.
+
+export type Umore = 'ridere' | 'brividi' | 'emozioni' | 'azione' | 'pensare' | 'leggero'
+
+// I generi di TMDB di ogni umore, per i film e per le serie (che ne hanno di
+// loro: «Action & Adventure», «Sci-Fi & Fantasy»).
+export const UMORI: { value: Umore; label: string; generi: number[] }[] = [
+  { value: 'ridere', label: '😄 Ridere', generi: [35] },
+  { value: 'brividi', label: '😱 Brividi', generi: [27, 53, 9648] },
+  { value: 'emozioni', label: '🥹 Emozionarmi', generi: [18, 10749] },
+  { value: 'azione', label: '💥 Azione', generi: [28, 12, 10759, 10752, 10768] },
+  { value: 'pensare', label: '🧠 Pensare', generi: [878, 99, 36, 10765, 9648] },
+  { value: 'leggero', label: '🌈 Qualcosa di leggero', generi: [16, 10751, 10762, 14, 35] },
+]
+
+export const TEMPI: { minuti: number | null; label: string }[] = [
+  { minuti: 30, label: 'Mezz’ora' },
+  { minuti: 60, label: 'Un’ora' },
+  { minuti: 90, label: 'Un’ora e mezza' },
+  { minuti: 120, label: 'Due ore' },
+  { minuti: 150, label: 'Due ore e mezza' },
+  { minuti: null, label: 'Non ho fretta' },
+]
+
+// Qualche minuto di tolleranza: un film di 1h 35m sta in «un'ora e mezza».
+const TOLLERANZA = 5
+
+// Quanto ti piace ogni genere, dall'archivio: un preferito conta più di un
+// voto alto, un voto alto più di un semplice «visto», un voto basso conta
+// contro.
+export function pesiGeneri(titoli: Pick<UserTitle, 'genre_ids' | 'is_favorite' | 'personal_rating' | 'status'>[]): Map<number, number> {
+  const pesi = new Map<number, number>()
+  for (const t of titoli) {
+    const voto = t.personal_rating
+    const peso = (t.is_favorite ? 3 : 0) + (voto === null ? 0 : voto >= 4 ? 2 : voto >= 3 ? 1 : -1) + (t.status === 'watched' ? 0.5 : 0)
+    if (peso === 0) continue
+    for (const g of t.genre_ids ?? []) pesi.set(g, (pesi.get(g) ?? 0) + peso)
+  }
+  return pesi
+}
+
+export interface Proposta {
+  custodia: Custodia
+  perche: string[]
+}
+
+export function durataLeggibile(minuti: number): string {
+  const h = Math.floor(minuti / 60)
+  const m = minuti % 60
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`
+}
+
+export function consiglia(
+  custodie: Custodia[],
+  { minuti, umore }: { minuti: number | null; umore: Umore | null },
+  pesi: Map<number, number>,
+  { nomiGeneri, giorno }: { nomiGeneri: Map<number, string>; giorno: string },
+): Proposta[] {
+  const generiUmore = umore ? new Set(UMORI.find((u) => u.value === umore)?.generi ?? []) : null
+  return (
+    custodie
+      // Ciò che è da vedere: un film mai visto o a metà, una serie da continuare.
+      .filter((c) => c.disco.stato !== 'visto')
+      // Senza durata non si sa se ci sta: col tempo contato resta fuori.
+      .filter((c) => minuti === null || (!!c.durata && c.durata <= minuti + TOLLERANZA))
+      .filter((c) => !generiUmore || c.generi.some((g) => generiUmore.has(g)))
+      .map((c) => {
+        const gusti = c.generi.map((g) => ({ g, peso: pesi.get(g) ?? 0 })).sort((a, b) => b.peso - a.peso)
+        const gusto = gusti.slice(0, 2).reduce((n, x) => n + x.peso, 0)
+        // Ciò che si è cominciato viene prima: un commesso vero chiede «l'hai finito?».
+        const iniziato = c.inCorso !== undefined || c.disco.stato === 'riprendi'
+        const punti = gusto + (iniziato ? 1000 : 0) + mescola(`${giorno}|${c.id}`)
+        const perche: string[] = []
+        if (c.disco.stato === 'riprendi') perche.push(c.disco.episodio ? `Avevi lasciato a metà ${c.disco.episodio}` : 'L’avevi lasciato a metà')
+        else if (iniziato && c.disco.episodio) perche.push(`Continui da ${c.disco.episodio}`)
+        if (c.tipo === 'cofanetto') perche.push(`Dal cofanetto, «${c.disco.titolo}»`)
+        const preferito = gusti.find((x) => x.peso > 0 && nomiGeneri.has(x.g))
+        if (preferito) perche.push(`Ti piace il genere ${nomiGeneri.get(preferito.g)}`)
+        if (c.durata) perche.push(`Dura ${durataLeggibile(c.durata)}${c.tipo === 'serie' ? ' a episodio' : ''}`)
+        return { custodia: c, perche, punti }
+      })
+      .sort((a, b) => b.punti - a.punti)
+      .map(({ custodia, perche }) => ({ custodia, perche }))
+  )
+}

@@ -4,6 +4,9 @@ import CopertinaCustodia from './CopertinaCustodia'
 import RetroCustodia from './RetroCustodia'
 import { useRetroCustodia } from '../lib/useRetroCustodia'
 import { descriviMancanti, type BucoStagione } from '../lib/stagioniTmdb'
+import { useFilmMancantiSaga } from '../lib/sagaMancanti'
+import { logFailure } from '../lib/logFailure'
+import type { MediaItem, TitleStatus } from '../lib/types'
 import SottogenereCustodia from './SottogenereCustodia'
 import { posterUrl } from '../lib/tmdb'
 import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
@@ -33,6 +36,8 @@ export default function CustodiaAperta({
   onGuarda,
   onSottogenere,
   buchi = [],
+  statoTitolo,
+  onDaVedere,
 }: {
   custodia: Custodia
   // I nomi dei generi, già tradotti.
@@ -45,6 +50,10 @@ export default function CustodiaAperta({
   // Di una serie, gli episodi usciti che nella cartella non ci sono (vedi
   // buchiDelleSerie): si scoprivano solo guardando.
   buchi?: BucoStagione[]
+  // Dei film della saga che mancano nella videoteca: cosa ne dice l'archivio
+  // (visto, già in «Da vedere»), e come metterli in «Da vedere».
+  statoTitolo?: (chiave: string) => TitleStatus | null
+  onDaVedere?: (film: MediaItem) => Promise<void>
 }) {
   const [aperta, setAperta] = useState(false)
   const [girata, setGirata] = useState(false)
@@ -66,6 +75,17 @@ export default function CustodiaAperta({
   }, [aperta])
 
   const cofanetto = c.tipo === 'cofanetto'
+  // I film della saga che nella videoteca non ci sono. In un cofanetto sono
+  // dischi vuoti al loro posto, nell'ordine d'uscita (`order` del flex: i
+  // dischi veri restano dove sono nel codice).
+  const mancanti = useFilmMancantiSaga(c.saga, c.chiavi)
+  const [aggiunti, setAggiunti] = useState<Set<number>>(new Set())
+  const vuoti = cofanetto ? mancanti : []
+  const ordine = new Map(
+    [...c.dischi.map((d, i) => ({ chiave: d.videoId, anno: d.anno?.slice(0, 4) ?? '9999', i })), ...vuoti.map((f, i) => ({ chiave: `manca-${f.id}`, anno: f.releaseDate?.slice(0, 4) ?? '9999', i: c.dischi.length + i }))]
+      .sort((a, b) => a.anno.localeCompare(b.anno) || a.i - b.i)
+      .map((x, posto) => [x.chiave, posto]),
+  )
   // Una serie con più stagioni: un disco per stagione, quello da vedere segnato.
   const stagioni = c.tipo === 'serie' && c.dischi.length > 1
   const copertina = <CopertinaCustodia custodia={c} misura="w342" grande />
@@ -83,7 +103,7 @@ export default function CustodiaAperta({
   const anni = c.dischi.map((d) => d.anno?.slice(0, 4)).filter((a): a is string => !!a)
   const periodo = cofanetto && anni.length > 1 && anni[0] !== anni[anni.length - 1] ? `${anni[0]}–${anni[anni.length - 1]}` : c.anno?.slice(0, 4)
   // I dischi più piccoli quando sono tanti: nella vaschetta ne stanno due per fila.
-  const misura = c.dischi.length === 1 ? 160 : 70
+  const misura = c.dischi.length + vuoti.length === 1 ? 160 : 70
 
   return (
     <Modal title={c.titolo} onClose={onChiudi} largo>
@@ -124,7 +144,7 @@ export default function CustodiaAperta({
               <div
                 style={{ backfaceVisibility: 'hidden' }}
                 className={`absolute inset-0 flex rounded-r-md border border-zinc-700 bg-gradient-to-br from-zinc-900 to-black shadow-2xl ${
-                  c.dischi.length === 1 ? 'items-center justify-center' : 'flex-wrap content-start justify-center gap-2 overflow-y-auto p-2'
+                  c.dischi.length + vuoti.length === 1 ? 'items-center justify-center' : 'flex-wrap content-start justify-center gap-2 overflow-y-auto p-2'
                 }`}
               >
                 {c.dischi.map((d) => (
@@ -146,6 +166,7 @@ export default function CustodiaAperta({
                       background: `conic-gradient(from 30deg, #d4d4d8, #a5b4fc, #f9a8d4, #fde68a, #a7f3d0, #d4d4d8)`,
                       boxShadow: '0 6px 18px rgba(0,0,0,0.7)',
                       animationDuration: '0.6s',
+                      order: ordine.get(d.videoId),
                     }}
                   >
                     {/* La serigrafia del disco: la locandina, col buco in mezzo. */}
@@ -158,6 +179,19 @@ export default function CustodiaAperta({
                     {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
                     {stagioni && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
                   </button>
+                ))}
+                {/* Il posto vuoto del film che manca: si vede, ma non c'è niente da far partire. */}
+                {vuoti.map((f) => (
+                  <span
+                    key={f.id}
+                    role="img"
+                    aria-label={`Manca: ${f.title}`}
+                    title={`${f.title}: nella videoteca non c’è`}
+                    className="flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-zinc-600 p-2 text-center text-[9px] leading-tight text-zinc-500"
+                    style={{ width: misura, height: misura, order: ordine.get(`manca-${f.id}`) }}
+                  >
+                    {f.title}
+                  </span>
                 ))}
               </div>
               {/* Il coperchio: davanti la copertina, dietro il foglietto. Si apre
@@ -235,6 +269,42 @@ export default function CustodiaAperta({
             </ol>
           )}
           {c.disco.episodio && !stagioni && <p className="text-zinc-300">Sul disco: {c.disco.episodio}</p>}
+          {mancanti.length > 0 && c.saga && (
+            <div>
+              <p className="text-zinc-400">Della saga «{c.saga.nome.replace(/\s+Collection$/i, '')}» nella videoteca manca:</p>
+              <ul aria-label="Film della saga che mancano" className="mt-1 space-y-1">
+                {mancanti.map((f) => {
+                  const stato = aggiunti.has(f.id) ? 'to_watch' : (statoTitolo?.(`movie-${f.id}`) ?? null)
+                  return (
+                    <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 text-zinc-300">
+                      <span>
+                        {f.title}
+                        {f.releaseDate && <span className="text-zinc-500"> · {f.releaseDate.slice(0, 4)}</span>}
+                      </span>
+                      {stato === 'to_watch' ? (
+                        <span className="text-xs text-emerald-300">✓ In «Da vedere»</span>
+                      ) : stato === 'watched' ? (
+                        <span className="text-xs text-zinc-500">Visto, ma qui non c’è</span>
+                      ) : onDaVedere ? (
+                        <button
+                          type="button"
+                          className="rounded-md bg-theatre-800 px-2 py-0.5 text-xs text-zinc-200 hover:bg-theatre-700"
+                          aria-label={`Metti «${f.title}» in Da vedere`}
+                          onClick={() =>
+                            void onDaVedere(f)
+                              .then(() => setAggiunti((a) => new Set(a).add(f.id)))
+                              .catch(logFailure('Film della saga in «Da vedere»'))
+                          }
+                        >
+                          + Da vedere
+                        </button>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )}
           {buchi.length > 0 && (
             <ul aria-label="Episodi mancanti" className="space-y-0.5 text-amber-300">
               {buchi.map((b) => (

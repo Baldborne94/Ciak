@@ -105,18 +105,20 @@ const scaffali = (page: Page) => page.getByRole('region', { name: /^Reparto / })
 // Dove si è e dove si guarda, letto dalla trasformazione della sala.
 const sala = (page: Page) => page.getByTestId('sala').evaluate((el) => (el as HTMLElement).style.transform)
 
+// I legami dei file coi titoli, per tutti i test (chi vuole vedere cosa si
+// salva rimonta il finto Supabase con questi e ne tiene `writes`).
+const VOCI = () => [
+  voce('alien', 348, 'Alien'),
+  voce('aliens', 679, 'Aliens', { posizione: 3000 }),
+  voce('song', 110416, 'La canzone del mare'),
+  voce('shogun1', 126308, 'Shōgun', { media_type: 'tv', stagione: 1, episodio: 1, visto_il: '2026-09-01T20:00:00Z' }),
+  voce('shogun2', 126308, 'Shōgun', { media_type: 'tv', stagione: 1, episodio: 2 }),
+]
+
 test.beforeEach(async ({ page }) => {
   await signIn(page)
   await mockTmdb(page, { detailOf: (tipo, n) => DETTAGLI[`${tipo}-${n}`] })
-  await mockSupabase(page, {
-    user_streaming: [
-      voce('alien', 348, 'Alien'),
-      voce('aliens', 679, 'Aliens', { posizione: 3000 }),
-      voce('song', 110416, 'La canzone del mare'),
-      voce('shogun1', 126308, 'Shōgun', { media_type: 'tv', stagione: 1, episodio: 1, visto_il: '2026-09-01T20:00:00Z' }),
-      voce('shogun2', 126308, 'Shōgun', { media_type: 'tv', stagione: 1, episodio: 2 }),
-    ],
-  })
+  await mockSupabase(page, { user_streaming: VOCI() })
   await page.route('https://api.theintrodb.org/**', (route) => route.abort())
   await page.route('**/api/sigle*', (route) => route.fulfill({ json: { inizio: null, finale: null } }))
   await page.route('**/api/sottotitoli', (route) => route.fulfill({ json: { candidati: [] } }))
@@ -419,6 +421,32 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`), { timeout: 10_000 })
 })
 
+test('un cofanetto di una saga incompleta mostra il disco che manca, e lo mette in «Da vedere»', async ({ page }) => {
+  const saga = { belongs_to_collection: { id: 8091, name: 'Alien Collection', poster_path: '/alien-saga.jpg' } }
+  await mockTmdb(page, {
+    detailOf: (tipo, n) => ({ ...DETTAGLI[`${tipo}-${n}`], ...(n === 348 || n === 679 ? saga : {}) }),
+    collection: {
+      id: 8091,
+      name: 'Alien Collection',
+      parts: [
+        { id: 348, title: 'Alien', release_date: '1979-05-25', poster_path: null, genre_ids: [27] },
+        { id: 679, title: 'Aliens', release_date: '1986-07-18', poster_path: null, genre_ids: [28] },
+        { id: 8077, title: 'Alien³', release_date: '1992-05-22', poster_path: '/alien3.jpg', genre_ids: [878] },
+      ],
+    },
+  })
+  const { writes } = await mockSupabase(page, { user_streaming: VOCI() })
+  await entra(page)
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  await scaffali(page).getByRole('button', { name: 'Alien (cofanetto, 2 film)' }).click()
+  const cofanetto = page.getByRole('dialog', { name: 'Alien' })
+  await expect(cofanetto.getByRole('img', { name: 'Manca: Alien³' })).toBeAttached()
+  await cofanetto.getByRole('button', { name: 'Metti «Alien³» in Da vedere' }).click()
+  await expect(cofanetto.getByText('✓ In «Da vedere»')).toBeVisible()
+  // Salvato davvero nell'archivio, da vedere.
+  expect(writes.some((w) => w.table === 'user_titles' && JSON.stringify(w.body).includes('"tmdb_id":8077') && JSON.stringify(w.body).includes('"status":"to_watch"'))).toBe(true)
+})
+
 test('una raccolta fatta dalla cartella ha per copertina il logo dello studio che ha fatto tutti i suoi film', async ({ page }) => {
   // Due film in «FILM/Pixar Collection», accanto agli altri.
   const pixar = [
@@ -594,6 +622,32 @@ test('la pianta vista dall’alto dice dove sei, e un reparto toccato porta lì'
   await expect.poll(() => sala(page)).not.toBe(prima)
   await scaffali(page).getByRole('button', { name: /^Sh.gun/ }).click()
   await expect(page.getByRole('dialog', { name: /Sh.gun/ })).toBeVisible()
+})
+
+test('a 1280 pixel la testata della cineteca sta su una riga: la sala resta più alta', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await entra(page)
+  const titolo = (await page.getByRole('heading', { name: 'Cineteca' }).boundingBox())!
+  const vista = (await page.getByRole('navigation', { name: 'Vista della videoteca' }).boundingBox())!
+  // L'ultimo elemento della testata sta sulla stessa riga del primo.
+  expect(Math.abs(vista.y + vista.height / 2 - (titolo.y + titolo.height / 2))).toBeLessThan(12)
+})
+
+test('il commesso propone cosa guardare stasera fra ciò che non hai visto, e porge la custodia', async ({ page }) => {
+  await entra(page)
+  await page.getByRole('button', { name: 'Il commesso', exact: true }).click()
+  const commesso = page.getByRole('dialog', { name: 'Stasera cosa guardo?' })
+  // Tutto dura quasi due ore: in mezz'ora non c'è niente, e lo dice.
+  await commesso.getByRole('button', { name: 'Mezz’ora' }).click()
+  await expect(commesso.getByRole('status')).toContainText('non ne trovo che stiano in mezz’ora')
+  await commesso.getByRole('button', { name: 'Due ore', exact: true }).click()
+  const proposte = commesso.getByRole('list', { name: 'Le proposte del commesso' })
+  // Prima ciò che hai lasciato a metà; mai ciò che hai visto.
+  await expect(proposte.getByRole('listitem').filter({ hasText: 'Aliens' })).toContainText('L’avevi lasciato a metà')
+  await expect(proposte).toContainText('Dura 1 h 58 min')
+  await proposte.getByRole('button', { name: 'Portami «Aliens»' }).click()
+  await expect(commesso).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Lasciato a metà')).toBeVisible()
 })
 
 test('senza una videoteca collegata la cineteca dice dove collegarla; il vecchio indirizzo del negozio porta lì', async ({ page }) => {
