@@ -871,6 +871,10 @@ async function portaIlVideoA(page: Page, secondi: number, durata: number) {
 }
 
 test('maratona: si salta la sigla, poi la sigla finale, e l episodio dopo parte da solo restando a schermo intero', async ({ page }) => {
+  // Il conto alla rovescia lo si fa scorrere, invece di aspettarlo: dieci
+  // secondi veri dentro i trenta del test, su una macchina lenta, scadevano
+  // prima che l'episodio dopo partisse.
+  await page.clock.install()
   await conVideoFermo(page)
   await mockCartella(page, { conShogun: true })
   const riga = (id: string, episodio: number) => ({
@@ -904,10 +908,14 @@ test('maratona: si salta la sigla, poi la sigla finale, e l episodio dopo parte 
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
 
   // La sigla iniziale: il video va avanti della durata scelta per la serie.
+  // Un video che scorre ha i suoi metadati: senza `loadedmetadata` il lettore
+  // lo crede bloccato e dopo 20 s dice «Il film non parte», uscendo dallo
+  // schermo intero proprio durante il conto alla rovescia.
   await page.evaluate(() => {
     const v = document.querySelector('video') as HTMLVideoElement & { salto?: number }
     Object.defineProperty(v, 'duration', { configurable: true, get: () => 3600 })
     Object.defineProperty(v, 'currentTime', { configurable: true, get: () => 30, set: (t: number) => (v.salto = t) })
+    v.dispatchEvent(new Event('loadedmetadata'))
     v.dispatchEvent(new Event('timeupdate'))
   })
   // In alto sul video: in basso la barra dei comandi di Firefox, alta il
@@ -926,7 +934,10 @@ test('maratona: si salta la sigla, poi la sigla finale, e l episodio dopo parte 
   // Finito l'episodio, il conto alla rovescia e poi l'episodio dopo da solo.
   await page.evaluate(() => document.querySelector('video')?.dispatchEvent(new Event('ended')))
   await expect(prossimo.getByText(/S1E2 fra \d+ s/)).toBeVisible()
-  await expect(page).toHaveURL(alLettore('video-shogun-02'), { timeout: 15_000 })
+  // SECONDI_AL_PROSSIMO (lib/sigle): importarlo porterebbe qui il client di Supabase.
+  await page.clock.runFor(10_000)
+  await expect(page).toHaveURL(alLettore('video-shogun-02'))
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Shōgun · S1E2' })).toBeVisible()
   expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
 
