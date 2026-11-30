@@ -203,7 +203,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   volte tanto, misurato), senza il secondo da vicino sfocano. Il doppio vale
   solo sugli schermi a densità 1 (`nitidezzaPer`): telefoni e tablet hanno già
   due o tre pixel per punto, e il doppio in più riempiva la memoria grafica
-  che su Android finisce prima. Regista e
+  che su Android finisce prima. Per lo stesso motivo una custodia puntata o
+  sotto il mouse si alza senza `transition`: un'animazione la portava su un
+  livello suo e ritorno, e lo scaffale, ridisegnato da capo, restava vuoto
+  per un fotogramma (un lampo a ogni copertina). Regista e
   attori vengono dalla cache delle Statistiche (`titleFactsCache`,
   `usePersoneTitoli`). L'elenco è quello di `useElencoVideoteca`: un video
   nuovo non va aggiunto in due posti. L'**arredamento** viene dai gusti di
