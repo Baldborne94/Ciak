@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
@@ -22,8 +22,13 @@ import SchermoCheSiAllarga from '../components/SchermoCheSiAllarga'
 import { conSalaCinema, durataDi, versoLaPorta } from '../lib/salaCinema'
 import type { Destinazione } from '../lib/useCamminata'
 import { useProiezione } from '../lib/useProiezione'
-import type { Disco } from '../lib/negozio'
+import type { Disco, Posa } from '../lib/negozio'
 import CustodiaAperta from '../components/CustodiaAperta'
+import VistaVideoteca from '../components/VistaVideoteca'
+import PiantaDallAlto from '../components/PiantaDallAlto'
+import Modal from '../components/Modal'
+import { usePrendiDallaCineteca } from '../lib/usePrendiDallaCineteca'
+import { dimenticaRitorno, leggiRitorno, salvaRitorno } from '../lib/viaggioCineteca'
 import ScegliCartella from '../components/ScegliCartella'
 import { EmptyState, Loader } from '../components/States'
 
@@ -47,12 +52,16 @@ export default function NegozioPage() {
   const { info, nomiGeneri } = useInfoTitoli(archivio)
   const [reparto, setReparto] = usePersistedState<Reparto>('ciak:negozio-reparto', 'genere')
   const [presa, setPresa] = useState<Custodia | null>(null)
-  const [destinazione, setDestinazione] = useState<Destinazione | null>(null)
+  // Tornando da un film preso qui si riparte davanti allo scaffale di prima,
+  // con la stessa ricerca (vedi viaggioCineteca.ts). Il ritorno vale una volta.
+  const [ritorno] = useState(leggiRitorno)
+  useEffect(dimenticaRitorno, [])
+  const [destinazione, setDestinazione] = useState<Destinazione | null>(ritorno?.posa ? { posa: ritorno.posa, n: 1 } : null)
 
   // Cosa c'è sugli scaffali: una scheda sola (null = tutte), ricordata, e
   // ciò che risponde alla ricerca, che riaprendo il negozio riparte vuota.
   const [scheda, setScheda] = usePersistedState<string | null>('ciak:negozio-scheda', null)
-  const [cerca, setCerca] = useState('')
+  const [cerca, setCerca] = useState(ritorno?.cerca ?? '')
 
   // Le saghe fatte a mano (le «Mie liste» segnate come saga), che diventano
   // cofanetti come quelle di TMDB.
@@ -98,6 +107,7 @@ export default function NegozioPage() {
       arredaSala(conSalaCinema(disponiNegozio(sezioni)), {
         consigliati: arredo.consigliati.length,
         novita: arredo.novita.length,
+        inCorso: arredo.inCorso.length,
         quadri: arredo.quadri.length,
         tabellone: true,
       }),
@@ -109,7 +119,17 @@ export default function NegozioPage() {
   // il disco va nel lettore DVD, tende, conto alla rovescia, e lo schermo si
   // allarga nel lettore (vedi salaCinema.ts).
   const { proiezione, proietta } = useProiezione<Disco>({
-    allaPartenza: () => setDestinazione((d) => ({ da: 'qui', posa: (qui) => versoLaPorta(qui, pianta), ms: durataDi('buio'), n: (d?.n ?? 0) + 1 })),
+    allaPartenza: () =>
+      setDestinazione((d) => ({
+        da: 'qui',
+        posa: (qui) => {
+          // Dove si è adesso, davanti allo scaffale: è lì che si torna dopo il film.
+          salvaRitorno({ posa: qui, cerca })
+          return versoLaPorta(qui, pianta)
+        },
+        ms: durataDi('buio'),
+        n: (d?.n ?? 0) + 1,
+      })),
     inSala: () => {
       const c = pianta.cinema
       if (c) setDestinazione((d) => ({ da: c.entrata, posa: c.posto, ms: durataDi('sala'), n: (d?.n ?? 0) + 1 }))
@@ -141,6 +161,35 @@ export default function NegozioPage() {
     if (modulo) setDestinazione((d) => ({ posa: davantiA(modulo), n: (d?.n ?? 0) + 1 }))
   }
 
+  // Arrivando da «Prendilo dalla cineteca» nella scheda di un titolo.
+  const { assente } = usePrendiDallaCineteca({
+    custodie,
+    mostrate,
+    pianta,
+    pronta: elenco.caricato && !elenco.caricando,
+    mostraTutto: () => {
+      setScheda(null)
+      setCerca('')
+    },
+    vai: (posa) => setDestinazione((d) => ({ posa, n: (d?.n ?? 0) + 1 })),
+    prendi: setPresa,
+  })
+
+  // La pianta vista dall'alto, con dove si è. La posa vive in una ref dentro
+  // la camminata (si scrive a ogni passo senza passare da React): la si legge
+  // con una destinazione che lascia dove si è.
+  const [mappa, setMappa] = useState<{ qui: Posa | null } | null>(null)
+  function apriMappa() {
+    setMappa({ qui: null })
+    setDestinazione((d) => ({
+      posa: (qui) => {
+        setMappa({ qui })
+        return qui
+      },
+      n: (d?.n ?? 0) + 1,
+    }))
+  }
+
   const collegato = elenco.casaCollegata || elenco.cartella !== null
   // Riaprendo il browser il permesso della cartella va ridato con un clic.
   const riapri = elenco.cartellaDaRiaprire && (
@@ -152,11 +201,7 @@ export default function NegozioPage() {
       onErrore={elenco.setErrore}
     />
   )
-  const uscita = (
-    <Link to="/streaming" className="btn-ghost">
-      ← Esci dalla cineteca
-    </Link>
-  )
+  const uscita = <VistaVideoteca attuale="cineteca" />
 
   if (video.length === 0) {
     return (
@@ -219,10 +264,10 @@ export default function NegozioPage() {
         <input
           type="search"
           aria-label="Cerca nella cineteca"
-          placeholder="Cerca titolo, regista, attore…"
+          placeholder="Titolo, regista, attore…"
           value={cerca}
           onChange={(e) => setCerca(e.target.value)}
-          className="w-56 rounded-lg border border-theatre-700 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
+          className="w-44 rounded-lg border border-theatre-700 2xl:w-56 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
         />
         <select
           aria-label="Vai al reparto"
@@ -246,6 +291,10 @@ export default function NegozioPage() {
             </optgroup>
           ))}
         </select>
+        {/* Stretto: in una riga sola con tutto il resto, la sala resta più alta. */}
+        <button type="button" onClick={apriMappa} aria-label="Pianta" title="La cineteca vista dall’alto" className="rounded-lg px-2 py-1.5 text-sm text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
+          🗺️<span className="hidden 2xl:inline"> Pianta</span>
+        </button>
         <div className="ml-auto flex items-center gap-2">
           {riapri}
           {uscita}
@@ -255,6 +304,11 @@ export default function NegozioPage() {
         // Un elenco vecchio senza dirlo farebbe cercare un film appena caricato.
         <p role="status" className="bg-theatre-900 px-4 py-1 text-xs text-zinc-400">
           {elenco.errore ?? `🔄 Scaffali dell’elenco ${etichettaCopia(elenco.copiaDel as string)}: ${elenco.caricando ? 'lo aggiorno dalla cartella…' : 'li rifornisco appena la cartella risponde.'}`}
+        </p>
+      )}
+      {assente && (
+        <p role="status" className="bg-theatre-900 px-4 py-1 text-xs text-zinc-400">
+          Quel titolo non è sugli scaffali: il suo file non è nella cartella collegata né sul server di casa.
         </p>
       )}
       {chiedeAlCatalogo && mancanti > 0 && (
@@ -276,7 +330,7 @@ export default function NegozioPage() {
           pianta={pianta}
           ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`}
           destinazione={destinazione}
-          inPausa={presa !== null || proiezione !== null}
+          inPausa={presa !== null || proiezione !== null || mappa !== null}
           onScegli={setPresa}
           onVai={vaiAlReparto}
           arredo={arredo}
@@ -304,6 +358,18 @@ export default function NegozioPage() {
           <span className="hidden sm:inline">WASD o frecce per camminare (Maiusc per correre). </span>Clicca una custodia per prenderla.
         </p>
       </div>
+      {mappa && (
+        <Modal title="La cineteca vista dall’alto" onClose={() => setMappa(null)} largo>
+          <PiantaDallAlto
+            pianta={pianta}
+            qui={mappa.qui}
+            onVai={(sezione, r) => {
+              setMappa(null)
+              vaiAlReparto(sezione, r)
+            }}
+          />
+        </Modal>
+      )}
       {presa && (
         <CustodiaAperta
           custodia={presa}
@@ -314,6 +380,9 @@ export default function NegozioPage() {
             // Il film parte a schermo intero. Va chiesto ora, col clic: dopo
             // sei secondi di sala il browser non lo concede più senza un gesto.
             if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(logFailure('Schermo intero per il film'))
+            // Senza animazioni non si cammina verso la sala: si torna almeno
+            // alla stessa ricerca.
+            salvaRitorno({ posa: null, cerca })
             proietta(d, d.titolo)
           }}
           onSottogenere={presa.chiavi.length > 0 && user ? (s) => scegliSottogenere(presa, s) : undefined}

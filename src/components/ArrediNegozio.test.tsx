@@ -18,6 +18,7 @@ const arredo: Arredo = {
   persona: { label: 'Anima del Brivido', tagline: 'Vivi per la tensione, il buio e i brividi.', emoji: '👻' },
   consigliati: [preferito, custodia('Zombi')],
   novita: [],
+  inCorso: [],
   quadri: [
     { titolo: 'Alien', poster: '/alien.jpg' },
     { titolo: 'La cosa', poster: '/cosa.jpg' },
@@ -34,6 +35,7 @@ function entra(a: Arredo | null = arredo) {
   const pianta = arredaSala(disponiNegozio(sezioni), {
     consigliati: a?.consigliati.length ?? 0,
     novita: a?.novita.length ?? 0,
+    inCorso: a?.inCorso.length ?? 0,
     tabellone: true,
     quadri: a?.quadri.length ?? 0,
   })
@@ -61,6 +63,18 @@ describe('ArrediNegozio', () => {
     // Senza novità niente espositore vuoto.
     entra({ ...arredo, novita: [] })
     expect(screen.getAllByRole('region', { name: 'Ultimi arrivi' })).toHaveLength(1)
+  })
+
+  it('«Continua a guardare» all’ingresso, coi titoli lasciati a metà, che si prendono', async () => {
+    const aMeta = custodia('Shōgun', { tipo: 'serie', inCorso: '2026-11-29' }, { episodio: 'S1E3', stato: 'riprendi' })
+    const { onScegli } = entra({ ...arredo, inCorso: [aMeta] })
+    const continua = screen.getByRole('region', { name: 'Continua a guardare' })
+    expect(continua).toHaveTextContent('Da dove l’avevi lasciato')
+    await userEvent.click(within(continua).getByRole('button', { name: /^Shōgun/ }))
+    expect(onScegli).toHaveBeenCalledWith(aMeta)
+    // Niente in corso, niente espositore vuoto.
+    entra(arredo)
+    expect(screen.getAllByRole('region', { name: 'Continua a guardare' })).toHaveLength(1)
   })
 
   it('la pianta del negozio dice corsia per corsia cosa c’è, e una voce porta al reparto', async () => {

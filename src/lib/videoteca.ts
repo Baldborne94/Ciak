@@ -131,7 +131,7 @@ const SECONDI_PER_INIZIATO = 60
 // Visto: spuntato, o guardato fino in fondo con la stessa regola del lettore.
 // Un episodio finito prima di essere riconosciuto non era stato spuntato, e
 // la serie proponeva di «riprenderlo» invece di passare al successivo.
-function episodioConcluso(e: EpisodioVideoteca): boolean {
+export function episodioConcluso(e: EpisodioVideoteca): boolean {
   return e.visto || contaComeVisto(e.posizione, e.durata, e.secondiVisti)
 }
 

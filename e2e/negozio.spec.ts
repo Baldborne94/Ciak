@@ -91,9 +91,14 @@ const DETTAGLI: Record<string, Record<string, unknown>> = {
 async function entra(page: Page) {
   await page.goto('/streaming')
   await page.getByRole('button', { name: '📂 Collega la cartella dei film' }).click()
-  await page.getByRole('link', { name: '🎞️ Entra nella cineteca' }).click()
+  await page.getByRole('navigation', { name: 'Vista della videoteca' }).getByRole('link', { name: '🎞️ Cineteca' }).click()
   await expect(page).toHaveURL(/\/streaming\/cineteca$/)
 }
+
+// Le custodie sugli scaffali dei reparti. Un titolo lasciato a metà sta anche
+// sull'espositore «Continua a guardare» all'ingresso: cercato in tutta la sala
+// sarebbe due volte.
+const scaffali = (page: Page) => page.getByRole('region', { name: /^Reparto / })
 
 // Dove si è e dove si guarda, letto dalla trasformazione della sala.
 const sala = (page: Page) => page.getByTestId('sala').evaluate((el) => (el as HTMLElement).style.transform)
@@ -162,6 +167,29 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
   expect(schermoIntero[0]).toBe('dentro /streaming/cineteca')
 })
 
+test('finito il film si torna alla cineteca, davanti allo scaffale da cui si era preso il disco e con la stessa ricerca', async ({ page }) => {
+  await entra(page)
+  await page.getByRole('searchbox', { name: 'Cerca nella cineteca' }).fill('weaver')
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  const alloScaffale = await sala(page)
+  await page.getByRole('region', { name: 'Reparto Horror' }).getByRole('button', { name: 'Alien (1979)' }).click()
+  const custodia = page.getByRole('dialog', { name: 'Alien' })
+  await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
+  await custodia.getByRole('button', { name: '▶ Guarda «Alien»' }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`), { timeout: 12_000 })
+
+  await page.getByRole('link', { name: '← Torna alla cineteca' }).click()
+  await expect(page).toHaveURL(/\/streaming\/cineteca$/)
+  await expect(page.getByRole('searchbox', { name: 'Cerca nella cineteca' })).toHaveValue('weaver')
+  await expect.poll(() => sala(page)).toBe(alloScaffale)
+
+  // Il ritorno vale una volta: rientrando dall'elenco si riparte dall'ingresso.
+  await page.getByRole('link', { name: '☰ Elenco' }).click()
+  await page.getByRole('navigation', { name: 'Vista della videoteca' }).getByRole('link', { name: '🎞️ Cineteca' }).click()
+  await expect(page.getByRole('searchbox', { name: 'Cerca nella cineteca' })).toHaveValue('')
+  await expect.poll(() => sala(page)).not.toBe(alloScaffale)
+})
+
 test('una serie è una custodia sola, e sul disco c’è l’episodio da cui continuare', async ({ page }) => {
   await entra(page)
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Serie TV › Dramma')
@@ -183,7 +211,7 @@ test('gli scaffali si riordinano per anno, e un film lasciato a metà si riprend
   await expect(page.getByRole('heading', { name: 'Horror', exact: true })).toHaveCount(0)
 
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption("Film › Anni '80")
-  await page.getByRole('button', { name: 'Aliens (1986)' }).click()
+  await scaffali(page).getByRole('button', { name: 'Aliens (1986)' }).click()
   const custodia = page.getByRole('dialog', { name: 'Aliens' })
   await expect(custodia.getByText('Lasciato a metà')).toBeVisible()
   // Rimessa a posto, si resta nel negozio.
@@ -205,14 +233,14 @@ test('le serie si separano dai film scegliendo cosa mostrare, e la scelta si ric
   await mostra.selectOption('Serie TV')
   await expect(page.getByRole('heading', { name: 'Dramma', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Horror', exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Sh.gun/ })).toBeVisible()
+  await expect(scaffali(page).getByRole('button', { name: /^Sh.gun/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
 
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Mostra' })).toHaveValue('Serie TV')
   await page.getByRole('combobox', { name: 'Mostra' }).selectOption('Film')
   await expect(page.getByRole('button', { name: 'Alien (1979)' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Sh.gun/ })).toHaveCount(0)
+  await expect(scaffali(page).getByRole('button', { name: /^Sh.gun/ })).toHaveCount(0)
 })
 
 test('gli scaffali per attore e per regista, coi nomi presi dal catalogo', async ({ page }) => {
@@ -229,7 +257,7 @@ test('gli scaffali per attore e per regista, coi nomi presi dal catalogo', async
   // Uno per corsia: fra i film e fra le serie.
   await expect(page.getByRole('heading', { name: 'Altri registi', exact: true })).toHaveCount(2)
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Altri registi')
-  await page.getByRole('button', { name: 'Aliens (1986)' }).click()
+  await scaffali(page).getByRole('button', { name: 'Aliens (1986)' }).click()
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Regia di James Cameron')).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Con Sigourney Weaver, Michael Biehn')).toBeVisible()
 })
@@ -239,7 +267,7 @@ test('nel negozio si cerca per titolo, regista o attore: sugli scaffali resta ci
   const cerca = page.getByRole('searchbox', { name: 'Cerca nella cineteca' })
   await cerca.fill('weaver')
   await expect(page.getByRole('button', { name: 'Alien (1979)' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Aliens (1986)' })).toBeVisible()
+  await expect(scaffali(page).getByRole('button', { name: 'Aliens (1986)' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Song of the Sea/ })).toHaveCount(0)
 
   // La videoteca mostra il titolo originale: cercando quello italiano lo si trova lo stesso.
@@ -278,8 +306,21 @@ test('nel negozio si cammina con la tastiera e ci si guarda intorno trascinando'
   expect(await sala(page)).not.toContain('rotateY(0rad)')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
-  await page.getByRole('link', { name: '← Esci dalla cineteca' }).click()
+  await page.getByRole('link', { name: '☰ Elenco' }).click()
   await expect(page.getByRole('heading', { name: 'La mia videoteca' })).toBeVisible()
+})
+
+test('la videoteca si riapre nella vista dell’ultima volta: elenco o cineteca', async ({ page }) => {
+  await entra(page)
+  // Scelta la cineteca, il menu «Streaming» riporta lì.
+  await page.goto('/streaming')
+  await expect(page).toHaveURL(/\/streaming\/cineteca$/)
+  // Tornati all'elenco, si resta nell'elenco.
+  await page.getByRole('link', { name: '☰ Elenco' }).click()
+  await expect(page.getByRole('heading', { name: 'La mia videoteca' })).toBeVisible()
+  await page.goto('/streaming')
+  await expect(page.getByRole('navigation', { name: 'Vista della videoteca' }).getByText('☰ Elenco')).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(/\/streaming$/)
 })
 
 test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la custodia davanti al mirino', async ({ page }) => {
@@ -337,8 +378,8 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
   // Una custodia sola: Alien e Aliens non sono più sciolti.
   await expect(page.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Aliens (1986)' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Alien (cofanetto, 2 film)' }).click()
+  await expect(scaffali(page).getByRole('button', { name: 'Aliens (1986)' })).toHaveCount(0)
+  await scaffali(page).getByRole('button', { name: 'Alien (cofanetto, 2 film)' }).click()
 
   const cofanetto = page.getByRole('dialog', { name: 'Alien' })
   await expect(cofanetto.getByText('Cofanetto · 2 film · 1979–1986', { exact: false })).toBeVisible()
@@ -421,7 +462,7 @@ test('per sottogenere: dalle parole chiave del catalogo, e quello scelto a mano 
 
   // Lo si sceglie a mano dalla custodia.
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Azione')
-  await page.getByRole('button', { name: 'Aliens (1986)' }).click()
+  await scaffali(page).getByRole('button', { name: 'Aliens (1986)' }).click()
   const custodia = page.getByRole('dialog', { name: 'Aliens' })
   await custodia.getByRole('button', { name: '✎ Scegli' }).click()
   await custodia.getByRole('button', { name: 'Vendetta' }).click()
@@ -474,6 +515,58 @@ test('il negozio è arredato coi tuoi gusti: l’espositore dei tuoi consigliati
   await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
 })
 
+test('all’ingresso «Continua a guardare» ha ciò che hai lasciato a metà, e la custodia si prende da lì', async ({ page }) => {
+  await entra(page)
+  const continua = page.getByRole('region', { name: 'Continua a guardare' })
+  // Aliens è lasciato a metà, di Shōgun si è visto il primo episodio; Alien, mai cominciato, no.
+  await expect(continua.getByRole('button')).toHaveCount(2)
+  await expect(continua.getByRole('button', { name: /^Sh.gun/ })).toBeVisible()
+  await expect(continua.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
+  await continua.getByRole('button', { name: 'Aliens (1986)' }).click()
+  await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Lasciato a metà')).toBeVisible()
+})
+
+test('dalla scheda di un titolo «Prendilo dalla cineteca» porta davanti al suo scaffale, con la custodia in mano', async ({ page }) => {
+  await entra(page)
+  // Una ricerca che lo nasconde: arrivando per prenderlo, gli scaffali tornano a mostrare tutto.
+  await page.getByRole('searchbox', { name: 'Cerca nella cineteca' }).fill('canzone')
+  const allIngresso = await sala(page)
+  await page.goto('/title/movie/679')
+  await page.getByRole('link', { name: '🎞️ Prendilo dalla cineteca' }).click()
+  await expect(page).toHaveURL(/\/streaming\/cineteca$/)
+  await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Lasciato a metà')).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Cerca nella cineteca' })).toHaveValue('')
+  await expect.poll(() => sala(page)).not.toBe(allIngresso)
+  await page.getByRole('dialog', { name: 'Aliens' }).getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+  await expect(scaffali(page).getByRole('button', { name: 'Aliens (1986)' })).toBeInViewport()
+
+  // Un titolo che nella videoteca non c'è: lo si dice, invece di lasciare all'ingresso senza spiegazioni.
+  await page.goto('/streaming/cineteca?prendi=movie-999')
+  await expect(page.getByRole('status').filter({ hasText: 'Quel titolo non è sugli scaffali' })).toBeVisible()
+  await expect(page).toHaveURL(/\/streaming\/cineteca$/)
+})
+
+test('la pianta vista dall’alto dice dove sei, e un reparto toccato porta lì', async ({ page }) => {
+  await entra(page)
+  const prima = await sala(page)
+  await page.getByRole('button', { name: 'Pianta', exact: true }).click()
+  const mappa = page.getByRole('dialog', { name: 'La cineteca vista dall’alto' })
+  await expect(mappa.getByRole('img', { name: 'Sei qui' })).toBeVisible()
+  // Con la pianta aperta i tasti non fanno camminare.
+  // (Si confronta dove si è, non la prospettiva, che segue l'altezza della finestra.)
+  const dove = async () => (await sala(page)).replace(/^translateZ\([^)]*\) /, '')
+  const qui = await dove()
+  await page.keyboard.down('w')
+  await page.waitForTimeout(300)
+  await page.keyboard.up('w')
+  expect(await dove()).toBe(qui)
+  await mappa.getByRole('button', { name: 'Vai a Serie TV › Dramma' }).click()
+  await expect(mappa).toHaveCount(0)
+  await expect.poll(() => sala(page)).not.toBe(prima)
+  await scaffali(page).getByRole('button', { name: /^Sh.gun/ }).click()
+  await expect(page.getByRole('dialog', { name: /Sh.gun/ })).toBeVisible()
+})
+
 test('senza una videoteca collegata la cineteca dice dove collegarla; il vecchio indirizzo del negozio porta lì', async ({ page }) => {
   await page.goto('/streaming/cineteca')
   await expect(page.getByText('La cineteca è vuota')).toBeVisible()
@@ -482,6 +575,6 @@ test('senza una videoteca collegata la cineteca dice dove collegarla; il vecchio
   await expect(page).toHaveURL(/\/streaming\/cineteca$/)
   await expect(page.getByText('La cineteca è vuota')).toBeVisible()
   await expect(page.getByText(/Collega la cartella dei film o il server di casa/)).toBeVisible()
-  await page.getByRole('link', { name: '← Esci dalla cineteca' }).click()
+  await page.getByRole('link', { name: '☰ Elenco' }).click()
   await expect(page).toHaveURL(/\/streaming$/)
 })

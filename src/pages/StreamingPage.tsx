@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { logFailure } from '../lib/logFailure'
@@ -29,6 +29,8 @@ import { etichettaCopia } from '../lib/offlineCache'
 import { leggiJellyfin } from '../lib/jellyfin'
 import CollegaJellyfin from '../components/CollegaJellyfin'
 import ApriFilmLocale from '../components/ApriFilmLocale'
+import VistaVideoteca from '../components/VistaVideoteca'
+import { dimenticaRitorno, leggiVistaVideoteca } from '../lib/viaggioCineteca'
 import ScegliCartella from '../components/ScegliCartella'
 import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
@@ -51,6 +53,14 @@ export default function StreamingPage() {
   // Cancellando una serie o una saga da qui: lo stesso avviso del lettore.
   const [cancellatoQui, setCancellatoQui] = useState<string | null>(null)
   const cancellato = cancellatoQui ?? cancellatoDalLettore
+  // Chi ha scelto la cineteca ci ritorna: la videoteca si riapre nella vista
+  // dell'ultima volta. Non se dal lettore arriva l'avviso di una cancellazione:
+  // va letto qui.
+  useEffect(() => {
+    if (!cancellatoDalLettore && leggiVistaVideoteca() === 'cineteca') navigate('/streaming/cineteca', { replace: true })
+    // Restando nell'elenco, un film aperto da qui torna qui, non alla cineteca.
+    else dimenticaRitorno()
+  }, [cancellatoDalLettore, navigate])
   const [cancellando, setCancellando] = useState<string | null>(null)
   const { user } = useAuth()
   const elenco = useElencoVideoteca(user)
@@ -297,6 +307,7 @@ export default function StreamingPage() {
         title="La mia videoteca"
         subtitle="Film, serie, anime e cartoni della cartella collegata del PC, quelli che apri dal dispositivo e quelli salvati in Ciak, col lettore di Ciak."
       >
+        {video.length > 0 && <VistaVideoteca attuale="elenco" />}
         {collegato && (
           <div className="flex flex-wrap items-start gap-2">
             {elenco.cartellaDaRiaprire && (
@@ -309,11 +320,6 @@ export default function StreamingPage() {
               />
             )}
             <ApriFilmLocale />
-            {video.length > 0 && (
-              <Link to="/streaming/cineteca" className="btn-ghost">
-                🎞️ Entra nella cineteca
-              </Link>
-            )}
             <button onClick={() => void elenco.aggiorna()} disabled={caricando || elenco.scansione !== null} className="btn-ghost">
               🔄 Aggiorna
             </button>

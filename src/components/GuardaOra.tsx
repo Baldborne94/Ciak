@@ -20,7 +20,7 @@ export default function GuardaOra({
 }) {
   const voce = fileDaGuardare(videoteca, tmdbId, mediaType, episodio)
   if (!voce) return null
-  return (
+  const guarda = (
     <Link
       to={`/streaming/${voce.drive_file_id}`}
       state={{ titolo: titoloDaMostrare(voce) ?? undefined, file: voce.nome_file ?? undefined }}
@@ -28,5 +28,16 @@ export default function GuardaOra({
     >
       {etichettaGuarda(voce)}
     </Link>
+  )
+  if (!grande) return guarda
+  // Nella scheda del titolo, anche la strada lunga: entrare nella cineteca e
+  // trovarsi davanti al suo scaffale, con la custodia in mano.
+  return (
+    <div className="flex flex-wrap gap-2">
+      {guarda}
+      <Link to={`/streaming/cineteca?prendi=${mediaType}-${tmdbId}`} className="btn-ghost">
+        🎞️ Prendilo dalla cineteca
+      </Link>
+    </div>
   )
 }

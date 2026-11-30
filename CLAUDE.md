@@ -201,7 +201,25 @@ Due guardie automatiche, oltre ai test veri e propri:
   chiede al clic sul disco, perché dopo sei secondi il browser non lo concede
   più senza un gesto. Le animazioni CSS del lettore DVD (`index.css`) durano
   quanto la sua fase nel copione. Chi ha chiesto meno animazioni va dritto al
-  film.
+  film. Come ci si entra e ci si torna sta in `viaggioCineteca.ts`: la
+  videoteca ha due viste, «☰ Elenco | 🎞️ Cineteca» (`VistaVideoteca`), e si
+  riapre quella dell'ultima volta (localStorage: è una scelta). Prendendo il
+  disco si annota dove si era e cosa si cercava (sessionStorage); il lettore
+  allora dice «← Torna alla cineteca» (`TornaAllaVideoteca`) e ci si ritrova
+  davanti a quello scaffale, una volta sola: l'elenco, mostrandosi, dimentica
+  il ritorno. All'ingresso il primo espositore è «Continua a guardare»
+  (`Custodia.inCorso`: un film a metà, il cofanetto che lo contiene, una serie
+  cominciata e non finita, dall'ultima vista); gli espositori prendono le
+  teste delle gondole in ordine di importanza (`arredaSala`), e uno vuoto non
+  prende posto. Un titolo a metà sta quindi in due posti: negli E2E le
+  custodie si cercano dentro i reparti (`scaffali(page)`). Dalla scheda di un
+  titolo «🎞️ Prendilo dalla cineteca» (`GuardaOra`) apre
+  `/streaming/cineteca?prendi=movie-348`: `usePrendiDallaCineteca` aspetta
+  l'elenco intero (prima, «non c'è» sarebbe «non ancora»), toglie scheda e
+  ricerca se lo nascondono, porta davanti al modulo (`moduloCon`) e mette la
+  custodia in mano. «🗺️ Pianta» apre la sala vista dall'alto
+  (`PiantaDallAlto`, HTML posizionato: i reparti sono pulsanti) con dove si è,
+  letto con una destinazione che lascia dove si è (la posa vive in una ref).
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che

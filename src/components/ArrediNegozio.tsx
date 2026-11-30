@@ -133,6 +133,9 @@ export default function ArrediNegozio({
         )
       })}
 
+      {pianta.continua && arredo.inCorso.length > 0 && (
+        <Espositore x={pianta.continua.x} z={pianta.continua.z} titolo="Continua a guardare" motto="Da dove l’avevi lasciato" custodie={arredo.inCorso} onScegli={onScegli} />
+      )}
       {pianta.espositore && arredo.consigliati.length > 0 && (
         <Espositore
           x={pianta.espositore.x}

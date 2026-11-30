@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ErrorState } from '../components/States'
 import PannelloArchivio from '../components/PannelloArchivio'
 import MenuSottotitoli from '../components/MenuSottotitoli'
@@ -18,6 +18,7 @@ import CopiaDaCasa from '../components/CopiaDaCasa'
 import QualitaCasa from '../components/QualitaCasa'
 import RigaSottotitoli from '../components/RigaSottotitoli'
 import NoteLettore from '../components/NoteLettore'
+import TornaAllaVideoteca from '../components/TornaAllaVideoteca'
 import { DIMENSIONI_SOTTOTITOLI, testoSottotitoli } from '../lib/sceltaSottotitoli'
 import { useComandiVisibili } from '../lib/useComandiVisibili'
 import { SALTO_TASTIERA } from '../lib/comandiLettore'
@@ -260,11 +261,7 @@ function LettoreStreaming() {
     precedente: precedente ? vaiAlPrecedente : null,
   })
 
-  const indietro = (
-    <Link to="/streaming" className="text-sm text-zinc-400 transition hover:text-projector">
-      ← Torna ai film
-    </Link>
-  )
+  const indietro = <TornaAllaVideoteca />
 
   if (!valido) {
     return (
