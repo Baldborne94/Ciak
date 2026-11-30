@@ -13,7 +13,7 @@ import type { TitleFacts, TmdbType } from './types'
 // volta soltanto.
 const CONCORRENZA = 6
 
-const persone = (f: TitleFacts): Persone => ({ registi: f.directors, attori: f.cast, studi: f.studi, parole: f.parole })
+const persone = (f: TitleFacts): Persone => ({ registi: f.directors, attori: f.cast, studi: f.studi, parole: f.parole, durata: f.runtime })
 
 // `conStudi`: i titoli di cui servono anche gli studi (i film dei cofanetti
 // fatti dalla cartella). `conParole`: servono le parole chiave di tutti (gli

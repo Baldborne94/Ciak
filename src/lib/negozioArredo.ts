@@ -51,7 +51,7 @@ export const MAX_IN_CORSO = 12
 export const MAX_QUADRI = 16
 
 // Un numero da 0 a 1 che dipende solo dal testo (FNV-1a): mescola senza caso.
-function mescola(testo: string): number {
+export function mescola(testo: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < testo.length; i++) {
     h ^= testo.charCodeAt(i)

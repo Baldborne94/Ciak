@@ -226,6 +226,19 @@ Due guardie automatiche, oltre ai test veri e propri:
   custodia in mano. «🗺️ Pianta» apre la sala vista dall'alto
   (`PiantaDallAlto`, HTML posizionato: i reparti sono pulsanti) con dove si è,
   letto con una destinazione che lascia dove si è (la posa vive in una ref).
+  Una custodia sa la sua saga di TMDB (`Custodia.saga`, anche un film solo,
+  da `info.saghe`): aprendola, `useFilmMancantiSaga` chiede la saga e i film
+  già usciti che nella videoteca mancano sono dischi vuoti nel cofanetto, al
+  loro posto d'uscita (`order` del flex), e un «+ Da vedere» che li salva
+  nell'archivio (`to_watch`); quelli visti o già in lista lo dicono. Il
+  **commesso** («🧑‍💼», `CommessoNegozio`, `commesso.ts`) risponde a
+  «stasera cosa guardo?» senza AI, fra ciò che è sugli scaffali e non è
+  visto: sta nel tempo che si ha (`Custodia.durata`, dai fatti del titolo in
+  cache), nella voglia (generi di TMDB per umore), prima ciò che si è
+  cominciato e poi i gusti dell'archivio (`pesiGeneri`), e dice perché;
+  «Portamela» porta allo scaffale con la custodia in mano. La testata della
+  Cineteca sta su una riga a 1280 pixel (lo controlla un E2E): un pulsante
+  nuovo ci entra solo come icona sotto i 1536.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
   «🩺 Salute» dell'elenco) dice cosa non va nei file e cosa fare, invece di
   scoprirlo un film alla volta: file rotti (della cartella si leggono i primi

@@ -3,6 +3,7 @@ import { nomeCategoria } from './fileVideo'
 import { copertinaUrl } from './raccolte'
 import { corrispondeRicerca } from './ricercaLista'
 import type { VoceStreaming } from './streaming'
+import type { Collection } from './types'
 import { episodioConcluso, episodioIniziato, perStagione, prossimoDaGuardare, sigla, type EpisodioVideoteca, type GruppoSerie } from './videoteca'
 import { contaComeVisto } from './fineVisione'
 
@@ -74,6 +75,13 @@ export interface Custodia {
   // Iniziato e non finito: l'ultima volta che lo si è guardato (ISO, vuoto se
   // non si sa). Fa lo scaffale «Continua a guardare» all'ingresso.
   inCorso?: string
+  // La saga di TMDB di cui fa parte (un film, o i film di un cofanetto): la
+  // custodia aperta dice quali dei suoi film nella videoteca mancano.
+  saga?: { id: number; nome: string }
+  // Quanto dura, in minuti, ciò che c'è sul disco proposto (di una serie un
+  // episodio): il commesso lo fa stare nel tempo che si ha. Assente finché
+  // il catalogo non l'ha detto.
+  durata?: number | null
 }
 
 // Iniziato e non finito, con la stessa soglia della riga del film.
@@ -129,6 +137,8 @@ export interface Persone {
   studi?: Studio[]
   // Le parole chiave di TMDB, per il sottogenere (vedi sottogeneri.ts).
   parole?: string[]
+  // I minuti (di una serie, di un episodio).
+  durata?: number | null
 }
 
 export interface Studio {
@@ -145,7 +155,13 @@ export function custodieDaVideoteca(
   composta: Pick<VideotecaComposta, 'film' | 'serieGruppi' | 'infoDi' | 'videoPerId'> & Partial<Pick<VideotecaComposta, 'saghe'>>,
   archivio: Map<string, VoceStreaming>,
   persone: Map<string, Persone> = new Map(),
+  // La saga di TMDB di ogni film (`movie-348` → Alien), anche di quelli soli.
+  sagheTmdb: Map<string, Collection | null> = new Map(),
 ): Custodia[] {
+  const sagaDi = (chiave: string) => {
+    const s = sagheTmdb.get(chiave)
+    return s ? { saga: { id: s.id, nome: s.name } } : {}
+  }
   const film = composta.film.map(({ riga, video }): Custodia => {
     const voce = archivio.get(video.id)
     const chiave = voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : ''
@@ -167,6 +183,8 @@ export function custodieDaVideoteca(
       titoli: riga.titoli,
       disco,
       dischi: [disco],
+      durata: persone.get(chiave)?.durata ?? null,
+      ...sagaDi(chiave),
       ...(disco.stato === 'riprendi' ? { inCorso: riga.guardato ?? '' } : {}),
     }
   })
@@ -208,6 +226,9 @@ export function custodieDaVideoteca(
         titoli: unici(suoi.flatMap((c) => [c.titolo, ...c.titoli])),
         disco: { ...disco, stato: suoi.every((c) => c.disco.stato === 'visto') ? 'visto' : disco.stato },
         dischi: suoi.map((c) => c.disco),
+        durata: suoi.find((c) => c.disco === disco)?.durata ?? null,
+        // Una saga di TMDB (`saga-8091`): quelle fatte a mano o dalla cartella non hanno un elenco da confrontare.
+        ...(/^saga-(\d+)$/.test(g.saga.chiave) && !g.saga.listaId && !g.saga.daCartella ? { saga: { id: Number(g.saga.chiave.slice(5)), nome: g.saga.name } } : {}),
         // Un film del cofanetto lasciato a metà: il cofanetto è in corso.
         ...(suoi.some((c) => c.inCorso !== undefined) ? { inCorso: suoi.map((c) => c.inCorso ?? '').sort().pop() } : {}),
       },
@@ -240,6 +261,7 @@ export function custodieDaVideoteca(
         titoli: info.titoli,
         disco,
         dischi,
+        durata: persone.get(g.tmdb)?.durata ?? null,
         // Cominciata (un episodio visto o lasciato a metà) e non finita.
         ...(disco.stato !== 'visto' && g.episodi.some((e) => episodioConcluso(e) || episodioIniziato(e))
           ? { inCorso: g.episodi.map((e) => e.guardato ?? '').sort().pop() }
