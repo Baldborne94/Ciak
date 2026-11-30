@@ -327,6 +327,18 @@ Due guardie automatiche, oltre ai test veri e propri:
     cinque minuti («Chapter 1»…) non contano;
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
+  - la **sincronia automatica dei sottotitoli** («🎧 Sincronizza da solo»,
+    `SincronizzaDaSolo`, `sincroniaAutomatica.ts`): per un minuto e mezzo di
+    film (solo mentre va) un analizzatore nella catena audio della modalità
+    notte (`assicuraCollegato`, `analizzatoreDi`) misura l'energia nella
+    banda della voce; poi si prova ogni spostamento a passi di un quarto di
+    secondo fino a ±15 s e si tiene quello in cui «si parla» e «c'è una
+    battuta» vanno più d'accordo, solo se si stacca nettamente dagli altri
+    (`STACCO_MINIMO`). Gli stessi limiti della modalità notte sulle sorgenti;
+  - l'**ambilight** (`Ambilight`): dietro il riquadro il video disegnato a
+    32×18, ingrandito e sfocato, qualche volta al secondo. Non legge mai i
+    pixel (un video di un'altra origine si può disegnare, non leggere); a
+    schermo intero e con meno animazioni non c'è.
   - **«Nelle puntate precedenti»** (`PuntatePrecedenti`,
     `puntatePrecedenti.ts`, `api/riassunto.ts`): sotto un episodio (non il
     primo) di una serie riconosciuta, a richiesta, Claude riassume la storia
@@ -373,6 +385,30 @@ Due guardie automatiche, oltre ai test veri e propri:
   archivio si cercano senza rete mentre si scrive; il catalogo dopo una
   pausa. Ogni risultato porta alla cosa da fare: un film della videoteca
   parte, una serie si prende dalla cineteca, il resto apre la scheda.
+- La **scheda di un titolo** ha la **modalità senza spoiler** (`senzaSpoiler.ts`,
+  `EpisodioRiga`, «🙈 Senza spoiler», ricordata in `ciak:senza-spoiler`,
+  accesa di partenza): degli episodi non visti niente trama e fotogramma
+  sfocato, finché non li si scopre uno per uno. La testata prende i colori
+  della locandina (`coloriLocandina.ts`, `useColoriLocandina`,
+  `TestataLocandina`), scuriti finché il testo resta leggibile; se l'immagine
+  non si lascia leggere resta l'aspetto di sempre.
+- Le **Statistiche** raccontano anche il tempo (`statsTempo.ts`,
+  `StatsNelTempo`): i giorni di fila, rispetto all'anno prima alla stessa
+  data, le scoperte (registi mai visti prima) e i generi di ultimo periodo
+  (con soglie, per non inventare tendenze).
+- I **caricamenti** dei posti più visti sono sagome (`Scheletri.tsx`, una
+  sola etichetta per i lettori di schermo), e fra le pagine c'è un passaggio
+  breve (`passaggioPagina.ts`): solo dissolvenza per la Cineteca, niente per
+  il lettore, mai una trasformazione che resti sull'antenato (romperebbe
+  `position: fixed`).
+- Il **profilo bambini** (`profiloBambini.ts`, `useProfiloBambini`,
+  Impostazioni → `ProfiloBambiniImpostazioni`, `GuardiaBambini` in `Layout`):
+  una scelta del dispositivo, col PIN (se ne tiene l'impronta). Il filtro sta
+  in un posto solo, `useElencoVideoteca`, così vale per elenco, Cineteca,
+  valigia e Salute: un titolo si vede solo con un'età nota entro il limite
+  (`etaConsigliata.ts`, dalle classificazioni che `fetchTitleFacts` chiede
+  insieme ai fatti: `release_dates` e `content_ratings`). Le altre pagine
+  riportano alla videoteca, la barra si riduce e la ricerca unica tace.
 - La **Cineteca si addobba per la stagione** (`stagioneCineteca.ts`):
   Halloween (1 ottobre–2 novembre: horror e la parola chiave `halloween`) e
   Natale (1 dicembre–6 gennaio: le parole chiave natalizie, che il filtro dei
