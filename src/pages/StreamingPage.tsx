@@ -344,6 +344,7 @@ export default function StreamingPage() {
         eyebrow="Streaming"
         title="La mia videoteca"
         subtitle="Film, serie, anime e cartoni della cartella collegata del PC, quelli che apri dal dispositivo e quelli salvati in Ciak, col lettore di Ciak."
+        subtitleSoloGrande
       >
         <AzioniVideoteca
           conVista={video.length > 0}
@@ -429,8 +430,9 @@ export default function StreamingPage() {
       ) : (
         <>
           {schede.length >= 2 && <SchedeVideoteca schede={schede} totale={video.length} scelta={schedaValida} onScegli={setScheda} />}
+          {/* Sul telefono no: lo dice la Salute, e qui spingeva giù le locandine. */}
           {nascosti > 0 && (
-            <p className="mb-3 text-sm text-zinc-500">
+            <p className="mb-3 hidden text-sm text-zinc-500 sm:block">
               {nascosti === 1 ? '1 video in un altro formato (MKV, AVI…) è nascosto' : `${nascosti} video in altri formati (MKV, AVI…) sono nascosti`}
               : Ciak riproduce gli MP4. Convertili con prepara-ciak e premi «Aggiorna».
             </p>
@@ -448,7 +450,7 @@ export default function StreamingPage() {
             </p>
           )}
           {extra > 0 && (
-            <p className="mb-3 text-sm text-zinc-500">
+            <p className="mb-3 hidden text-sm text-zinc-500 sm:block">
               {extra === 1 ? '1 extra (featurette, trailer, anteprime…) non è in elenco' : `${extra} extra (featurette, trailer, anteprime…) non sono in elenco`}
               : sono extra dei film o scarti delle release (anteprime, promo), non titoli da guardare.
             </p>

@@ -1,8 +1,13 @@
+import { useState } from 'react'
 import { filterSelectClass } from './FilterBar'
 import { ORDINI_VIDEOTECA, type OrdineVideoteca } from '../lib/videoteca'
 
 // Sopra l'elenco della videoteca: ricerca, ordine, genere, i titoli da
 // sistemare e «Crea una saga», col conto dei titoli quando un filtro ne nasconde.
+// Sul telefono resta fuori solo la ricerca, col pulsante «Filtri» che dice
+// quanti ce ne sono attivi: tutti insieme erano quattro righe di comandi prima
+// della prima locandina. Da sm in su l'involucro sparisce (`sm:contents`) e i
+// comandi stanno in fila come sempre.
 export default function FiltriVideoteca({
   query,
   onQuery,
@@ -34,6 +39,8 @@ export default function FiltriVideoteca({
   mostrati: number
   totale: number
 }) {
+  const [aperti, setAperti] = useState(false)
+  const attivi = (ordine !== 'titolo' ? 1 : 0) + (genere !== null ? 1 : 0) + (soloDaSistemare ? 1 : 0)
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
       <input
@@ -44,6 +51,16 @@ export default function FiltriVideoteca({
         onChange={(e) => onQuery(e.target.value)}
         className={`${filterSelectClass} min-w-0 flex-1 sm:max-w-xs`}
       />
+      <button
+        type="button"
+        aria-expanded={aperti}
+        aria-controls="filtri-videoteca"
+        onClick={() => setAperti((a) => !a)}
+        className={`rounded-lg border px-3 py-1.5 text-sm transition sm:hidden ${attivi > 0 ? 'border-projector/60 text-projector' : 'border-theatre-700 text-zinc-300'}`}
+      >
+        Filtri{attivi > 0 ? ` (${attivi})` : ''}
+      </button>
+      <div id="filtri-videoteca" className={`${aperti ? 'flex' : 'hidden'} w-full flex-wrap items-center gap-2 sm:contents`}>
       <select aria-label="Ordina la videoteca" value={ordine} onChange={(e) => onOrdine(e.target.value as OrdineVideoteca)} className={filterSelectClass}>
         {ORDINI_VIDEOTECA.map((o) => (
           <option key={o.value} value={o.value}>
@@ -87,6 +104,7 @@ export default function FiltriVideoteca({
           ＋ Crea una saga
         </button>
       )}
+      </div>
       {mostrati !== totale && (
         <span className="text-sm text-zinc-500">
           {mostrati} di {totale}

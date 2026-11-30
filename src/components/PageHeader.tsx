@@ -4,6 +4,10 @@ interface PageHeaderProps {
   eyebrow?: string
   title: string
   subtitle?: string
+  // Il sottotitolo solo da sm in su: sul telefono, dove una spiegazione lunga
+  // spinge giù il contenuto di mezzo schermo, una pagina usata ogni giorno
+  // può farne a meno.
+  subtitleSoloGrande?: boolean
   children?: ReactNode
 }
 
@@ -11,6 +15,7 @@ export default function PageHeader({
   eyebrow,
   title,
   subtitle,
+  subtitleSoloGrande = false,
   children,
 }: PageHeaderProps) {
   return (
@@ -24,7 +29,7 @@ export default function PageHeader({
         <h1 className="mt-1 font-display text-4xl tracking-wide text-zinc-100">
           {title}
         </h1>
-        {subtitle && <p className="mt-1 text-sm text-zinc-400">{subtitle}</p>}
+        {subtitle && <p className={`mt-1 text-sm text-zinc-400 ${subtitleSoloGrande ? 'hidden sm:block' : ''}`}>{subtitle}</p>}
       </div>
       {children}
     </div>

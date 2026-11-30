@@ -16,6 +16,7 @@ import TitoliItaliani from './TitoliItaliani'
 import RicercaUnica from './RicercaUnica'
 import RicordaServerCasa from './RicordaServerCasa'
 import BarraInBasso from './BarraInBasso'
+import TornaIndietro from './TornaIndietro'
 import { Loader } from './States'
 import { classePassaggio } from '../lib/passaggioPagina'
 
@@ -36,6 +37,7 @@ export default function Layout() {
       <OfflineBanner />
       <SchemaBanner />
       <main className="container-cine flex-1 py-8">
+        <TornaIndietro />
         <ErrorBoundary key={pathname}>
           <Suspense fallback={<Loader label="Carico…" />}>
             {/* L'involucro del passaggio sta DENTRO Suspense: si monta quando la

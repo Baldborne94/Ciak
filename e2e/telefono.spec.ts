@@ -169,3 +169,54 @@ test.describe('la barra in basso', () => {
     void page
   })
 })
+
+test.describe('il ritorno indietro', () => {
+  test.use(TELEFONO)
+
+  test('dalla scheda di un titolo «← Indietro» torna alla ricerca; arrivati da fuori, alla Sala', async ({ page }) => {
+    await signIn(page)
+    await mockTmdb(page, { searchMulti: [movie(550, 'Fight Club')] })
+    await mockSupabase(page)
+    await page.goto('/search')
+    await page.getByPlaceholder(/Cerca un film/).fill('fight')
+    await page.getByRole('link', { name: /Fight Club/ }).first().tap()
+    await expect(page).toHaveURL(/\/title\/movie\/550$/)
+    await page.getByRole('button', { name: 'Torna alla pagina di prima' }).tap()
+    await expect(page).toHaveURL(/\/search/)
+    // Nelle pagine della barra in basso non serve.
+    await expect(page.getByRole('button', { name: 'Torna alla pagina di prima' })).toHaveCount(0)
+
+    // Un link aperto da fuori: indietro uscirebbe da Ciak, si va alla Sala.
+    await page.goto('/title/movie/550')
+    await page.getByRole('button', { name: 'Torna alla pagina di prima' }).tap()
+    await expect(page).toHaveURL(/\/$/)
+  })
+})
+
+test.describe('la videoteca sul telefono', () => {
+  test.use(TELEFONO)
+
+  test('le locandine prima dei comandi: fuori solo la ricerca, il resto in «Filtri»', async ({ page }) => {
+    await signIn(page)
+    await mockTmdb(page)
+    await mockSupabase(page)
+    await page.addInitScript(() => {
+      ;(window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () => {
+        const ciak = await (await navigator.storage.getDirectory()).getDirectoryHandle('Ciak', { create: true })
+        const dir = await ciak.getDirectoryHandle('FILM', { create: true })
+        const w = await (await dir.getFileHandle('Alien.1979.mp4', { create: true })).createWritable()
+        await w.truncate(6_000_000)
+        await w.close()
+        return ciak
+      }
+    })
+    await page.goto('/streaming')
+    await page.getByRole('button', { name: '📂 Collega la cartella dei film' }).tap()
+    await expect(page.getByRole('searchbox', { name: 'Cerca nella videoteca' })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: 'Ordina la videoteca' })).toBeHidden()
+    await page.getByRole('button', { name: 'Filtri' }).tap()
+    await expect(page.getByRole('combobox', { name: 'Ordina la videoteca' })).toBeVisible()
+    await page.getByRole('combobox', { name: 'Ordina la videoteca' }).selectOption('aggiunti')
+    await expect(page.getByRole('button', { name: 'Filtri (1)' })).toBeVisible()
+  })
+})

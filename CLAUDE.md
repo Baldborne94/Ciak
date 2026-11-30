@@ -458,6 +458,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   col profilo bambini, nel lettore e nella Cineteca (`barraNascosta`). Sul
   telefono «Esci» sta nel menu, e il piede della pagina, gli avvisi
   (`ToastHost`) e «Installa» stanno sopra la barra.
+  Nelle pagine interne (scheda, persona, saga, Statistiche…: `paginaInterna`)
+  c'è «← Indietro» (`TornaIndietro`, `tornaIndietro.ts`): l'app installata
+  non ha il tasto del browser; arrivati da fuori (`history.state.idx` a 0)
+  porta alla Sala invece di uscire da Ciak. Nella videoteca sul telefono resta
+  fuori solo la ricerca: ordine, generi, «Da sistemare» e «Crea una saga» sono
+  in «Filtri» (`FiltriVideoteca`, che da sm in su li mette in fila con
+  `sm:contents`). Nel lettore (`ToccoVideo`) il doppio tocco ai lati salta di
+  10 s e i tocchi che seguono sullo stesso lato ne aggiungono altri 10
+  (`FINESTRA_RAFFICA_MS`); tenendo premuto si va al doppio della velocità.
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che
