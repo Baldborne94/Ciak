@@ -465,6 +465,9 @@ test('un cofanetto di una saga incompleta mostra il disco che manca, e lo mette 
   await scaffali(page).getByRole('button', { name: 'Alien (cofanetto, 2 film)' }).click()
   const cofanetto = page.getByRole('dialog', { name: 'Alien' })
   await expect(cofanetto.getByRole('img', { name: 'Manca: Alien³' })).toBeAttached()
+  // Come in un Blu-ray: aperta, a destra il libretto, coi film della saga che mancano.
+  await cofanetto.getByRole('button', { name: 'Apri la custodia' }).click()
+  await expect(cofanetto.getByRole('region', { name: 'Libretto della custodia' })).toContainText('Della saga «Alien» nella videoteca manca')
   await cofanetto.getByRole('button', { name: 'Metti «Alien³» in Da vedere' }).click()
   await expect(cofanetto.getByText('✓ In «Da vedere»')).toBeVisible()
   // Salvato davvero nell'archivio, da vedere.

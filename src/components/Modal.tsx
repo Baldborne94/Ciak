@@ -58,17 +58,17 @@ export default function Modal({
   }, [])
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
-    >
+    // Una finestra più alta dello schermo scorre: centrata col flex, la parte
+    // che sbordava (sopra e sotto) restava fuori, irraggiungibile. Il `m-auto`
+    // del pannello la centra quando ci sta, e la lascia scorrere quando no.
+    <div className="fixed inset-0 z-[100] flex overflow-y-auto bg-black/60 p-4" onClick={onClose}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`w-full ${largo ? 'max-w-2xl' : 'max-w-sm'} rounded-2xl border border-theatre-700 bg-theatre-900 p-5 shadow-reel focus:outline-none`}
+        className={`m-auto w-full ${largo ? 'max-w-2xl' : 'max-w-sm'} rounded-2xl border border-theatre-700 bg-theatre-900 p-5 shadow-reel focus:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
