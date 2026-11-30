@@ -323,13 +323,15 @@ test('nel negozio si cerca per titolo, regista o attore: sugli scaffali resta ci
   await expect(page.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
 
   // Scrivendo nel campo le lettere sono lettere: W, A, S, D non fanno camminare.
-  const ferma = await sala(page)
+  const ferma = await dove(page)
   await cerca.fill('')
   await cerca.pressSequentially('wasd')
   // Ogni lettera cambia gli scaffali e riporta la vista all'ingresso: si
   // aspetta che si assesti, invece di leggerla a metà (col browser carico il
-  // test falliva ogni tanto per questo, non per un passo).
-  await expect.poll(() => sala(page)).toBe(ferma)
+  // test falliva ogni tanto per questo, non per un passo). Il punto in cui si
+  // è, senza la prospettiva: quella segue l'altezza della sala, che cambia
+  // quando compare la riga «nessun titolo».
+  await expect.poll(() => dove(page)).toBe(ferma)
   await expect(page.getByText('Nessun titolo corrisponde a «wasd»: gli scaffali sono vuoti.')).toBeVisible()
 })
 

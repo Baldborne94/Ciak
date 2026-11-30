@@ -12,6 +12,7 @@ import RecuperoPassword from './RecuperoPassword'
 import OfflineBanner from './OfflineBanner'
 import NuovaVersioneBanner from './NuovaVersioneBanner'
 import TitoliItaliani from './TitoliItaliani'
+import RicercaUnica from './RicercaUnica'
 import { Loader } from './States'
 
 export default function Layout() {
@@ -36,6 +37,7 @@ export default function Layout() {
         </ErrorBoundary>
       </main>
       <ToastHost />
+      <RicercaUnica />
       <InstallPrompt />
       <ReleaseAlerts />
       <footer className="border-t border-theatre-800/80 py-6">

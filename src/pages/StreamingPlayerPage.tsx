@@ -123,13 +123,7 @@ function LettoreStreaming() {
   // Lo stesso guardiano per l'avvio: se i metadati non arrivano, il film non
   // partirà — e il browser non lo dice.
   const vigilanzaAvvio = useRef(vigilanzaSalto(() => segnala('avvio'), ATTESA_AVVIO_MS))
-  useEffect(
-    () => () => {
-      vigilanza.current.fine()
-      vigilanzaAvvio.current.fine()
-    },
-    [],
-  )
+  useEffect(() => () => (vigilanza.current.fine(), vigilanzaAvvio.current.fine()), [])
   // Il <video> di questo giro, preso ora: quando l'effetto si chiude il ref
   // è già vuoto. Si rilascia cambiando episodio.
   useEffect(() => {
@@ -242,7 +236,15 @@ function LettoreStreaming() {
       if (!(e instanceof DOMException && e.name === 'AbortError')) logFailure('Lingua dell’audio')(e)
     })
   }, [videoCorrente, elementoAudio])
-  const notte = useModalitaNotte(elementoAudio ?? videoCorrente)
+  // Il file diretto dal server di casa (altra origine) con la modalità notte
+  // si chiede col CORS: un <video> nuovo, da dove si era. Se il server non lo
+  // concede il file non parte, e si passa alla conversione (vedi segnala).
+  const notte = useModalitaNotte(elementoAudio ?? videoCorrente, casa && flusso.diretto)
+  const corsNotte = casa && flusso.diretto && notte.attiva
+  const chiaveVideo = hlsCasa ?? (corsNotte ? 'diretto-notte' : 'diretto')
+  const ricomincia = () => {
+    if (videoRef.current) videoRef.current.currentTime = 0
+  }
 
   const titolo =
     stato?.titolo ??
@@ -378,7 +380,8 @@ function LettoreStreaming() {
           // Dal server di casa un flusso nuovo (un'altra lingua, la
           // conversione) è un elemento nuovo: hls.js e il file diretto non
           // si contendono lo stesso <video>.
-          key={hlsCasa ?? 'diretto'}
+          key={chiaveVideo}
+          crossOrigin={corsNotte ? 'anonymous' : undefined}
           ref={videoRef}
           src={srcVideo}
           // Senza i comandi del browser: ci sono quelli di Ciak (BarraLettore),
@@ -435,7 +438,7 @@ function LettoreStreaming() {
           videoRef={videoRef}
           contenitore={riquadroVideo}
           vtt={cc.scelto < 0 ? null : (tracce[cc.scelto]?.vtt ?? null)}
-          chiaveVideo={hlsCasa ?? 'diretto'}
+          chiaveVideo={chiaveVideo}
           scala={DIMENSIONI_SOTTOTITOLI[cc.dimensione].scala}
           sollevate={comandiVisibili}
           spostamento={cc.spostamento}
@@ -459,9 +462,7 @@ function LettoreStreaming() {
         />
         <AvvisoRipresa
           da={archivio.ripresoDa}
-          onRicomincia={() => {
-            if (videoRef.current) videoRef.current.currentTime = 0
-          }}
+          onRicomincia={ricomincia}
         />
         <BarraLettore
           videoRef={videoRef}
@@ -470,6 +471,7 @@ function LettoreStreaming() {
           onSchermoIntero={schermo.alterna}
           suono={elementoAudio}
           anteprime={sorgenteAnteprime(casa, infoCasa?.anteprime, srcVideo)}
+          capitoli={casa ? infoCasa?.capitoli : undefined}
         >
           <PulsantiEpisodi
             precedente={precedente}
@@ -486,7 +488,7 @@ function LettoreStreaming() {
               onAperto={setMenuAudioAperto}
             />
           )}
-          <TastoNotte {...notte} />
+          <TastoNotte {...notte} alterna={() => (ricordaPosizione(), notte.alterna())} />
           {tracce.length > 0 && (
             <MenuSottotitoli
               nomi={cc.nomi}
@@ -542,9 +544,7 @@ function LettoreStreaming() {
           errore={archivio.erroreArchivio}
           prossimo={archivio.prossimo}
           precedente={archivio.precedente}
-          onRicomincia={() => {
-            if (videoRef.current) videoRef.current.currentTime = 0
-          }}
+          onRicomincia={ricomincia}
           onVota={(voto) => void archivio.vota(voto)}
           onCambia={archivio.cambiaAbbinamento}
         />

@@ -10,7 +10,7 @@ vi.mock('./filmOffline', () => ({
   }),
 }))
 
-const { annullaCopia, ascoltaCopie, copiaDaCasa, CopiaAnnullata, pianoCopia, progressoCopia } = await import('./copiaDaCasa')
+const { annullaCopia, ascoltaCopie, copiaDaCasa, CopiaAnnullata, pianoCopia, progressoCopia, sottotitoliPerCopia } = await import('./copiaDaCasa')
 
 const ID = '06006283103f8493628d6b5b9a95da9d'
 const FILE = `jf-${ID}`
@@ -134,5 +134,33 @@ describe('copiaDaCasa', () => {
     })
     await expect(copia(mkv)).rejects.toThrow(/Jellyfin aperto/)
     expect(progressoCopia(FILE)).toBeNull()
+  })
+})
+
+describe('sottotitoliPerCopia', () => {
+  it('per la valigia un sottotitolo per lingua, l’italiano e l’inglese interi; uno che non arriva si salta', async () => {
+    const conSottotitoli = infoDaSorgente({
+      ...sorgente('mov,mp4'),
+      MediaStreams: [
+        ...sorgente('mov,mp4').MediaStreams,
+        { Index: 4, Type: 'Subtitle', Codec: 'subrip', Language: 'ita', IsTextSubtitleStream: true, IsForced: true },
+        { Index: 5, Type: 'Subtitle', Codec: 'subrip', Language: 'ita', IsTextSubtitleStream: true },
+        { Index: 6, Type: 'Subtitle', Codec: 'subrip', Language: 'eng', IsTextSubtitleStream: true },
+        { Index: 7, Type: 'Subtitle', Codec: 'subrip', Language: 'eng', IsTextSubtitleStream: true },
+      ],
+    } as Parameters<typeof infoDaSorgente>[0])
+    const chiesti: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      chiesti.push(new URL(url).pathname)
+      return new Response(`WEBVTT\n\n${url}`, { status: url.includes('/Subtitles/6/') ? 500 : 200 })
+    })
+    const sub = await sottotitoliPerCopia(FILE, conSottotitoli)
+    expect(sub.map((s) => [s.chiave, s.etichetta])).toEqual([
+      ['it', 'Italiano · dal server di casa'],
+      ['en', 'Inglese · dal server di casa'],
+    ])
+    expect(sub[0].vtt).toContain('/Subtitles/5/')
+    // L'inglese 6 non è arrivato: si prova il 7.
+    expect(chiesti).toEqual([`/Videos/${ID}/${ID}/Subtitles/5/0/Stream.vtt`, `/Videos/${ID}/${ID}/Subtitles/6/0/Stream.vtt`, `/Videos/${ID}/${ID}/Subtitles/7/0/Stream.vtt`])
   })
 })

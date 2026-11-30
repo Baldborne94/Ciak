@@ -308,17 +308,23 @@ Due guardie automatiche, oltre ai test veri e propri:
     compressore Web Audio sull'elemento che suona (il video o l'`<audio>`
     della lingua scelta), ricordato in `ciak:modalita-notte`. Solo dove il
     suono si può elaborare (`sorgenteElaborabile`: un blob, la stessa
-    origine, l'HLS di Jellyfin): il file diretto dal server di casa viene da
-    un'altra origine, e passato al compressore sarebbe muto. Lì il tasto
-    resta spento e dice perché. Un elemento si collega al Web Audio una volta
-    sola nella vita, e solo a contesto acceso (un contesto sospeso fa tacere
-    il film);
+    origine, l'HLS di Jellyfin). Il file diretto dal server di casa viene da
+    un'altra origine, e passato al compressore così sarebbe muto: con la
+    modalità accesa il lettore lo chiede col CORS (`crossOrigin`, un `<video>`
+    nuovo che riparte da dove si era); se Jellyfin non lo concede il file non
+    parte, e si passa alla conversione come per un formato illeggibile. Un
+    elemento si collega al Web Audio una volta sola nella vita, e solo a
+    contesto acceso (un contesto sospeso fa tacere il film);
   - le **anteprime sulla barra del tempo** (`anteprime.ts`,
     `AnteprimaBarra`): dal server di casa le miniature «trickplay» che
     Jellyfin prepara (`InfoJellyfin.anteprime`, arrivano col singolo
     elemento), dal disco un secondo `<video>` piccolo e muto sullo stesso
     file, montato al primo passaggio. Dal server di casa senza miniature
     niente: un secondo flusso sarebbe una seconda conversione;
+  - i **capitoli** del file (`capitoli.ts`, `InfoJellyfin.capitoli`): tacche
+    cliccabili appena sopra la barra (sopra la barra stessa ruberebbero il
+    trascinamento) e il nome nell'anteprima. Quelli che Jellyfin inventa ogni
+    cinque minuti («Chapter 1»…) non contano;
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
   - **«Nelle puntate precedenti»** (`PuntatePrecedenti`,
@@ -340,12 +346,33 @@ Due guardie automatiche, oltre ai test veri e propri:
   Si riempie da sé col sottotitolo che il lettore carica
   (`useIndiceDialoghi`, l'italiano prima, via i «solo cartelli»), e in una
   volta coi sottotitoli della cartella (`sottotitoliDellaCartella`, le
-  regole del lettore). Una battuta trovata apre il film poco prima di lei.
+  regole del lettore) e con quelli accanto ai file del server di casa
+  (`sottotitoliEsterniCasa`; quelli dentro i file no: Jellyfin leggerebbe
+  ogni film intero, ed entrano guardando). Una battuta trovata apre il film poco prima di lei.
   Si cerca senza accenti né maiuscole, anche a cavallo di due sottotitoli.
 - **Il tuo anno in videoteca** (`/streaming/anno`, `AnnoVideotecaPage`,
   `annoVideoteca.ts`): il riepilogo dell'anno da `user_streaming` (quando
   si è finito ogni video, quanto se n'è visto) e, per il genere, dai fatti
   dei titoli già in cache. Il genere conta per titolo, non per episodio.
+- **Il tuo anno** (`/anno`, `AnnoPage`, `annoArchivio.ts`): lo stesso
+  riepilogo per tutto l'archivio, dal diario e dagli episodi spuntati
+  (`user_episodes.watched_at`), con regista, attore e generi dai fatti in
+  cache delle Statistiche (un titolo che non hanno letto conta nei numeri,
+  non nei nomi). Dal Diario e dalle Statistiche.
+- La **valigia** (`/streaming/valigia`, `ValigiaPage`, `valigia.ts`,
+  `useValigia`): dati i giorni e le ore al giorno e lo spazio libero, propone
+  cosa salvare in Ciak per un viaggio senza rete (i film a metà, gli episodi
+  dopo l'ultimo visto delle serie cominciate, i «da vedere» della videoteca;
+  mai ciò che è già salvato) e li salva in fila con gli stessi meccanismi del
+  lettore (`copiaFilmInCiak`, `copiaDaCasa`, coi sottotitoli del server:
+  `sottotitoliPerCopia`). Un episodio che non ci sta lascia fuori i
+  successivi della sua serie.
+- La **ricerca unica** (`RicercaUnica` in `Layout`, `ricercaUnica.ts`):
+  Ctrl+K (⌘K) da ogni pagina, o il 🔎 della barra (che manda
+  `EVENTO_CERCA_OVUNQUE`). Videoteca (dalla copia dell'ultima lettura) e
+  archivio si cercano senza rete mentre si scrive; il catalogo dopo una
+  pausa. Ogni risultato porta alla cosa da fare: un film della videoteca
+  parte, una serie si prende dalla cineteca, il resto apre la scheda.
 - La **Cineteca si addobba per la stagione** (`stagioneCineteca.ts`):
   Halloween (1 ottobre–2 novembre: horror e la parola chiave `halloween`) e
   Natale (1 dicembre–6 gennaio: le parole chiave natalizie, che il filtro dei

@@ -3,6 +3,7 @@ import { stagioneDaCartella } from './sottotitoli'
 import { italianoDaLingue, type EsameFile } from './esameFile'
 import { logFailure } from './logFailure'
 import { trickplayDa, type Trickplay } from './anteprime'
+import { capitoliDa, type Capitolo } from './capitoli'
 
 // Il server di casa: Jellyfin, sul PC a cui è attaccato il disco coi film.
 // Ciak gli chiede l'elenco dei video e li riproduce da lì, come fa con la cartella:
@@ -388,6 +389,8 @@ export interface InfoJellyfin {
   sottotitoli: SottotitoloJellyfin[]
   // Le miniature per la barra del tempo, se Jellyfin le ha preparate.
   anteprime?: Trickplay | null
+  // I capitoli del file, quelli veri (vedi capitoli.ts).
+  capitoli?: Capitolo[]
 }
 
 interface StreamGrezzo {
@@ -478,13 +481,52 @@ export async function esaminaCasa(): Promise<EsameFile[]> {
   return (Items ?? []).map(esameDaElemento)
 }
 
+// Per l'indice dei dialoghi: il sottotitolo di testo ACCANTO al file di un
+// video del server (italiano, poi inglese, poi un altro), col titolo da
+// mostrare. Quelli dentro il file no: per estrarli Jellyfin legge il film
+// intero, e su una libreria intera il PC lavorerebbe per ore; entrano
+// nell'indice quando si guarda il video.
+export interface SottotitoloCasa {
+  id: string // il fileId del lettore
+  titolo: string
+  lingua: string | null
+  url: string
+}
+
+type ElementoConFlussi = ElementoGrezzo & { MediaStreams?: StreamGrezzo[]; SeriesName?: string; ParentIndexNumber?: number; IndexNumber?: number }
+
+export function sottotitoloEsternoDa(e: ElementoConFlussi, config: Pick<ConfigJellyfin, 'url' | 'token'>): SottotitoloCasa | null {
+  const esterni = (e.MediaStreams ?? []).filter((f) => f.Type === 'Subtitle' && f.IsTextSubtitleStream && f.IsExternal)
+  const ordine = (l: string | null) => (l === 'ita' || l === 'it' ? 0 : l === 'eng' || l === 'en' ? 1 : 2)
+  const [scelto] = [...esterni].sort((a, b) => ordine(lingua(a.Language)) - ordine(lingua(b.Language)))
+  if (!scelto) return null
+  const episodio = e.Type === 'Episode' && e.SeriesName && e.ParentIndexNumber != null && e.IndexNumber != null
+  return {
+    id: `${PREFISSO_JELLYFIN}${e.Id}`,
+    titolo: episodio ? `${e.SeriesName} · S${e.ParentIndexNumber}E${e.IndexNumber}` : (e.Name ?? e.Id),
+    lingua: lingua(scelto.Language),
+    url: `${config.url}/Videos/${e.Id}/${e.Id}/Subtitles/${scelto.Index}/0/Stream.vtt?${conChiave(config.token)}`,
+  }
+}
+
+export async function sottotitoliEsterniCasa(): Promise<SottotitoloCasa[]> {
+  const config = leggiJellyfin()
+  if (!config) return []
+  const { Items } = await richiesta<{ Items?: ElementoConFlussi[] }>(
+    `/Items?userId=${config.userId}&Recursive=true&IncludeItemTypes=Movie,Episode,Video&Fields=MediaStreams&EnableImages=false&EnableUserData=false`,
+    {},
+    config,
+  )
+  return (Items ?? []).flatMap((e) => sottotitoloEsternoDa(e, config) ?? [])
+}
+
 export async function infoVideoJellyfin(fileId: string): Promise<InfoJellyfin> {
   const config = leggiJellyfin()
   const id = idJellyfin(fileId)
   if (!config || !id) throw new ErroreJellyfin('Il server di casa non è collegato.')
   // Il singolo elemento arriva con tutti i campi, anche le anteprime
   // (`Trickplay`, per sorgente): non serve chiederle.
-  const item = await richiesta<{ MediaSources?: SorgenteGrezza[]; Trickplay?: Parameters<typeof trickplayDa>[0] }>(
+  const item = await richiesta<{ MediaSources?: SorgenteGrezza[]; Trickplay?: Parameters<typeof trickplayDa>[0]; Chapters?: Parameters<typeof capitoliDa>[0] }>(
     `/Users/${config.userId}/Items/${id}`,
     {},
     config,
@@ -492,7 +534,11 @@ export async function infoVideoJellyfin(fileId: string): Promise<InfoJellyfin> {
   // Di un film con più versioni (le parti di Memories), proprio quella scelta.
   const sorgente = item.MediaSources?.find((s) => s.Id.toLowerCase() === id.toLowerCase()) ?? item.MediaSources?.[0]
   if (!sorgente) throw new ErroreJellyfin('Il server non trova più questo video.')
-  const info = { ...infoDaSorgente(sorgente), anteprime: trickplayDa(item.Trickplay, sorgente.Id, config.url, conChiave(config.token)) }
+  const info = {
+    ...infoDaSorgente(sorgente),
+    anteprime: trickplayDa(item.Trickplay, sorgente.Id, config.url, conChiave(config.token)),
+    capitoli: capitoliDa(item.Chapters),
+  }
   if (fileIllegibile(info)) {
     throw new ErroreJellyfin(
       `Jellyfin non riesce a leggere «${info.nome}»: il file è incompleto o rovinato, di solito un download non finito. ` +

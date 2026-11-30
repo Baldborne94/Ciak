@@ -2704,3 +2704,61 @@ test('«Nelle puntate precedenti»: il riassunto della storia fin qui, dalle tra
   await expect(page.getByRole('region', { name: 'Nelle puntate precedenti' })).toContainText('Blackthorne')
   expect(richieste).toHaveLength(1)
 })
+
+test('la valigia: gli episodi dopo l’ultimo visto, salvati in Ciak in fila per vederli senza rete', async ({ page }) => {
+  await mockCartella(page, { conShogun: true })
+  const riga = (id: string, episodio: number, visto_il: string | null) => ({
+    user_id: E2E_USER.id,
+    drive_file_id: id,
+    nome_file: `Shogun.S01E0${episodio}.mkv`,
+    tmdb_id: 126308,
+    media_type: 'tv',
+    titolo: 'Shōgun',
+    stagione: 1,
+    episodio,
+    posizione: 0,
+    durata: 3600,
+    secondi_visti: 0,
+    visto_il,
+    abbinato_a_mano: true,
+  })
+  await mockSupabase(page, {
+    user_streaming: [riga(ID['video-song-0001'], 1, '2026-11-20T21:00:00Z'), riga(ID['video-shogun-02'], 2, null), riga(ID['video-shogun-03'], 3, null)],
+  })
+  await cercaTmdb(page, [], movieDetail(126308, 'Shōgun', { name: 'Shōgun' }))
+
+  await page.goto('/streaming')
+  await collega(page)
+  await page.getByRole('button', { name: /Altro/ }).click()
+  await page.getByRole('link', { name: '🧳 Prepara la valigia' }).click()
+  await expect(page).toHaveURL(/\/streaming\/valigia$/)
+
+  const valigia = page.getByRole('region', { name: 'In valigia' })
+  await expect(valigia.getByRole('listitem')).toHaveCount(2)
+  await expect(valigia).toContainText('Shōgun · S1E2')
+  await expect(valigia).toContainText('Shōgun · S1E3')
+  await expect(valigia).toContainText('La serie che stai guardando')
+  // Un giorno da un'ora: ci sta un episodio solo.
+  await page.getByLabel('Per quanti giorni').selectOption('1')
+  await page.getByLabel('Ore al giorno').selectOption('1')
+  await expect(valigia.getByRole('listitem')).toHaveCount(1)
+  await page.getByLabel('Ore al giorno').selectOption('2')
+  await expect(valigia.getByRole('listitem')).toHaveCount(2)
+
+  await page.getByRole('button', { name: '🧳 Salva in Ciak (2)' }).click()
+  const salvatiOra = page.getByRole('region', { name: 'Salvati ora' })
+  await expect(salvatiOra.getByRole('listitem')).toHaveText(['✅ Shōgun · S1E2', '✅ Shōgun · S1E3'])
+  const salvati = await page.evaluate(async () => {
+    const cache = await caches.open('ciak-film-v1')
+    return (await cache.keys()).map((r) => new URL(r.url).pathname).filter((p) => p.endsWith('/info.json')).length
+  })
+  expect(salvati).toBe(2)
+  // Già salvati: la prossima valigia non li ripropone.
+  await page.reload()
+  await expect(page.getByText('Niente da mettere in valigia')).toBeVisible()
+})
+
+test('la valigia senza una videoteca collegata dice da dove cominciare', async ({ page }) => {
+  await page.goto('/streaming/valigia')
+  await expect(page.getByText('Nessuna videoteca collegata')).toBeVisible()
+})

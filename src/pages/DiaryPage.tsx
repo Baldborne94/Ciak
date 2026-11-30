@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import SavedTitleCard from '../components/SavedTitleCard'
 import DiaryFiltersBar from '../components/DiaryFiltersBar'
@@ -44,7 +45,11 @@ export default function DiaryPage() {
         eyebrow="Il tuo registro"
         title="Visti & Diario"
         subtitle="Tutto ciò che hai guardato: le visioni datate in ordine di data e i titoli segnati come visti. Tocca le stelle per cambiare il voto."
-      />
+      >
+        <Link to="/anno" className="btn-ghost">
+          📅 Il tuo anno
+        </Link>
+      </PageHeader>
 
       {!loading && !error && !isEmpty && (
         <DiaryFiltersBar filtri={filtri} onChange={setFiltri} years={diario.years} generi={generi} />

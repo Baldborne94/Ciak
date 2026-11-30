@@ -24,6 +24,7 @@ import {
   ErroreJellyfin,
   fileIllegibile,
   infoVideoJellyfin,
+  sottotitoloEsternoDa,
 } from './jellyfin'
 
 beforeEach(() => {
@@ -219,6 +220,22 @@ describe('i file che Jellyfin non sa leggere', () => {
     const errore = infoVideoJellyfin(`jf-${ID}`)
     await expect(errore).rejects.toBeInstanceOf(ErroreJellyfin)
     await expect(errore).rejects.toThrow(/non riesce a leggere «The\.Amazing\.World\.of\.Gumball\.S01E06\.mkv».*Forza ricontrollo/)
+  })
+})
+
+describe('sottotitoloEsternoDa', () => {
+  const config = { url: 'https://casa.ts.net', token: 't' }
+  const sub = (Index: number, Language: string, IsExternal = true) => ({ Index, Type: 'Subtitle', Codec: 'subrip', Language, IsExternal, IsTextSubtitleStream: true })
+  it('per l’indice dei dialoghi il sottotitolo accanto al file, l’italiano prima, col titolo dell’episodio', () => {
+    const s = sottotitoloEsternoDa(
+      { Id: 'abc', Type: 'Episode', Name: 'Anjin', SeriesName: 'Shōgun', ParentIndexNumber: 1, IndexNumber: 1, MediaStreams: [sub(2, 'eng'), sub(3, 'ita')] },
+      config,
+    )
+    expect(s).toEqual({ id: 'jf-abc', titolo: 'Shōgun · S1E1', lingua: 'ita', url: 'https://casa.ts.net/Videos/abc/abc/Subtitles/3/0/Stream.vtt?ApiKey=t&api_key=t' })
+  })
+  it('quelli dentro il file no: Jellyfin dovrebbe leggere il film intero', () => {
+    expect(sottotitoloEsternoDa({ Id: 'abc', Type: 'Movie', Name: 'Kells', MediaStreams: [sub(3, 'ita', false)] }, config)).toBeNull()
+    expect(sottotitoloEsternoDa({ Id: 'abc', Type: 'Movie', Name: 'Kells' }, config)).toBeNull()
   })
 })
 
