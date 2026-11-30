@@ -153,6 +153,8 @@ export function Ripiano({ fila, guide, onScegli }: { fila: Custodia[]; guide?: R
   )
 }
 
+const BOLLINO = 'absolute right-1 top-1 rounded px-1 text-[10px] font-bold leading-4 shadow'
+
 export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Custodia; onScegli: (c: Custodia) => void }) {
   const cofanetto = c.tipo === 'cofanetto'
   return (
@@ -173,12 +175,11 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
       }}
     >
       <CopertinaCustodia custodia={c} misura="w185" />
-      {c.tipo === 'serie' && (
-        <span className="absolute inset-x-0 top-0 bg-curtain/90 text-xs font-bold uppercase tracking-wider text-white">
-          {c.dischi.length > 1 ? `Serie · ${c.dischi.length} stagioni` : 'Serie'}
-        </span>
-      )}
-      {cofanetto && <span className="absolute inset-x-0 top-0 bg-projector/90 text-xs font-bold uppercase tracking-wider text-black">{c.dischi.length} film</span>}
+      {/* Quante stagioni, o quanti film: un bollino nell'angolo, non una
+          fascia che copre il titolo. «Serie» non si scrive: lo dice già la
+          corsia, e una serie di una stagione sola non ha niente da dire. */}
+      {c.tipo === 'serie' && c.dischi.length > 1 && <span className={BOLLINO + ' bg-curtain/90 text-white'}>{c.dischi.length} stagioni</span>}
+      {cofanetto && <span className={BOLLINO + ' bg-projector/90 text-black'}>{c.dischi.length} film</span>}
       {c.disco.stato === 'visto' && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1 text-sm text-emerald-300">✓</span>}
     </button>
   )
