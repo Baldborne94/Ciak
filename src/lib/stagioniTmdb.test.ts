@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { descriviMancanti, episodiMancanti, leggiStagioniInCache, salvaStagioniInCache, totaleMancanti } from './stagioniTmdb'
+import { buchiDelleSerie, descriviMancanti, episodiMancanti, idSerieTmdb, leggiStagioniInCache, salvaStagioniInCache, totaleMancanti } from './stagioniTmdb'
 
 // Su `node` non c'è localStorage: se ne monta uno in memoria.
 beforeEach(() => {
@@ -71,3 +71,41 @@ describe('la cache delle stagioni', () => {
     expect(leggiStagioniInCache(1)).toBeNull()
   })
 })
+
+describe('la cache delle stagioni', () => {
+  it('scrivendo butta la v1, che contava anche gli episodi non ancora usciti', () => {
+    localStorage.setItem('ciak:stagioni-tmdb:v1', JSON.stringify({ 1399: { s: [{ stagione: 1, episodi: 10 }], t: Date.now() } }))
+    salvaStagioniInCache(1399, [{ stagione: 1, episodi: 3 }])
+    expect(localStorage.getItem('ciak:stagioni-tmdb:v1')).toBeNull()
+    expect(leggiStagioniInCache(1399)).toEqual([{ stagione: 1, episodi: 3 }])
+  })
+})
+
+describe('buchiDelleSerie', () => {
+  const serie = [
+    { chiave: 'tv-1', tmdb: 'tv-1', episodi: [ep(1, 1), ep(1, 2), ep(2, 1)] },
+    { chiave: 'tv-2', tmdb: 'tv-2', episodi: [ep(1, 1)] },
+    { chiave: 'cartella-x', tmdb: '', episodi: [ep(1, 1)] },
+    { chiave: 'tv-3', tmdb: 'tv-3', episodi: [ep(1, 1)] },
+  ]
+  const stagioni = new Map([
+    // Alla prima serie mancano il 3 della prima stagione e tutta la terza.
+    [1, [{ stagione: 1, episodi: 3 }, { stagione: 2, episodi: 1 }, { stagione: 3, episodi: 2 }]],
+    // Alla seconda niente.
+    [2, [{ stagione: 1, episodi: 1 }]],
+  ])
+
+  it('per ogni serie le sole stagioni con buchi; chi non è riconosciuta o non ha risposto resta fuori', () => {
+    const buchi = buchiDelleSerie(serie, stagioni)
+    expect([...buchi.keys()]).toEqual(['tv-1'])
+    expect(buchi.get('tv-1')).toEqual([
+      { stagione: 1, totale: 3, nellaCartella: 2, mancanti: [3] },
+      { stagione: 3, totale: 2, nellaCartella: 0, mancanti: [1, 2] },
+    ])
+  })
+
+  it('gli id da chiedere a TMDB: solo le serie riconosciute', () => {
+    expect(idSerieTmdb(serie)).toEqual([1, 2, 3])
+  })
+})
+

@@ -3,6 +3,7 @@ import Modal from './Modal'
 import CopertinaCustodia from './CopertinaCustodia'
 import RetroCustodia from './RetroCustodia'
 import { useRetroCustodia } from '../lib/useRetroCustodia'
+import { descriviMancanti, type BucoStagione } from '../lib/stagioniTmdb'
 import SottogenereCustodia from './SottogenereCustodia'
 import { posterUrl } from '../lib/tmdb'
 import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
@@ -31,6 +32,7 @@ export default function CustodiaAperta({
   onChiudi,
   onGuarda,
   onSottogenere,
+  buchi = [],
 }: {
   custodia: Custodia
   // I nomi dei generi, già tradotti.
@@ -40,6 +42,9 @@ export default function CustodiaAperta({
   // Scegliere a mano il sottogenere (lo scaffale per sottogenere). Senza, non
   // si offre.
   onSottogenere?: (sottogenere: string | null) => Promise<void>
+  // Di una serie, gli episodi usciti che nella cartella non ci sono (vedi
+  // buchiDelleSerie): si scoprivano solo guardando.
+  buchi?: BucoStagione[]
 }) {
   const [aperta, setAperta] = useState(false)
   const [girata, setGirata] = useState(false)
@@ -230,6 +235,15 @@ export default function CustodiaAperta({
             </ol>
           )}
           {c.disco.episodio && !stagioni && <p className="text-zinc-300">Sul disco: {c.disco.episodio}</p>}
+          {buchi.length > 0 && (
+            <ul aria-label="Episodi mancanti" className="space-y-0.5 text-amber-300">
+              {buchi.map((b) => (
+                <li key={b.stagione}>
+                  ⚠ {nomeStagione(b.stagione)}: {b.nellaCartella === 0 ? 'uscita, ma nella cartella non c’è' : descriviMancanti(b.mancanti)}
+                </li>
+              ))}
+            </ul>
+          )}
           <p role="status" className="text-zinc-500">
             {parte
               ? 'Il disco va in sala…'

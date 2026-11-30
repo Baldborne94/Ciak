@@ -44,6 +44,8 @@ export function useElencoVideoteca(user: User | null) {
   const [cartellaDaRiaprire, setCartellaDaRiaprire] = useState(false)
   const [video, setVideo] = useState<VideoFile[]>([])
   const [nascosti, setNascosti] = useState(0)
+  // I video in altri formati (MKV, AVI…), che il lettore non apre.
+  const [nonRiproducibili, setNonRiproducibili] = useState<VideoFile[]>([])
   const [extra, setExtra] = useState(0)
   // L'elenco mostrato è quello salvato l'ultima volta (quando): la cartella si
   // sta rileggendo in sottofondo. null quando è quello fresco.
@@ -66,10 +68,11 @@ export function useElencoVideoteca(user: User | null) {
     const copia = leggiCopia<VideoFile>(chiaveVideoteca(user.id))
     if (!copia || copia.dati.length === 0) return
     const archivioSalvato = leggiCopia<VoceStreaming>(chiaveVideotecaArchivio(user.id))
-    const { visibili: mp4, nascosti: altri } = soloRiproducibili(copia.dati)
+    const { visibili: mp4, nascosti: altri, fuori } = soloRiproducibili(copia.dati)
     const { visibili, extra: daParte } = senzaExtra(mp4)
     setVideo((attuali) => (attuali.length > 0 ? attuali : visibili))
     setNascosti(altri)
+    setNonRiproducibili(fuori)
     setExtra(daParte)
     if (archivioSalvato) setArchivio((attuale) => (attuale.size > 0 ? attuale : new Map(archivioSalvato.dati.map((v) => [v.drive_file_id, v]))))
     setCopiaDel(copia.salvatoIl)
@@ -124,10 +127,11 @@ export function useElencoVideoteca(user: User | null) {
       // Per i pulsanti «Guarda» del resto dell'app: un file cancellato dalla
       // cartella non deve più portare al lettore.
       salvaPresenti(esito.video.map((v) => v.id))
-      const { visibili: mp4, nascosti: altri } = soloRiproducibili(esito.video)
+      const { visibili: mp4, nascosti: altri, fuori } = soloRiproducibili(esito.video)
       const { visibili, extra: daParte } = senzaExtra(mp4)
       setVideo(visibili)
       setNascosti(altri)
+      setNonRiproducibili(fuori)
       setExtra(daParte)
       freschi.current = true
       setCaricato(true)
@@ -272,6 +276,7 @@ export function useElencoVideoteca(user: User | null) {
     segnaEpisodio,
     video,
     nascosti,
+    nonRiproducibili,
     extra,
     copiaDel,
     caricato,

@@ -42,3 +42,18 @@ export async function togliSottotitolo(fileId: string, chiave: string): Promise<
   if (!disponibile()) return
   await (await caches.open(CACHE)).delete(url(fileId, chiave))
 }
+
+// I video che hanno un sottotitolo italiano salvato in Ciak, tutti in una
+// volta (la pagina «Salute della videoteca» li controlla tutti: un giro della
+// cache per video sarebbe un giro per centinaia di video).
+export async function conItalianoSalvato(): Promise<Set<string>> {
+  if (!disponibile()) return new Set()
+  const cache = await caches.open(CACHE)
+  const ids = new Set<string>()
+  for (const r of await cache.keys()) {
+    const lingua = (await cache.match(r))?.headers.get('X-Lingua')
+    const [, , fileId] = new URL(r.url).pathname.split('/')
+    if (fileId && (lingua === 'it' || lingua === 'ita')) ids.add(fileId)
+  }
+  return ids
+}

@@ -1136,7 +1136,10 @@ test('nella serie gli episodi che mancano nella cartella si vedono in grigio, al
     seasons: [
       { id: 3, season_number: 3, episode_count: 4, name: 'Stagione 3', poster_path: null, air_date: '1999-04-07' },
       { id: 4, season_number: 4, episode_count: 2, name: 'Stagione 4', poster_path: null, air_date: '2000-04-05' },
+      // Annunciata, non ancora uscita: i suoi episodi non «mancano».
+      { id: 5, season_number: 5, episode_count: 10, name: 'Stagione 5', poster_path: null, air_date: '2099-04-01' },
     ],
+    last_episode_to_air: { season_number: 4, episode_number: 2 },
   }))
 
   await page.goto('/streaming')
@@ -1149,6 +1152,7 @@ test('nella serie gli episodi che mancano nella cartella si vedono in grigio, al
   await expect(stagione3.getByRole('listitem').nth(2)).toContainText('non nella cartella')
   await expect(page.getByText(/mancano gli ep\. 3 e 4/)).toBeVisible()
   await expect(page.getByText('Stagione 4 · 2 episodi, nessuno nella cartella')).toBeVisible()
+  await expect(page.getByText(/Stagione 5/)).toHaveCount(0)
   // Chiusa, la riga della serie lo dice: ne mancano 4 (due della 3, due della 4).
   await page.getByRole('button', { name: /^South Park/ }).click()
   await expect(page.getByText(/4 non nella cartella/)).toBeVisible()

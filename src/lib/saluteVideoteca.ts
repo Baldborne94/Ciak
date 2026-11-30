@@ -1,0 +1,77 @@
+import { titoloVideo, type VideoFile } from './fileVideo'
+import { titoloDaMostrare, type VoceStreaming } from './streaming'
+import type { EsameFile } from './esameFile'
+
+// La «Salute della videoteca»: cosa non va nei file, trovato invece di
+// scoprirlo a mano un film alla volta. Qui le regole, logica pura; l'esame dei
+// file sta in esameFile.ts, gli episodi mancanti in stagioniTmdb.ts.
+
+// Come si chiama un video nella pagina: il titolo riconosciuto, o il nome del file.
+export function nomeDi(v: VideoFile, archivio: Map<string, VoceStreaming>): string {
+  const voce = archivio.get(v.id)
+  return (voce && titoloDaMostrare(voce)) || titoloVideo(v)
+}
+
+// I video che non si aprono: dall'esame dei primi byte (cartella) o delle
+// tracce (server di casa). Anche quelli in altri formati: un MKV rotto resta
+// rotto anche convertito.
+export function rotti(video: VideoFile[], esami: Map<string, EsameFile>): VideoFile[] {
+  return video.filter((v) => esami.get(v.id)?.rotto)
+}
+
+// I video che TMDB non ha riconosciuto: senza titolo, locandina e «visto».
+export function daRiconoscere(video: VideoFile[], archivio: Map<string, VoceStreaming>): VideoFile[] {
+  return video.filter((v) => !archivio.get(v.id)?.tmdb_id)
+}
+
+export interface Doppione {
+  chiave: string
+  titolo: string
+  file: VideoFile[]
+}
+
+// Lo stesso film, o lo stesso episodio, in più file. La chiave è composta
+// (`movie-348`): un film e una serie possono avere lo stesso numero. Un
+// episodio senza numero non si confronta: due «Speciali» non sono doppioni.
+export function doppioni(video: VideoFile[], archivio: Map<string, VoceStreaming>): Doppione[] {
+  const gruppi = new Map<string, VideoFile[]>()
+  for (const v of video) {
+    const voce = archivio.get(v.id)
+    if (!voce?.tmdb_id || !voce.media_type) continue
+    const isTv = voce.media_type === 'tv'
+    if (isTv && (voce.stagione === null || voce.episodio === null)) continue
+    const chiave = isTv ? `tv-${voce.tmdb_id}-${voce.stagione}-${voce.episodio}` : `movie-${voce.tmdb_id}`
+    gruppi.set(chiave, [...(gruppi.get(chiave) ?? []), v])
+  }
+  return [...gruppi.entries()]
+    .filter(([, file]) => file.length > 1)
+    // Il più grande prima: di solito è la versione da tenere.
+    .map(([chiave, file]) => ({ chiave, titolo: nomeDi(file[0], archivio), file: [...file].sort((a, b) => (b.size ?? 0) - (a.size ?? 0)) }))
+    .sort((a, b) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true }))
+}
+
+export interface SenzaItaliano {
+  chiave: string
+  titolo: string
+  // I file senza italiano; di una serie, gli episodi.
+  file: VideoFile[]
+  // Di una serie, quanti episodi ha in tutto: «3 episodi su 5».
+  totale: number
+}
+
+// I video senza sottotitoli italiani (quelli di cui si sa: «non si sa» non
+// conta). Gli episodi di una serie insieme: cinquanta righe di Chernobyl non
+// dicono niente più di una.
+export function senzaItaliano(video: VideoFile[], esami: Map<string, EsameFile>, archivio: Map<string, VoceStreaming>): SenzaItaliano[] {
+  const gruppi = new Map<string, SenzaItaliano>()
+  for (const v of video) {
+    const voce = archivio.get(v.id)
+    const serie = voce?.media_type === 'tv' && voce.tmdb_id ? `tv-${voce.tmdb_id}` : null
+    const chiave = serie ?? v.id
+    const g = gruppi.get(chiave) ?? { chiave, titolo: serie ? (voce?.titolo ?? titoloVideo(v)) : nomeDi(v, archivio), file: [], totale: 0 }
+    g.totale++
+    if (esami.get(v.id)?.italiano === false) g.file.push(v)
+    gruppi.set(chiave, g)
+  }
+  return [...gruppi.values()].filter((g) => g.file.length > 0).sort((a, b) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true }))
+}

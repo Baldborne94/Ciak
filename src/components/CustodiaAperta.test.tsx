@@ -230,4 +230,28 @@ describe('CustodiaAperta', () => {
     expect(retro).toHaveTextContent('2 film')
     expect(getRetroCustodia).not.toHaveBeenCalled()
   })
+
+  it('di una serie dice gli episodi usciti che nella cartella mancano, e la stagione che non c’è', () => {
+    render(
+      <CustodiaAperta
+        custodia={custodia({ tipo: 'serie' })}
+        generi={[]}
+        onChiudi={vi.fn()}
+        onGuarda={vi.fn()}
+        buchi={[
+          { stagione: 1, totale: 8, nellaCartella: 6, mancanti: [4, 7] },
+          { stagione: 3, totale: 6, nellaCartella: 0, mancanti: [1, 2, 3, 4, 5, 6] },
+        ]}
+      />,
+    )
+    const mancanti = screen.getByRole('list', { name: 'Episodi mancanti' })
+    expect(mancanti).toHaveTextContent('Stagione 1: mancano gli ep. 4 e 7')
+    expect(mancanti).toHaveTextContent('Stagione 3: uscita, ma nella cartella non c’è')
+  })
+
+  it('senza buchi non dice niente', () => {
+    prendi()
+    expect(screen.queryByRole('list', { name: 'Episodi mancanti' })).toBeNull()
+  })
 })
+

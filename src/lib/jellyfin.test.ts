@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   collegaJellyfin,
   elencaVideoJellyfin,
+  esameDaElemento,
   flussoDiretto,
   flussoHls,
   flussoMp4,
@@ -324,5 +325,21 @@ describe('unisciFonti', () => {
   it('senza il server di casa l’elenco della cartella resta quello', () => {
     const cartella = [v('d1', 'Alien.1979.mp4')]
     expect(unisciFonti(cartella, [])).toBe(cartella)
+  })
+})
+
+describe('esameDaElemento (la pagina «Salute della videoteca»)', () => {
+  const video = { Index: 0, Type: 'Video' }
+  const sub = (Language: string | undefined, testo = true) => ({ Index: 1, Type: 'Subtitle', Language, IsTextSubtitleStream: testo })
+
+  it('senza traccia video il file è rotto: Jellyfin non ne ha letto niente', () => {
+    expect(esameDaElemento({ Id: 'abc', MediaStreams: [] })).toEqual({ id: 'jf-abc', rotto: true, italiano: false })
+    expect(esameDaElemento({ Id: 'abc', MediaStreams: [video] }).rotto).toBe(false)
+  })
+
+  it('i sottotitoli italiani contano solo se di testo; uno senza lingua non dice niente', () => {
+    expect(esameDaElemento({ Id: 'a', MediaStreams: [video, sub('ita')] }).italiano).toBe(true)
+    expect(esameDaElemento({ Id: 'a', MediaStreams: [video, sub('ita', false)] }).italiano).toBe(false)
+    expect(esameDaElemento({ Id: 'a', MediaStreams: [video, sub('eng'), sub(undefined)] }).italiano).toBeNull()
   })
 })

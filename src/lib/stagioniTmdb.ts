@@ -1,4 +1,4 @@
-import { getDetail } from './tmdb'
+import { getStagioniUscite } from './tmdb'
 import type { EpisodioVideoteca } from './videoteca'
 
 // Quanti episodi ha davvero ogni stagione di una serie, da TMDB: la videoteca
@@ -11,8 +11,10 @@ export interface StagioneTmdb {
   episodi: number
 }
 
-// Una serie in corso aggiunge episodi: la cache dura una settimana.
-const CHIAVE = 'ciak:stagioni-tmdb:v1'
+// Una serie in corso aggiunge episodi: la cache dura una settimana. La v1
+// contava anche gli episodi annunciati e non ancora usciti: si butta.
+const CHIAVE = 'ciak:stagioni-tmdb:v2'
+const CHIAVE_VECCHIA = 'ciak:stagioni-tmdb:v1'
 const DURATA_CACHE_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_SERIE = 500
 
@@ -30,6 +32,7 @@ function leggiStore(): Store {
 
 function scriviStore(store: Store): void {
   try {
+    localStorage.removeItem(CHIAVE_VECCHIA)
     localStorage.setItem(CHIAVE, JSON.stringify(store))
   } catch {
     /* quota piena o storage negato: la cache è un di più */
@@ -49,15 +52,12 @@ export function salvaStagioniInCache(tvId: number, stagioni: StagioneTmdb[], ora
   scriviStore(store)
 }
 
-// Le stagioni numerate (la 0 sono gli speciali, che su TMDB non hanno un
-// conto affidabile), dalla cache o da TMDB.
+// Le stagioni numerate, coi soli episodi già usciti (vedi tmdb/stagioni.ts),
+// dalla cache o da TMDB.
 export async function stagioniSerie(tvId: number): Promise<StagioneTmdb[]> {
   const inCache = leggiStagioniInCache(tvId)
   if (inCache) return inCache
-  const dettaglio = await getDetail('tv', tvId)
-  const stagioni = dettaglio.seasons
-    .filter((s) => s.seasonNumber > 0 && s.episodeCount > 0)
-    .map((s) => ({ stagione: s.seasonNumber, episodi: s.episodeCount }))
+  const stagioni = await getStagioniUscite(tvId)
   salvaStagioniInCache(tvId, stagioni)
   return stagioni
 }
@@ -98,3 +98,31 @@ export function descriviMancanti(mancanti: number[]): string {
   if (mancanti.length <= 3) return `mancano gli ep. ${mancanti.slice(0, -1).join(', ')} e ${mancanti[mancanti.length - 1]}`
   return `mancano ${mancanti.length} episodi`
 }
+
+// Le serie della videoteca con qualcosa che manca: per chiave della serie (la
+// stessa della custodia), le sole stagioni con buchi. Una stagione uscita e
+// assente del tutto ci sta anche lei (nellaCartella 0). Le serie che TMDB non
+// ha ancora detto restano fuori: non si sa, non «manca niente».
+export function buchiDelleSerie(
+  serie: { chiave: string; tmdb: string; episodi: Pick<EpisodioVideoteca, 'stagione' | 'episodio'>[] }[],
+  stagioni: Map<number, StagioneTmdb[]>,
+): Map<string, BucoStagione[]> {
+  const buchi = new Map<string, BucoStagione[]>()
+  for (const g of serie) {
+    const tvId = /^tv-(\d+)$/.exec(g.tmdb)?.[1]
+    const note = tvId ? stagioni.get(Number(tvId)) : undefined
+    if (!note) continue
+    const qui = episodiMancanti(g.episodi, note).filter((b) => b.mancanti.length > 0)
+    if (qui.length > 0) buchi.set(g.chiave, qui)
+  }
+  return buchi
+}
+
+// Gli id TMDB delle serie riconosciute, per chiederne le stagioni.
+export function idSerieTmdb(serie: { tmdb: string }[]): number[] {
+  return serie.flatMap((g) => {
+    const id = /^tv-(\d+)$/.exec(g.tmdb)?.[1]
+    return id ? [Number(id)] : []
+  })
+}
+

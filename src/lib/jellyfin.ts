@@ -1,5 +1,6 @@
 import { CARTELLA_CIAK, titoloVideo, type VideoFile } from './fileVideo'
 import { stagioneDaCartella } from './sottotitoli'
+import { italianoDaLingue, type EsameFile } from './esameFile'
 
 // Il server di casa: Jellyfin, sul PC a cui è attaccato il disco coi film.
 // Ciak gli chiede l'elenco dei video e li riproduce da lì, come fa con la cartella:
@@ -413,6 +414,32 @@ export function infoDaSorgente(s: SorgenteGrezza): InfoJellyfin {
         forzato: !!f.IsForced || /forced|forzat/i.test(`${f.Title ?? ''} ${f.DisplayTitle ?? ''}`),
       })),
   }
+}
+
+// Per la pagina «Salute della videoteca»: ogni video del server, rotto se
+// Jellyfin non ne legge nessuna traccia video (un file scaricato a metà), e se
+// ha sottotitoli italiani di testo, dentro il file o accanto (quelli a
+// immagini Ciak non li mostra). Una richiesta sola, coi flussi di tutti.
+export function esameDaElemento(e: { Id: string; MediaStreams?: StreamGrezzo[] }): EsameFile {
+  const flussi = e.MediaStreams ?? []
+  const sottotitoli = flussi.filter((f) => f.Type === 'Subtitle' && f.IsTextSubtitleStream)
+  return {
+    id: `${PREFISSO_JELLYFIN}${e.Id}`,
+    rotto: !flussi.some((f) => f.Type === 'Video'),
+    // Una traccia senza lingua non dice niente: «non si sa».
+    italiano: italianoDaLingue(sottotitoli.map((f) => lingua(f.Language))),
+  }
+}
+
+export async function esaminaCasa(): Promise<EsameFile[]> {
+  const config = leggiJellyfin()
+  if (!config) return []
+  const { Items } = await richiesta<{ Items?: (ElementoGrezzo & { MediaStreams?: StreamGrezzo[] })[] }>(
+    `/Items?userId=${config.userId}&Recursive=true&IncludeItemTypes=Movie,Episode,Video&Fields=MediaStreams&EnableImages=false&EnableUserData=false`,
+    {},
+    config,
+  )
+  return (Items ?? []).map(esameDaElemento)
 }
 
 export async function infoVideoJellyfin(fileId: string): Promise<InfoJellyfin> {
