@@ -451,6 +451,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   `levetta.ts`): in su avanti, di lato si gira, spinta fino in fondo si
   corre. I suoi comandi si sommano ai tasti in `useCamminata`
   (`muoviLevetta`).
+- Sul telefono e sul tablet (sotto i 1280 pixel) c'è la **barra in basso**
+  (`BarraInBasso`, `barraInBasso.ts`): Sala, Cerca, Videoteca, Liste e
+  «☰ Altro», che apre il menu della barra in alto (`EVENTO_APRI_MENU`).
+  Toccare la voce della pagina aperta riporta in cima. Non c'è senza login,
+  col profilo bambini, nel lettore e nella Cineteca (`barraNascosta`). Sul
+  telefono «Esci» sta nel menu, e il piede della pagina, gli avvisi
+  (`ToastHost`) e «Installa» stanno sopra la barra.
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che

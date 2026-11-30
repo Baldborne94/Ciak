@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
+import { EVENTO_APRI_MENU } from '../lib/barraInBasso'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import Navbar from './Navbar'
@@ -64,6 +65,20 @@ describe('Navbar, il menu compatto', () => {
 
     await utente.click(pulsante)
     expect(pulsante).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('«☰ Altro» della barra in basso apre lo stesso menu, con «Esci» dentro', async () => {
+    monta()
+    act(() => {
+      window.dispatchEvent(new Event(EVENTO_APRI_MENU))
+    })
+    const menu = await screen.findByRole('navigation', { name: 'Menu principale' })
+    expect(within(menu).getByRole('button', { name: 'Esci' })).toBeInTheDocument()
+    // Toccato di nuovo, si richiude.
+    act(() => {
+      window.dispatchEvent(new Event(EVENTO_APRI_MENU))
+    })
+    expect(screen.queryByRole('navigation', { name: 'Menu principale' })).not.toBeInTheDocument()
   })
 
   it('Esc chiude il menu', async () => {

@@ -15,6 +15,7 @@ import NuovaVersioneBanner from './NuovaVersioneBanner'
 import TitoliItaliani from './TitoliItaliani'
 import RicercaUnica from './RicercaUnica'
 import RicordaServerCasa from './RicordaServerCasa'
+import BarraInBasso from './BarraInBasso'
 import { Loader } from './States'
 import { classePassaggio } from '../lib/passaggioPagina'
 
@@ -51,7 +52,9 @@ export default function Layout() {
       <RicercaUnica />
       <InstallPrompt />
       <ReleaseAlerts />
-      <footer className="border-t border-theatre-800/80 py-6">
+      <BarraInBasso />
+      {/* In fondo, sotto i 1280 pixel, lo spazio della barra in basso (BarraInBasso). */}
+      <footer className="border-t border-theatre-800/80 pb-28 pt-6 xl:pb-6">
         <div className="container-cine flex flex-col items-center justify-between gap-2 text-sm text-zinc-500 sm:flex-row">
           <p>
             <img src="/ciak.svg" alt="" width={20} height={20} className="mr-1 inline-block h-5 w-5 align-text-bottom" />

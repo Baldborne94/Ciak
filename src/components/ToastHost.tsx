@@ -18,7 +18,7 @@ export default function ToastHost() {
     <div
       aria-live="polite"
       aria-atomic="false"
-      className={`fixed bottom-6 left-6 z-50 flex flex-col gap-2 ${
+      className={`fixed bottom-24 left-6 xl:bottom-6 z-50 flex flex-col gap-2 ${
         toasts.length === 0 ? 'pointer-events-none' : ''
       }`}
     >

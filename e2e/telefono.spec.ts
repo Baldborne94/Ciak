@@ -112,3 +112,60 @@ test.describe('col mouse', () => {
     await expect.poll(() => opacita(x)).toBe(1)
   })
 })
+
+test.describe('la barra in basso', () => {
+  test.use(TELEFONO)
+
+  test('porta alle pagine di tutti i giorni, dice dove si è, e «Altro» apre il menu con «Esci»', async ({ page }) => {
+    await signIn(page)
+    await mockTmdb(page)
+    await mockSupabase(page)
+    await page.goto('/')
+    const barra = page.getByRole('navigation', { name: 'Barra di navigazione' })
+    await expect(barra).toBeVisible()
+    await expect(barra.getByRole('link', { name: /Sala/ })).toHaveAttribute('aria-current', 'page')
+    // Sul telefono in alto non c'è più «Esci», e il menu si apre da sotto.
+    await expect(page.getByRole('button', { name: 'Esci' })).toBeHidden()
+
+    await barra.getByRole('link', { name: /Videoteca/ }).tap()
+    await expect(page).toHaveURL(/\/streaming$/)
+    await expect(barra.getByRole('link', { name: /Videoteca/ })).toHaveAttribute('aria-current', 'page')
+    await barra.getByRole('link', { name: /Liste/ }).tap()
+    await expect(page).toHaveURL(/\/lists\/watchlist$/)
+
+    await barra.getByRole('button', { name: /Altro/ }).tap()
+    const menu = page.getByRole('navigation', { name: 'Menu principale' })
+    await expect(menu.getByRole('link', { name: '📊 Statistiche' })).toBeVisible()
+    await expect(menu.getByRole('button', { name: 'Esci' })).toBeVisible()
+    // Grande abbastanza da prenderla col pollice.
+    const box = (await barra.getByRole('link', { name: /Cerca/ }).boundingBox())!
+    expect(box.height).toBeGreaterThanOrEqual(44)
+  })
+
+  test('non copre il fondo della pagina: l’ultima riga resta sopra la barra', async ({ page }) => {
+    await signIn(page)
+    await mockTmdb(page)
+    await mockSupabase(page)
+    await page.goto('/')
+    const barra = (await page.getByRole('navigation', { name: 'Barra di navigazione' }).boundingBox())!
+    // Fino in fondo, anche se la pagina cresce mentre arrivano i dati.
+    await expect
+      .poll(async () => {
+        await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+        const piede = (await page.locator('footer').locator('div').first().boundingBox())!
+        return piede.y + piede.height <= barra.y
+      })
+      .toBe(true)
+  })
+
+  test('sul computer non c’è', async ({ page, browser }) => {
+    const grande = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await signIn(grande)
+    await mockTmdb(grande)
+    await mockSupabase(grande)
+    await grande.goto('/')
+    await expect(grande.getByRole('navigation', { name: 'Barra di navigazione' })).toBeHidden()
+    await grande.close()
+    void page
+  })
+})

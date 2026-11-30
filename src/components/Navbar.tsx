@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useIdentityCtx } from '../lib/identityCtx'
 import { EVENTO_CERCA_OVUNQUE } from '../lib/ricercaUnica'
+import { EVENTO_APRI_MENU } from '../lib/barraInBasso'
 import { useProfiloBambini } from '../lib/useProfiloBambini'
 
 // Primary links shown inline. Anime/Cartoni now live inside "Cerca".
@@ -55,6 +56,13 @@ export default function Navbar() {
   // schermata appena scelta è il modo più veloce per farlo sembrare rotto.
   useEffect(() => setMenuAperto(false), [pathname])
 
+  // «☰ Altro» della barra in basso (BarraInBasso) apre questo stesso menu, e
+  // toccato di nuovo lo richiude.
+  useEffect(() => {
+    const apri = () => setMenuAperto((a) => !a)
+    window.addEventListener(EVENTO_APRI_MENU, apri)
+    return () => window.removeEventListener(EVENTO_APRI_MENU, apri)
+  }, [])
   useEffect(() => {
     if (!menuAperto) return
     const suTasto = (e: KeyboardEvent) => {
@@ -212,7 +220,9 @@ export default function Navbar() {
                   {user.email}
                 </span>
               )}
-              <button onClick={onSignOut} className="btn-ghost px-3 py-2">
+              {/* Sul telefono «Esci» sta nel menu: il posto in alto, che si usa
+                  ogni giorno, non è per un pulsante che si usa quasi mai. */}
+              <button onClick={onSignOut} className="btn-ghost hidden px-3 py-2 sm:inline-flex">
                 Esci
               </button>
             </>
@@ -228,7 +238,8 @@ export default function Navbar() {
             onClick={() => setMenuAperto((a) => !a)}
             aria-expanded={menuAperto}
             aria-controls="menu-mobile"
-            className="btn-ghost px-3 py-2 xl:hidden"
+            // Sul telefono col login il menu si apre da «☰ Altro», in basso.
+            className={`btn-ghost px-3 py-2 xl:hidden ${user ? 'hidden sm:inline-flex' : ''}`}
           >
             <span aria-hidden="true">{menuAperto ? '✕' : '☰'}</span>{' '}
             <span className="text-sm">Menu</span>
@@ -279,6 +290,11 @@ export default function Navbar() {
                 </ul>
               </div>
             ))}
+            {user && (
+              <button type="button" onClick={onSignOut} className="btn-ghost w-full sm:hidden">
+                Esci
+              </button>
+            )}
           </nav>
         </div>
       )}
