@@ -9,11 +9,13 @@ import ErrorBoundary from './ErrorBoundary'
 import SchemaBanner from './SchemaBanner'
 import AccessoBanner from './AccessoBanner'
 import RecuperoPassword from './RecuperoPassword'
+import GuardiaBambini from './GuardiaBambini'
 import OfflineBanner from './OfflineBanner'
 import NuovaVersioneBanner from './NuovaVersioneBanner'
 import TitoliItaliani from './TitoliItaliani'
 import RicercaUnica from './RicercaUnica'
 import { Loader } from './States'
+import { classePassaggio } from '../lib/passaggioPagina'
 
 export default function Layout() {
   // La key sul path fa rimontare il boundary cambiando pagina: così un errore
@@ -27,12 +29,19 @@ export default function Layout() {
       <NuovaVersioneBanner />
       <AccessoBanner />
       <RecuperoPassword />
+      <GuardiaBambini />
       <OfflineBanner />
       <SchemaBanner />
       <main className="container-cine flex-1 py-8">
         <ErrorBoundary key={pathname}>
           <Suspense fallback={<Loader label="Carico…" />}>
-            <Outlet />
+            {/* L'involucro del passaggio sta DENTRO Suspense: si monta quando la
+                pagina è pronta, così affiora la pagina e non il «Carico…». La
+                key lo rimonta cambiando indirizzo (non cambiando solo i
+                parametri: filtrare non è arrivare altrove). */}
+            <div key={pathname} className={classePassaggio(pathname)}>
+              <Outlet />
+            </div>
           </Suspense>
         </ErrorBoundary>
       </main>

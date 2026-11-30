@@ -43,6 +43,16 @@ export function useSceltaSottotitoli(tracce: TracciaConLingua[], videoId = '') {
       }),
     [videoId],
   )
+  // Uno spostamento preciso, in secondi (la sincronia automatica): sui passi
+  // di G e H, perché da lì si possa ritoccare a mano.
+  const imposta = useCallback(
+    (secondi: number) => {
+      const dopo = Math.round(secondi / PASSO_SINCRONIA) * PASSO_SINCRONIA
+      salvaSpostamento(videoId, dopo)
+      setSpostamento(dopo)
+    },
+    [videoId],
+  )
   const [dimensione, setDimensione] = useState(leggiDimensioneSottotitoli)
   const cambiaDimensione = useCallback((i: number) => {
     setDimensione(i)
@@ -66,5 +76,6 @@ export function useSceltaSottotitoli(tracce: TracciaConLingua[], videoId = '') {
     cambiaDimensione,
     spostamento,
     sposta,
+    imposta,
   }
 }

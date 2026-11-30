@@ -20,6 +20,7 @@ import {
 } from '../lib/exportData'
 import { leggiErrori, cancellaErrori, type ErroreRegistrato } from '../lib/errorLog'
 import { backfillGenreIds, type EsitoBackfill } from '../lib/userTitles'
+import ProfiloBambiniImpostazioni from '../components/ProfiloBambiniImpostazioni'
 
 function quando(iso: string): string {
   return new Date(iso).toLocaleString('it-IT', {
@@ -426,6 +427,8 @@ export default function Settings() {
         <LetterboxdSettings />
 
         <GeneriSettings />
+
+        <ProfiloBambiniImpostazioni />
 
         <DiagnosticaSettings />
 

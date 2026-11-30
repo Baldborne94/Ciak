@@ -5,6 +5,7 @@ import { mapLimit } from './mapLimit'
 import { cacheFacts, factsKey, getCachedFacts } from './titleFactsCache'
 import { fetchTitleFacts } from './tmdb'
 import { logFailure } from './logFailure'
+import { calcolaStatsTempo, giornoLocale, type DatiTempo, type StatsTempo } from './statsTempo'
 import type { TitleFacts, TmdbType } from './types'
 
 // Statistiche cinefile: aggregano ciò che hai guardato (user_titles "watched" +
@@ -57,6 +58,7 @@ export interface CinemaStats {
   decades: DecadeBucket[]
   yearsInFilm: YearInFilm[]
   rhythm: WatchRhythm // quando guardi: mesi, anno su anno, giorni di fila
+  tempo: StatsTempo // giorni di fila, confronto con l'anno prima, scoperte, generi in salita
   enrichedCount: number // quanti titoli sono stati arricchiti via TMDB
   cappedAt: number | null // se abbiamo limitato i titoli arricchiti
 }
@@ -108,6 +110,8 @@ const CONCORRENZA = 12
 export async function computeStats(
   userId: string,
   onPartial?: (stats: CinemaStats, progress: StatsProgress) => void,
+  // Iniettabile per i test: «quest'anno» e «ultimamente» dipendono da oggi.
+  oggi = new Date(),
 ): Promise<CinemaStats> {
   const db = client()
 
@@ -120,10 +124,11 @@ export async function computeStats(
       media_type: string
       title: string
       personal_rating: number | null
+      watched_at: string | null
     }>((from, to) =>
       db
         .from('user_titles')
-        .select('tmdb_id, media_type, title, personal_rating')
+        .select('tmdb_id, media_type, title, personal_rating, watched_at')
         .eq('user_id', userId)
         .eq('status', 'watched')
         .order('tmdb_id', { ascending: true })
@@ -144,15 +149,16 @@ export async function computeStats(
         .range(from, to),
     ),
     // Episodi visti: servono per contare le ore delle serie, che finora non
-    // entravano nel totale (solo i film avevano una durata).
-    fetchAllRows<{ tv_id: number }>((from, to) =>
+    // entravano nel totale (solo i film avevano una durata), e con la loro
+    // data per i giorni di fila e il confronto con l'anno prima.
+    fetchAllRows<{ tv_id: number; watched_at: string | null }>((from, to) =>
       db
         .from('user_episodes')
-        .select('tv_id')
+        .select('tv_id, watched_at')
         .eq('user_id', userId)
         .order('tv_id', { ascending: true })
         .range(from, to),
-    ).catch(() => [] as { tv_id: number }[]),
+    ).catch(() => [] as { tv_id: number; watched_at: string | null }[]),
   ])
 
   // Unisci diario + visti in un set di riferimenti unici (chiave id:tipo). Per il
@@ -215,7 +221,33 @@ export async function computeStats(
     return !f || daRileggere(r.type, f)
   })
 
-  const aggrega = () => aggregate(refs, toEnrich, facts, episodesByTv, diary, rated, avgRating, ratingHistogram)
+  // Le serie di cui hai spuntato episodi senza averle fra i visti non si
+  // chiedono a TMDB (non sono titoli tuoi da contare), ma se i loro fatti sono
+  // già in cache danno la durata agli episodi del confronto fra gli anni.
+  const giaInElenco = new Set(toEnrich.map((r) => factsKey(r.type, r.tmdbId)))
+  const soloEpisodi = [...new Set(episodes.map((e) => factsKey('tv', e.tv_id)))].filter((k) => !giaInElenco.has(k))
+  for (const [k, f] of getCachedFacts(soloEpisodi)) facts.set(k, f)
+
+  const datiTempo: DatiTempo = {
+    diario: diary.map((d) => ({
+      chiave: factsKey(toTmdbType(d.media_type), d.tmdb_id),
+      giorno: d.watched_on.slice(0, 10),
+      voto: d.rating,
+      film: d.media_type === 'movie',
+    })),
+    episodi: episodes
+      .filter((e) => e.watched_at)
+      .map((e) => ({ chiave: factsKey('tv', e.tv_id), giorno: giornoLocale(new Date(e.watched_at as string)) })),
+    visti: titles.map((t) => ({
+      chiave: factsKey(toTmdbType(t.media_type), t.tmdb_id),
+      giorno: t.watched_at ? giornoLocale(new Date(t.watched_at)) : null,
+    })),
+  }
+
+  const aggrega = (): CinemaStats => ({
+    ...aggregate(refs, toEnrich, facts, episodesByTv, diary, rated, avgRating, ratingHistogram),
+    tempo: calcolaStatsTempo(datiTempo, facts, oggi),
+  })
 
   // Prima emissione IMMEDIATA: conteggi, voti e ritmo dal diario non hanno
   // bisogno di TMDB, quindi la pagina può comparire subito invece di restare
@@ -282,7 +314,7 @@ function aggregate(
   rated: (WatchedRef & { rating: number })[],
   avgRating: number | null,
   ratingHistogram: { half: number; count: number }[],
-): CinemaStats {
+): Omit<CinemaStats, 'tempo'> {
   const tipoDi = (r: WatchedRef) => tipoStatistiche(r.ciak, facts.get(factsKey(r.type, r.tmdbId)))
   const conti = { film: 0, serie: 0, anime: 0, cartoni: 0 }
   for (const r of refs) conti[tipoDi(r)]++

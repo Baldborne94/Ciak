@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import MediaGrid from './MediaGrid'
-import { EmptyState, ErrorState, Loader } from './States'
+import { EmptyState, ErrorState } from './States'
+import { ScheletroLocandine } from './Scheletri'
 import type { MediaItem } from '../lib/types'
 import { getPageState, setPageState } from '../lib/pageStateCache'
 
@@ -75,7 +76,7 @@ export default function BrowseList({
     }
   }
 
-  if (loading) return <Loader label="Carico il catalogo…" />
+  if (loading) return <ScheletroLocandine etichetta="Carico il catalogo…" />
   if (error) return <ErrorState title="Catalogo non disponibile" message={error} />
   if (items.length === 0) return <EmptyState title="Nessun titolo" message="Riprova più tardi." />
 

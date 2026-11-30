@@ -90,10 +90,66 @@ test('la sezione "Quando guardi" riassume il diario', async ({ page }) => {
   await page.goto('/statistiche')
 
   await expect(page.getByText('📆 Quando guardi')).toBeVisible()
-  await expect(page.getByText('giorni di fila')).toBeVisible()
+  // I giorni di fila ora hanno una sezione loro (diario ed episodi insieme).
+  await expect(page.getByRole('region', { name: '🔥 I giorni di fila' })).toBeVisible()
   // Dodici colonne, una per mese: anche i mesi vuoti devono esserci.
   await expect(page.getByTitle(/^Gen: /)).toBeVisible()
   await expect(page.getByTitle(/^Dic: /)).toBeVisible()
+})
+
+function voceDiario(tmdbId: number, watchedOn: string, rating: number | null) {
+  return {
+    id: `d-${tmdbId}`,
+    user_id: E2E_USER.id,
+    tmdb_id: tmdbId,
+    media_type: 'movie',
+    title: `Film ${tmdbId}`,
+    poster_path: '/p.jpg',
+    watched_on: watchedOn,
+    rating,
+    note: null,
+    created_at: `${watchedOn}T00:00:00Z`,
+  }
+}
+
+test('giorni di fila, confronto con l’anno prima e scoperte, dal diario', async ({ page }) => {
+  // «Quest'anno» e «di fila» dipendono da oggi: si ferma l'orologio.
+  await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'))
+  const regista = (nome: string) => ({ credits: { cast: [], crew: [{ id: 1, name: nome, job: 'Director' }] } })
+  // Ogni film dura 118 minuti (il dettaglio finto); i film 1 e 2 sono di una
+  // regista mai vista prima, il 3 e il 4 di uno già visto l'anno scorso.
+  await mockTmdb(page, {
+    detailOf: (_tipo, id) => movieDetail(id, `Film ${id}`, regista(id <= 2 ? 'Regista Nuova' : 'Regista Nota')),
+  })
+  await mockSupabase(page, {
+    user_titles: [],
+    user_diary: [
+      voceDiario(1, '2026-06-13', 4),
+      voceDiario(2, '2026-06-14', 4),
+      voceDiario(3, '2026-06-15', 3),
+      voceDiario(4, '2025-03-01', 4),
+      // Dopo il 15 giugno: l'anno scorso non conta, il confronto è alla pari.
+      voceDiario(5, '2025-09-01', 1),
+    ],
+  })
+
+  await page.goto('/statistiche')
+
+  const fila = page.getByRole('region', { name: '🔥 I giorni di fila' })
+  await expect(fila).toContainText('Il record è questo: 3 giorni, e continua.')
+
+  const confronto = page.getByRole('region', { name: "⚖️ Rispetto all'anno prima" })
+  await expect(confronto).toContainText('al 15 giugno')
+  await expect(confronto.getByRole('listitem').filter({ hasText: 'visioni' })).toHaveText('+2 visioni')
+  // 3,67 contro 4: «più basso di 0,3», con la virgola.
+  await expect(confronto.getByRole('listitem').filter({ hasText: 'voto medio' })).toHaveText('voto medio più basso di 0,3')
+  // Le ore arrivano coi dettagli dei film: 3 × 118 minuti contro 118.
+  await expect(confronto.getByRole('listitem').filter({ hasText: 'ore' })).toHaveText('+4 ore')
+
+  const scoperte = page.getByRole('region', { name: '✨ Scoperte' })
+  await expect(scoperte).toContainText('Regista Nuova')
+  await expect(scoperte).toContainText('2 titoli')
+  await expect(scoperte).not.toContainText('Regista Nota')
 })
 
 test('la pagina regge una collezione vuota senza rompersi', async ({ page }) => {

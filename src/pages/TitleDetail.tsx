@@ -10,6 +10,7 @@ import AddToListButton from '../components/AddToListButton'
 import LogDiaryButton from '../components/LogDiaryButton'
 import ShareTitleButton from '../components/ShareTitleButton'
 import SeasonsSection from '../components/SeasonsSection'
+import TestataLocandina from '../components/TestataLocandina'
 import DoveGuardarlo from '../components/DoveGuardarlo'
 import RecensioniUtenti from '../components/RecensioniUtenti'
 import ListeUtenti from '../components/ListeUtenti'
@@ -168,19 +169,16 @@ export default function TitleDetail() {
 
   return (
     <div className="space-y-10">
-      {/* Hero with backdrop — no overflow-hidden here so the action menus can
-          escape; the backdrop image is clipped by its own wrapper instead. */}
-      <div className="relative rounded-2xl border border-theatre-800">
-        {backdrop && (
+      {/* Testata col fotogramma di fondo e i colori della locandina. */}
+      <TestataLocandina
+        posterPath={detail.posterPath}
+        sfondo={backdrop && (
           <div className="absolute inset-0 overflow-hidden rounded-2xl">
-            <img
-              src={backdrop}
-              alt=""
-              className="h-full w-full object-cover opacity-30"
-            />
+            <img src={backdrop} alt="" className="h-full w-full object-cover opacity-30" />
             <div className="absolute inset-0 bg-gradient-to-t from-theatre-950 via-theatre-950/80 to-transparent" />
           </div>
         )}
+      >
 
         <div className="relative flex flex-col gap-6 p-6 sm:flex-row sm:p-8">
           <div className="w-40 flex-shrink-0 sm:w-52">
@@ -309,7 +307,7 @@ export default function TitleDetail() {
             </div>
           </div>
         </div>
-      </div>
+      </TestataLocandina>
 
       {/* Dove guardarlo, in Italia e all'estero: la chiave riparte dall'Italia
           passando a un altro titolo. */}

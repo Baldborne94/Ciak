@@ -1,3 +1,4 @@
+import type { BolliniGrezzi, DateUscitaGrezze } from '../etaConsigliata'
 import type { Genre, MediaItem, TmdbType } from '../types'
 
 export interface RawMedia {
@@ -56,6 +57,9 @@ export interface RawDetail extends RawMedia {
   // Con append_to_response=keywords: i film le mandano in `keywords`, le
   // serie in `results`.
   keywords?: { keywords?: { id: number; name: string }[]; results?: { id: number; name: string }[] }
+  // Le classificazioni d'età per paese (vedi etaConsigliata.ts).
+  release_dates?: DateUscitaGrezze
+  content_ratings?: BolliniGrezzi
   production_countries?: { iso_3166_1: string; name: string }[]
   budget?: number
   revenue?: number

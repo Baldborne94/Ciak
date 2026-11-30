@@ -4,7 +4,8 @@ import PageHeader from '../components/PageHeader'
 import SavedTitleCard from '../components/SavedTitleCard'
 import DiaryFiltersBar from '../components/DiaryFiltersBar'
 import DiaryRow from '../components/DiaryRow'
-import { EmptyState, ErrorState, Loader } from '../components/States'
+import { EmptyState, ErrorState } from '../components/States'
+import { ScheletroRighe } from '../components/Scheletri'
 import { useDiario } from '../lib/useDiario'
 import { FILTRI_VUOTI, generiPresenti, type FiltriDiario } from '../lib/diaryFilters'
 import {
@@ -56,7 +57,7 @@ export default function DiaryPage() {
       )}
 
       {loading ? (
-        <Loader label="Sfoglio il diario…" />
+        <ScheletroRighe etichetta="Sfoglio il diario…" intestazione quante={4} />
       ) : error ? (
         <ErrorState title="Diario non disponibile" message={error} />
       ) : isEmpty ? (

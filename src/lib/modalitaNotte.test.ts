@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { COMPRESSORE, GUADAGNO, giaCollegato, instrada, sorgenteElaborabile, type ContestoAudio, type Nodo } from './modalitaNotte'
+import { analizzatoreDi, assicuraCollegato, COMPRESSORE, GUADAGNO, giaCollegato, instrada, sorgenteElaborabile, type ContestoAudio, type Nodo } from './modalitaNotte'
 
 const ORIGINE = 'https://ciak.example'
 
@@ -38,6 +38,7 @@ function contestoFinto() {
     release: param(),
   })
   const guadagno = Object.assign(nodo('guadagno'), { gain: param() })
+  const orecchio = Object.assign(nodo('orecchio'), { fftSize: 0 })
   const ctx: ContestoAudio = {
     destination: nodo('casse'),
     createMediaElementSource: () => {
@@ -46,6 +47,7 @@ function contestoFinto() {
     },
     createDynamicsCompressor: () => compressore,
     createGain: () => guadagno,
+    createAnalyser: () => orecchio,
   }
   return { ctx, collegamenti, compressore, guadagno, sorgenti: () => sorgenti }
 }
@@ -55,19 +57,30 @@ describe('instrada', () => {
     const f = contestoFinto()
     const el = {} as HTMLMediaElement
     instrada(f.ctx, el, true)
-    expect([...f.collegamenti].sort()).toEqual(['compressore→guadagno', 'film→compressore', 'guadagno→casse'])
+    expect([...f.collegamenti].sort()).toEqual(['compressore→guadagno', 'film→orecchio', 'guadagno→casse', 'orecchio→compressore'])
     expect(f.compressore.ratio.value).toBe(COMPRESSORE.ratio)
     expect(f.compressore.threshold.value).toBe(COMPRESSORE.threshold)
     expect(f.guadagno.gain.value).toBe(GUADAGNO)
   })
 
-  it('spenta: il film va dritto alle casse, e l’elemento non si ricollega una seconda volta', () => {
+  it('per la sincronia si collega senza accendere niente, e l’orecchio resta in catena', () => {
+    const f = contestoFinto()
+    const el = {} as HTMLMediaElement
+    expect(analizzatoreDi(el)).toBeNull()
+    const orecchio = assicuraCollegato(f.ctx, el)
+    expect([...f.collegamenti].sort()).toEqual(['film→orecchio', 'orecchio→casse'])
+    expect(analizzatoreDi(el)).toBe(orecchio)
+    expect(assicuraCollegato(f.ctx, el)).toBe(orecchio)
+    expect(f.sorgenti()).toBe(1)
+  })
+
+  it('spenta: il film va dritto alle casse (passando dall’orecchio), e l’elemento non si ricollega una seconda volta', () => {
     const f = contestoFinto()
     const el = {} as HTMLMediaElement
     expect(giaCollegato(el)).toBe(false)
     instrada(f.ctx, el, true)
     instrada(f.ctx, el, false)
-    expect([...f.collegamenti]).toEqual(['film→casse'])
+    expect([...f.collegamenti].sort()).toEqual(['film→orecchio', 'orecchio→casse'])
     instrada(f.ctx, el, true)
     expect(f.sorgenti()).toBe(1)
     expect(giaCollegato(el)).toBe(true)

@@ -8,7 +8,8 @@ import MediaGrid from '../components/MediaGrid'
 import BarraFiltriTitoli from '../components/BarraFiltriTitoli'
 import SfogliaAnimazione from '../components/SfogliaAnimazione'
 import AnteprimaTitoli from '../components/AnteprimaTitoli'
-import { EmptyState, ErrorState, Loader } from '../components/States'
+import { EmptyState, ErrorState } from '../components/States'
+import { ScheletroLocandine } from '../components/Scheletri'
 import {
   ROLES,
   filtraEOrdina,
@@ -250,7 +251,7 @@ export default function Search() {
 
       {/* ── Search modes (titoli, persone, studi, saghe) ── */}
       {loading ? (
-        <Loader label="Sfoglio la pellicola…" />
+        <ScheletroLocandine etichetta="Sfoglio la pellicola…" />
       ) : error ? (
         <ErrorState title="Ricerca non riuscita" message={error} />
       ) : !query.trim() ? (

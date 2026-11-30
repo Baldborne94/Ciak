@@ -6,6 +6,7 @@ import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
 import SalaCinema from './SalaCinema'
 import LevettaNegozio from './LevettaNegozio'
+import { suTouch } from '../lib/dispositivo'
 import { posterUrl } from '../lib/tmdb'
 import { CINEMA, type Fase } from '../lib/salaCinema'
 import type { Arredo } from '../lib/negozioArredo'
@@ -56,7 +57,7 @@ export default function Negozio3D({
 }) {
   const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni, muoviLevetta } = useCamminata({ pianta, ingresso, destinazione, inPausa })
   // Sul telefono e sul tablet si cammina col dito: la levetta.
-  const [touch] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches)
+  const [touch] = useState(suTouch)
 
   const s = pianta.stanza
   const c = pianta.cinema

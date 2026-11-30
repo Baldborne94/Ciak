@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useIdentityCtx } from '../lib/identityCtx'
 import { EVENTO_CERCA_OVUNQUE } from '../lib/ricercaUnica'
+import { useProfiloBambini } from '../lib/useProfiloBambini'
 
 // Primary links shown inline. Anime/Cartoni now live inside "Cerca".
 const primary = [
@@ -46,6 +47,7 @@ export default function Navbar() {
   const { nickname, avatarUrl } = useIdentityCtx()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const bambini = useProfiloBambini()
   const [listsOpen, setListsOpen] = useState(false)
   const [menuAperto, setMenuAperto] = useState(false)
 
@@ -65,6 +67,27 @@ export default function Navbar() {
   async function onSignOut() {
     await signOut()
     navigate('/')
+  }
+
+  // Col profilo bambini (vedi profiloBambini.ts) la barra ha la sola videoteca:
+  // le altre pagine riporterebbero comunque lì.
+  if (bambini) {
+    return (
+      <header className="sticky top-0 z-30 border-b border-theatre-800/80 bg-theatre-950/80 backdrop-blur">
+        <nav aria-label="Menu principale" className="mx-auto flex h-16 w-full max-w-[120rem] items-center gap-4 px-4 sm:px-6 lg:px-10">
+          <span className="flex items-center gap-2 font-display text-2xl tracking-wide text-zinc-100">
+            <img src="/ciak.svg" alt="" width={28} height={28} className="h-7 w-7" />
+            Ciak
+          </span>
+          <NavLink to="/streaming" end className={linkClass}>
+            🎬 Videoteca
+          </NavLink>
+          <NavLink to="/streaming/cineteca" className={linkClass}>
+            🎞️ Cineteca
+          </NavLink>
+        </nav>
+      </header>
+    )
   }
 
   return (

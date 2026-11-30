@@ -5,6 +5,7 @@ import PageHeader from '../components/PageHeader'
 import SavedTitleCard from '../components/SavedTitleCard'
 import StarRating from '../components/StarRating'
 import { EmptyState, ErrorState, Loader } from '../components/States'
+import { ScheletroLocandine } from '../components/Scheletri'
 import { useAuth } from '../lib/auth'
 import { useToast } from '../lib/toastCtx'
 import { listFavorites, refFromMedia, upsertUserTitle } from '../lib/userTitles'
@@ -136,7 +137,7 @@ function TitlesTab() {
     return (b.personal_rating ?? 0) - (a.personal_rating ?? 0)
   })
 
-  if (loading) return <Loader label="Apro la tua collezione…" />
+  if (loading) return <ScheletroLocandine etichetta="Apro la tua collezione…" quante={10} />
   if (error) return <ErrorState title="Impossibile caricare i preferiti" message={error} />
   if (sorted.length === 0)
     return (

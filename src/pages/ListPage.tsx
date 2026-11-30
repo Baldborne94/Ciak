@@ -4,7 +4,8 @@ import PageHeader from '../components/PageHeader'
 import SavedTitleCard from '../components/SavedTitleCard'
 import GuardaOra from '../components/GuardaOra'
 import { useVideoteca } from '../lib/useVideoteca'
-import { EmptyState, ErrorState, Loader } from '../components/States'
+import { EmptyState, ErrorState } from '../components/States'
+import { ScheletroLocandine } from '../components/Scheletri'
 import { FilterBar, FilterGroup, ChipGroup, RatingSlider, filterSelectClass } from '../components/FilterBar'
 import { useAuth } from '../lib/auth'
 import { useToast } from '../lib/toastCtx'
@@ -259,7 +260,7 @@ export default function ListPage({ status }: { status: TitleStatus }) {
       )}
 
       {loading ? (
-        <Loader label="Apro la tua collezione…" />
+        <ScheletroLocandine etichetta="Apro la tua collezione…" quante={10} />
       ) : error ? (
         <ErrorState title="Impossibile caricare la lista" message={error} />
       ) : items.length === 0 ? (

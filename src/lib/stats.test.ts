@@ -16,6 +16,7 @@ interface TitleRow {
   media_type: string
   title: string
   personal_rating: number | null
+  watched_at?: string | null
 }
 interface DiaryRow {
   tmdb_id: number
@@ -45,7 +46,7 @@ function fakeTable(rows: unknown[]) {
   return b
 }
 
-function setDb(titles: TitleRow[], diary: DiaryRow[], episodes: { tv_id: number }[] = []) {
+function setDb(titles: TitleRow[], diary: DiaryRow[], episodes: { tv_id: number; watched_at?: string | null }[] = []) {
   vi.mocked(supabase!.from).mockImplementation((table: string) => {
     const rows =
       table === 'user_titles' ? titles : table === 'user_diary' ? diary : episodes
@@ -213,6 +214,34 @@ describe('computeStats', () => {
     expect(s.totalTitles).toBe(2)
     expect(s.enrichedCount).toBe(1)
     expect(s.topGenres).toEqual([{ name: 'Horror', count: 1 }])
+  })
+})
+
+describe('computeStats nel tempo', () => {
+  it('diario, episodi e date dei visti arrivano a giorni di fila, confronto e scoperte', async () => {
+    // Mezzogiorno: le date degli episodi (timestamp) restano nello stesso
+    // giorno in qualunque fuso giri il test.
+    const oggi = new Date(2026, 5, 15, 12)
+    setDb(
+      [
+        { tmdb_id: 161, media_type: 'movie', title: 'Nuovo', personal_rating: null, watched_at: '2026-06-13T12:00:00' },
+        { tmdb_id: 162, media_type: 'movie', title: 'Vecchio', personal_rating: null, watched_at: null },
+      ],
+      [
+        { tmdb_id: 161, media_type: 'movie', title: 'Nuovo', rating: 4, watched_on: '2026-06-13' },
+        { tmdb_id: 163, media_type: 'movie', title: 'L’anno scorso', rating: 3, watched_on: '2025-04-01' },
+      ],
+      [{ tv_id: 170, watched_at: '2026-06-14T12:00:00' }, { tv_id: 170, watched_at: '2026-06-15T12:00:00' }, { tv_id: 170, watched_at: null }],
+    )
+    vi.mocked(fetchTitleFacts).mockImplementation(async (_t, id) =>
+      detail({ runtime: 100, directors: [id === 161 ? 'Regista Nuova' : 'Regista Nota'] }),
+    )
+    const s = await computeStats('u1', undefined, oggi)
+    expect(s.tempo.fila.attuale?.giorni).toBe(3)
+    expect(s.tempo.confronto?.quest).toMatchObject({ visioni: 1, episodi: 2 })
+    expect(s.tempo.confronto?.prima).toMatchObject({ visioni: 1, votoMedio: 3 })
+    // «Vecchio» è visto senza data: il suo regista non è una scoperta.
+    expect(s.tempo.scoperte.registi).toEqual([{ name: 'Regista Nuova', count: 1 }])
   })
 })
 

@@ -305,4 +305,7 @@ export interface TitleFacts {
   // Le parole chiave di TMDB («slasher», «zombie»): il negozio ne ricava il
   // sottogenere. Assenti nelle voci in cache di prima.
   parole?: string[]
+  // L'età minima per cui va bene (vedi etaConsigliata.ts): null se TMDB non
+  // ha classificazioni. Assente nelle voci in cache di prima.
+  eta?: number | null
 }

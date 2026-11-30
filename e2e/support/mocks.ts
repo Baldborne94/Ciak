@@ -174,10 +174,13 @@ export async function mockTmdb(page: Page, over: TmdbOverrides = {}): Promise<Tm
     return json({ results: [], genres: [], total_pages: 1 })
   })
 
-  // Le immagini TMDB: 1x1 PNG trasparente, così niente richieste reali.
+  // Le immagini TMDB: 1x1 PNG trasparente, così niente richieste reali. Col
+  // permesso CORS, come il TMDB vero: la scheda legge i colori della locandina
+  // da un canvas, e senza il permesso finirebbe nel diario degli errori.
   await page.route('https://image.tmdb.org/**', (route) =>
     route.fulfill({
       contentType: 'image/png',
+      headers: { 'Access-Control-Allow-Origin': '*' },
       body: Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
         'base64',
