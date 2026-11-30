@@ -5,6 +5,8 @@ import type { Custodia } from '../lib/negozio'
 // Il retro della custodia, come quello di un Blu-ray: la fascia blu in alto,
 // titolo e slogan, un fotogramma, la trama, e in fondo i crediti in piccolo
 // con anno, durata e generi. Di un cofanetto, i film che contiene.
+// La trama ha lo spazio che resta, e se è lunga scorre: con un titolo su due
+// righe e i crediti su tre ne restavano due righe, tagliate a metà frase.
 
 export default function RetroCustodia({ custodia: c, generi, retro }: { custodia: Custodia; generi: string[]; retro: StatoRetro }) {
   const cofanetto = c.tipo === 'cofanetto'
@@ -14,12 +16,14 @@ export default function RetroCustodia({ custodia: c, generi, retro }: { custodia
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-md border border-sky-900 bg-gradient-to-b from-sky-950 via-zinc-950 to-zinc-950 text-left text-zinc-100">
       <p className="shrink-0 truncate bg-gradient-to-r from-sky-700 to-sky-500 px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.2em] text-white">Cineteca · HD</p>
-      <div className="min-h-0 flex-1 space-y-1.5 overflow-hidden p-2">
-        <p className="font-display text-base leading-none">{c.titolo}</p>
-        {pronto?.slogan && <p className="text-[8px] italic leading-tight text-sky-200">{pronto.slogan}</p>}
-        {pronto?.immagine && <img src={backdropUrl(pronto.immagine, 'w300') ?? undefined} alt="" draggable={false} className="aspect-video w-full rounded-sm object-cover ring-1 ring-sky-900" />}
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-2">
+        <p className="line-clamp-2 shrink-0 font-display text-sm leading-none">{c.titolo}</p>
+        {pronto?.slogan && <p className="line-clamp-2 shrink-0 text-[8px] italic leading-tight text-sky-200">{pronto.slogan}</p>}
+        {pronto?.immagine && (
+          <img src={backdropUrl(pronto.immagine, 'w300') ?? undefined} alt="" draggable={false} className="aspect-[5/2] w-full shrink-0 rounded-sm object-cover ring-1 ring-sky-900" />
+        )}
         {cofanetto ? (
-          <ol className="space-y-0.5 text-[9px] leading-tight text-zinc-300">
+          <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto text-[9px] leading-tight text-zinc-300">
             {c.dischi.map((d, i) => (
               <li key={d.videoId}>
                 <span className="text-sky-300">Disco {i + 1}</span> · {d.titolo}
@@ -28,7 +32,7 @@ export default function RetroCustodia({ custodia: c, generi, retro }: { custodia
             ))}
           </ol>
         ) : (
-          <p className="line-clamp-[9] text-[8px] leading-snug text-zinc-300">
+          <p aria-label="Trama" className="min-h-0 flex-1 overflow-y-auto pr-1 text-[8px] leading-snug text-zinc-300">
             {pronto?.trama ||
               (retro.stato === 'leggo' ? 'Leggo il retro…' : retro.stato === 'pronto' ? 'Il catalogo non ha una trama per questo titolo.' : 'Il retro non si legge: il catalogo non conosce questo titolo, o non risponde.')}
           </p>
@@ -36,14 +40,15 @@ export default function RetroCustodia({ custodia: c, generi, retro }: { custodia
       </div>
       <div className="shrink-0 space-y-0.5 border-t border-sky-900/80 px-2 py-1 text-[7px] uppercase leading-tight tracking-wide text-zinc-400">
         {(c.registi.length > 0 || c.attori.length > 0) && (
-          <p>
+          <p className="line-clamp-2">
             {c.registi.length > 0 && `${c.tipo === 'serie' ? 'Di' : 'Regia di'} ${c.registi.slice(0, 2).join(', ')}`}
             {c.registi.length > 0 && c.attori.length > 0 && ' · '}
             {c.attori.length > 0 && `Con ${c.attori.slice(0, 4).join(', ')}`}
           </p>
         )}
         <p className="flex flex-wrap gap-1 text-zinc-200">
-          {[c.anno?.slice(0, 4), durata, quanti, ...generi].filter(Boolean).map((x) => (
+          {/* Due generi bastano: con tutti, i bollini andavano su due righe. */}
+          {[c.anno?.slice(0, 4), durata, quanti, ...generi.slice(0, 2)].filter(Boolean).map((x) => (
             <span key={x} className="rounded-sm border border-zinc-600 px-1">
               {x}
             </span>

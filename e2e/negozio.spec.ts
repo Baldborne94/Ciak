@@ -201,6 +201,14 @@ test('la custodia presa si gira: sul retro la trama e i dati del film, come su u
   await expect(retro).toContainText('Una tagline')
   await expect(retro).toContainText('118 min')
   await expect(retro).toContainText('Regia di Ridley Scott')
+  // Girata si ingrandisce per leggerla, ma resta dentro la finestra: crescendo
+  // dal centro copriva il titolo in cima.
+  await page.waitForTimeout(800)
+  const finestra = (await custodia.boundingBox())!
+  const titolo = (await custodia.getByRole('heading', { name: 'Alien' }).boundingBox())!
+  const dove = (await retro.boundingBox())!
+  expect(dove.y).toBeGreaterThanOrEqual(titolo.y + titolo.height)
+  expect(dove.y + dove.height).toBeLessThanOrEqual(finestra.y + finestra.height)
   // Rigirata, si apre e il disco c'è.
   await custodia.getByRole('button', { name: '↺ Torna alla copertina' }).click()
   await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
