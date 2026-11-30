@@ -38,7 +38,12 @@ export default function StarRating({
     <div
       // Col dito le stelle da toccare si ingrandiscono: a 16 px una mezza stella
       // è larga 8, e nel diario sul telefono non si riusciva a scegliere il voto.
-      className={`inline-flex items-center gap-0.5 leading-none ${SIZES[size]} ${readOnly || size === 'lg' ? '' : 'tocco:gap-1 tocco:text-[1.75rem]'}`}
+      // Dentro un riquadro stretto che lo dichiara (`[container-type:inline-size]`,
+      // la card dei Preferiti, il menu delle azioni rapide) restano larghe
+      // quanto il riquadro, meno gli spazi, diviso per cinque stelle (5,25: la ★
+      // è un po' più larga del suo corpo): a 28 px la quinta usciva dalla card.
+      // Senza riquadro, `cqi` è lo schermo e non cambia niente.
+      className={`inline-flex items-center gap-0.5 leading-none ${SIZES[size]} ${readOnly || size === 'lg' ? '' : 'tocco:gap-1 tocco:text-[length:min(1.75rem,calc((100cqi_-_1rem)/5.25))]'}`}
       onMouseLeave={() => setHover(null)}
     >
       {[1, 2, 3, 4, 5].map((star) => {

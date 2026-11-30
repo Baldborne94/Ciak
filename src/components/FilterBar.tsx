@@ -8,10 +8,12 @@ import type { ReactNode } from 'react'
 export const filterSelectClass = 'input-cine w-auto min-w-0 max-w-full py-1.5 text-sm'
 
 // Bordered container that wraps a row of filter controls.
+// Sul telefono le tendine vanno comunque una per riga: larghe quanto il loro
+// testo, facevano un bordo destro a zig-zag; a tutta larghezza sono una colonna.
 export function FilterBar({ children }: { children: ReactNode }) {
   return (
     <div className="mb-8 rounded-xl border border-theatre-800 bg-theatre-900/40 p-4">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">{children}</div>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 [&>select]:w-full sm:[&>select]:w-auto">{children}</div>
     </div>
   )
 }

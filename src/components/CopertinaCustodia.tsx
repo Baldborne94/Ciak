@@ -57,7 +57,9 @@ export default function CopertinaCustodia({ custodia: c, misura, grande = false 
   if (url && !rotta) return <img src={url} alt="" draggable={false} onError={() => setRotta(true)} className="h-full w-full object-cover" />
   return (
     <span
-      className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 p-1 text-center font-semibold leading-tight text-zinc-200 ${grande ? 'font-display text-2xl' : 'text-sm'}`}
+      // `anywhere`: un nome di file senza spazi («video_senza_nome_123») si
+      // va a capo dove capita, invece di uscire dalla custodia.
+      className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 p-2 text-center font-semibold leading-tight text-zinc-200 [overflow-wrap:anywhere] ${grande ? 'font-display text-2xl' : 'text-sm'}`}
     >
       {c.titolo}
     </span>

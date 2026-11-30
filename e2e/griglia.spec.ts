@@ -162,3 +162,18 @@ test('la testata: le azioni rare stanno nel menu «⋯ Altro»', async ({ page }
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Scollega la cartella' })).toBeHidden()
 })
+
+test.describe('sul telefono', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const scorreDiLato = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+
+  test('né la parete né il lettore scorrono di lato', async ({ page }) => {
+    await apri(page)
+    expect(await scorreDiLato(page)).toBe(false)
+    await page.getByRole('list', { name: 'Locandine della videoteca' }).getByRole('button', { name: 'Alien (1979)' }).click()
+    await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`))
+    // L'alone dietro il video sbordava di 8 pixel oltre il margine del telefono.
+    await expect(page.getByTestId('ambilight')).toBeAttached()
+    expect(await scorreDiLato(page)).toBe(false)
+  })
+})

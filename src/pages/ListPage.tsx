@@ -281,7 +281,7 @@ export default function ListPage({ status }: { status: TitleStatus }) {
               placeholder="🔍 Cerca un titolo, anche in originale…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className={filterSelectClass}
+              className="input-cine w-full min-w-0 py-1.5 text-sm sm:w-80"
             />
             <select aria-label="Ordina la lista" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={filterSelectClass}>
               {SORT_OPTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}

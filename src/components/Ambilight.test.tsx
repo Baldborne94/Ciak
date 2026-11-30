@@ -19,6 +19,7 @@ describe('Ambilight', () => {
     expect(alone).toHaveAttribute('aria-hidden', 'true')
     expect(alone.tagName).toBe('CANVAS')
     expect(container.querySelectorAll('canvas')).toHaveLength(1)
+    expect(screen.getByText('il lettore').parentElement).toHaveClass('isolate')
   })
 
   it('a schermo intero e con meno animazioni chieste non c’è', () => {
@@ -28,6 +29,9 @@ describe('Ambilight', () => {
       </Ambilight>,
     )
     expect(screen.queryByTestId('ambilight')).toBeNull()
+    // E nessun livello a parte: il video a schermo intero deve stare sopra
+    // tutta la pagina, non solo sopra ciò che c'è nell'involucro.
+    expect(screen.getByText('il lettore').parentElement).not.toHaveClass('isolate')
     rerender(<p>altro</p>)
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener() {}, removeEventListener() {} }))
     render(

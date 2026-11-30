@@ -722,3 +722,22 @@ test.describe('sul tablet', () => {
     expect(await dove(page)).toBe(fermo)
   })
 })
+
+test.describe('sul telefono', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('il suggerimento non copre la levetta né le frecce, e la pagina non scorre di lato', async ({ page }) => {
+    await entra(page)
+    const suggerimento = page.getByText(/Trascina per guardarti intorno · la levetta per camminare · tocca una custodia/)
+    await expect(suggerimento).toBeVisible()
+    // Quello per la tastiera, in basso a sinistra, sul telefono non c'è: stava sotto la levetta.
+    await expect(page.getByText('Clicca una custodia per prenderla.')).toBeHidden()
+    const scatola = (await suggerimento.boundingBox())!
+    for (const comando of [page.getByRole('group', { name: 'Levetta per camminare' }), page.getByRole('button', { name: 'Avanti' }), page.getByRole('button', { name: 'Gira a sinistra' })]) {
+      const b = (await comando.boundingBox())!
+      const siToccano = scatola.x < b.x + b.width && b.x < scatola.x + scatola.width && scatola.y < b.y + b.height && b.y < scatola.y + scatola.height
+      expect(siToccano).toBe(false)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  })
+})

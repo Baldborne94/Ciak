@@ -64,7 +64,11 @@ export default function VetrinaVideoteca({
       {file.map((f) => (
         <section key={f.titolo} aria-label={f.titolo}>
           <h2 className="mb-2 font-display text-xl tracking-wide text-zinc-100">{f.titolo}</h2>
-          <ul className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
+          {/* La chiave è l'ordine della fila: quando cambia (i gusti dall'archivio
+              arrivano dopo e riordinano i consigli) la fila riparte dalla prima
+              locandina. Senza, il browser seguiva la locandina agganciata fino al
+              suo posto nuovo, e sul telefono la fila si apriva già scorsa a metà. */}
+          <ul key={f.custodie.map((c) => c.id).join('|')} className="-mx-1 flex snap-x scroll-px-1 gap-4 overflow-x-auto px-1 pb-2">
             {f.custodie.map((c) => (
               // La larghezza sta qui, sull'elemento della fila: sul pulsante la fila lo schiacciava.
               <li key={c.id} className="w-36 shrink-0 snap-start sm:w-40">

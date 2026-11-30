@@ -45,4 +45,21 @@ describe('VetrinaVideoteca', () => {
     expect(consigli).toHaveTextContent('Song of the Sea')
     expect(consigli).not.toHaveTextContent('Aliens')
   })
+
+  it('una fila che cambia ordine riparte dalla prima locandina', () => {
+    const vetrina = (custodie: typeof song[]) => (
+      <VetrinaVideoteca custodie={custodie} userId={null} nomiGeneri={new Map()} vocePer={(c) => vocePerGriglia(c)} onGuarda={() => {}} />
+    )
+    const nuovo = custodia('Nuovo', { aggiunto: '2026-11-29T10:00:00Z' })
+    const { rerender } = render(vetrina([song, vecchio]))
+    const fila = () => within(screen.getByRole('region', { name: 'Aggiunti di recente' })).getByRole('list')
+    const prima = fila()
+    rerender(vetrina([song, vecchio]))
+    expect(fila()).toBe(prima)
+    // Un arrivo più recente va in testa: la fila è un'altra, e non resta
+    // scorsa dove il browser aveva seguito la locandina di prima.
+    rerender(vetrina([song, nuovo, vecchio]))
+    expect(within(fila()).getAllByRole('button')[0]).toHaveAccessibleName(/^Nuovo/)
+    expect(fila()).not.toBe(prima)
+  })
 })

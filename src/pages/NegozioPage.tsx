@@ -300,10 +300,10 @@ export default function NegozioPage() {
           ))}
         </select>
         {/* Stretto: in una riga sola con tutto il resto, la sala resta più alta. */}
-        <button type="button" onClick={apriMappa} aria-label="Pianta" title="La cineteca vista dall’alto" className="rounded-lg px-2 py-1.5 text-sm text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
+        <button type="button" onClick={apriMappa} aria-label="Pianta" title="La cineteca vista dall’alto" className="rounded-lg px-2 py-1.5 text-sm tocco:px-3 tocco:py-2 text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
           🗺️<span className="hidden 2xl:inline"> Pianta</span>
         </button>
-        <button type="button" onClick={() => setCommesso(true)} aria-label="Il commesso" title="Stasera cosa guardo? Te lo dice il commesso" className="rounded-lg px-2 py-1.5 text-sm text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
+        <button type="button" onClick={() => setCommesso(true)} aria-label="Il commesso" title="Stasera cosa guardo? Te lo dice il commesso" className="rounded-lg px-2 py-1.5 text-sm tocco:px-3 tocco:py-2 text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
           🧑‍💼<span className="hidden 2xl:inline"> Il commesso</span>
         </button>
         <div className="ml-auto flex items-center gap-2">
@@ -365,7 +365,7 @@ export default function NegozioPage() {
             Nessun titolo corrisponde{cerca.trim() ? ` a «${cerca.trim()}»` : ''}: gli scaffali sono vuoti.
           </p>
         )}
-        <p className="pointer-events-none absolute bottom-4 left-4 max-w-xs rounded-lg bg-black/60 px-3 py-2 text-xs text-zinc-300">
+        <p className="pointer-events-none absolute bottom-4 left-4 max-w-xs rounded-lg bg-black/60 px-3 py-2 text-xs text-zinc-300 [@media(hover:none)_and_(pointer:coarse)]:hidden">
           <span className="hidden sm:inline">WASD o frecce per camminare (Maiusc per correre). </span>Clicca una custodia per prenderla.
         </p>
       </div>

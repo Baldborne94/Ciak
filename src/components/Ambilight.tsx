@@ -62,7 +62,12 @@ export default function Ambilight({ videoRef, spento, children }: { videoRef: Re
   }, [attivo, video])
 
   return (
-    <div className="relative isolate">
+    // Il livello a parte (`isolate`) tiene l'alone dietro il video ma sopra la
+    // pagina; a schermo intero no: lì il video è `fixed` con lo z-index più
+    // alto, e chiuso in un livello suo la pagina gli passava sopra (i clic
+    // finivano sotto). Cambia solo la classe: rifare l'involucro rifarebbe
+    // il <video>.
+    <div className={attivo ? 'relative isolate' : 'relative'}>
       {attivo && (
         <canvas
           ref={tela}
@@ -70,7 +75,9 @@ export default function Ambilight({ videoRef, spento, children }: { videoRef: Re
           height={18}
           aria-hidden="true"
           data-testid="ambilight"
-          className="pointer-events-none absolute -inset-6 -z-10 h-[calc(100%+3rem)] w-[calc(100%+3rem)] opacity-60 blur-3xl saturate-150"
+          // Sui lati non oltre il margine della pagina (1rem sul telefono): più
+          // largo, la pagina scorreva di lato. La sfocatura sborda lo stesso.
+          className="pointer-events-none absolute -inset-x-4 -inset-y-6 -z-10 h-[calc(100%+3rem)] w-[calc(100%+2rem)] opacity-60 blur-3xl saturate-150 sm:-inset-x-6 sm:w-[calc(100%+3rem)]"
         />
       )}
       {children}

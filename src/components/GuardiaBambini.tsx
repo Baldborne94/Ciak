@@ -33,7 +33,7 @@ export default function GuardiaBambini() {
       <div role="status" className="border-b border-sky-500/40 bg-sky-500/10">
         <div className="container-cine flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-sky-100">
           <p>👧 Profilo bambini: solo la videoteca, coi titoli fino a {profilo.eta} anni.</p>
-          <button type="button" onClick={() => setEsco(true)} className="btn-ghost px-3 py-1">
+          <button type="button" onClick={() => setEsco(true)} className="btn-ghost px-3 py-1 tocco:py-2.5">
             Esci dal profilo bambini
           </button>
         </div>

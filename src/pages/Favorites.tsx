@@ -70,8 +70,8 @@ function FavoriteEditor({
   }
 
   return (
-    <div className="space-y-2">
-      <StarRating value={record.personal_rating} onChange={(v) => save({ personal_rating: v })} />
+    <div className="space-y-2 [container-type:inline-size]">
+      <StarRating value={record.personal_rating} onChange={(v) => save({ personal_rating: v })} showValue={false} />
       <textarea
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
