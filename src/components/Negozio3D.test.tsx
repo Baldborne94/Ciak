@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import Negozio3D from './Negozio3D'
 import { davantiA, disponiNegozio, moduloDi, posaIniziale, trasformazioneSala, type Custodia } from '../lib/negozio'
@@ -200,6 +200,26 @@ describe('Negozio3D', () => {
   it('ha i comandi a schermo per chi non ha la tastiera', () => {
     entra()
     for (const nome of ['Avanti', 'Indietro', 'Gira a sinistra', 'Gira a destra']) expect(screen.getByRole('button', { name: nome })).toBeInTheDocument()
+  })
+
+  it('col dito c’è la levetta: spinta in su si cammina avanti; col mouse non c’è', async () => {
+    expect(entra().container.querySelector('[data-testid="levetta"]')).toBeNull()
+    cleanup()
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener() {}, removeEventListener() {} }))
+    try {
+      entra()
+      expect(screen.getByText(/la levetta per camminare/)).toBeInTheDocument()
+      const levetta = screen.getByRole('group', { name: 'Levetta per camminare' })
+      levetta.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100, right: 100, bottom: 100, x: 0, y: 0, toJSON: () => ({}) })
+      const allIngresso = sala()
+      puntatore(levetta, 'pointerdown', 50, 50)
+      puntatore(levetta, 'pointermove', 50, 0)
+      await waitFor(() => expect(sala()).not.toBe(allIngresso))
+      expect(sala()).toContain('rotateY(0rad)')
+      puntatore(levetta, 'pointerup')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

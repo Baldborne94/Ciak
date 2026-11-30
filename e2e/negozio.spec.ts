@@ -588,6 +588,21 @@ test('il negozio è arredato coi tuoi gusti: l’espositore dei tuoi consigliati
   await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
 })
 
+test('ad Halloween la cineteca si addobba: l’espositore all’ingresso ha i titoli della festa', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-31T20:00:00'))
+  // Alien è un horror; Aliens, per TMDB, parla di Halloween.
+  await mockTmdb(page, {
+    detailOf: (tipo, n) =>
+      n === 679 ? { ...DETTAGLI['movie-679'], keywords: { keywords: [{ id: 3335, name: 'halloween' }] } } : DETTAGLI[`${tipo}-${n}`],
+  })
+  await entra(page)
+  const festa = page.getByRole('region', { name: '🎃 Notte di Halloween' })
+  await expect(festa.getByRole('button', { name: 'Alien (1979)' })).toBeAttached()
+  await expect(festa.getByRole('button', { name: 'Aliens (1986)' })).toBeAttached()
+  await expect(festa.getByRole('button', { name: /canzone del mare/ })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: /I consigliati/ })).toHaveCount(0)
+})
+
 test('all’ingresso «Continua a guardare» ha ciò che hai lasciato a metà, e la custodia si prende da lì', async ({ page }) => {
   await entra(page)
   const continua = page.getByRole('region', { name: 'Continua a guardare' })
@@ -680,4 +695,28 @@ test('senza una videoteca collegata la cineteca dice dove collegarla; il vecchio
   await expect(page.getByText(/Collega la cartella dei film o il server di casa/)).toBeVisible()
   await page.getByRole('link', { name: '☰ Elenco' }).click()
   await expect(page).toHaveURL(/\/streaming$/)
+})
+
+test.describe('sul tablet', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true })
+
+  test('si cammina col dito: la levetta spinta in su porta avanti, lasciata ci si ferma', async ({ page }) => {
+    await entra(page)
+    await expect(page.getByText('Trascina per guardarti intorno · la levetta per camminare')).toBeVisible()
+    const levetta = page.getByRole('group', { name: 'Levetta per camminare' })
+    const box = (await levetta.boundingBox())!
+    const prima = await dove(page)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y - 20)
+    await expect.poll(() => dove(page)).not.toBe(prima)
+    // Avanti, senza girare.
+    expect(await dove(page)).toContain('rotateY(0rad)')
+    await page.mouse.up()
+    // Lasciata, dopo la frenata la sala non si muove più.
+    await page.waitForTimeout(500)
+    const fermo = await dove(page)
+    await page.waitForTimeout(200)
+    expect(await dove(page)).toBe(fermo)
+  })
 })

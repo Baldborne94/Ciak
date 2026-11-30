@@ -42,6 +42,8 @@ const TASTI: Record<string, Partial<Comandi>> = {
 
 const FERMO: Comandi = { avanti: 0, lato: 0, gira: 0 }
 const fermo = (c: Comandi) => c.avanti === 0 && c.lato === 0 && c.gira === 0
+// I tasti e la levetta insieme: chi ha tutti e due li somma.
+const somma = (a: Comandi, b: Comandi): Comandi => ({ avanti: a.avanti + b.avanti, lato: a.lato + b.lato, gira: a.gira + b.gira, corsa: a.corsa || b.corsa })
 
 function comandiDa(premuti: Set<string>): Comandi {
   const c: Comandi = { avanti: 0, lato: 0, gira: 0, corsa: premuti.has('ShiftLeft') || premuti.has('ShiftRight') }
@@ -78,6 +80,8 @@ export function useCamminata({
   const premuti = useRef(new Set<string>())
   // I comandi come si stanno eseguendo: inseguono i tasti con un po' d'inerzia.
   const andatura = useRef<Comandi>(FERMO)
+  // La levetta per il dito (vedi levetta.ts): comandi già graduati.
+  const levetta = useRef<Comandi>(FERMO)
   const ciclo = useRef<number | null>(null)
   const ultimoTic = useRef(0)
   const inPausaRef = useRef(inPausa)
@@ -124,7 +128,7 @@ export function useCamminata({
     const tic = (ora: number) => {
       const dt = Math.max(0, (ora - ultimoTic.current) / 1000)
       ultimoTic.current = ora
-      const bersaglio = inPausaRef.current ? FERMO : comandiDa(premuti.current)
+      const bersaglio = inPausaRef.current ? FERMO : somma(comandiDa(premuti.current), levetta.current)
       andatura.current = ammorbidisci(andatura.current, bersaglio, dt)
       const inMoto = !fermo(andatura.current)
       if (inMoto) {
@@ -370,6 +374,15 @@ export function useCamminata({
     onPointerCancel: () => premuti.current.delete(codice),
   })
 
+  // La levetta: comandi da 0 a 1 mentre la si spinge, fermi quando la si lascia.
+  const muoviLevetta = useCallback(
+    (c: Comandi) => {
+      levetta.current = c
+      if (!fermo(c)) sveglia()
+    },
+    [sveglia],
+  )
+
   return {
     contenitore,
     sala,
@@ -382,5 +395,6 @@ export function useCamminata({
     clic,
     segui,
     tieni,
+    muoviLevetta,
   }
 }

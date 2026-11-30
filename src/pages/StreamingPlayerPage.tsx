@@ -19,11 +19,13 @@ import QualitaCasa from '../components/QualitaCasa'
 import RigaSottotitoli from '../components/RigaSottotitoli'
 import NoteLettore from '../components/NoteLettore'
 import TornaAllaVideoteca from '../components/TornaAllaVideoteca'
+import TastoNotte from '../components/TastoNotte'
+import AiutoTastiera from '../components/AiutoTastiera'
 import { DIMENSIONI_SOTTOTITOLI, testoSottotitoli } from '../lib/sceltaSottotitoli'
 import { useComandiVisibili } from '../lib/useComandiVisibili'
 import { SALTO_TASTIERA } from '../lib/comandiLettore'
 import { idFileValido, titoloVideo } from '../lib/fileVideo'
-import { ATTESA_AVVIO_MS, rilasciaVideo, senzaAudio, TENTATIVI_MAX, vigilanzaSalto, type Problema } from '../lib/lettore'
+import { ATTESA_AVVIO_MS, MESSAGGI, rilasciaVideo, senzaAudio, TENTATIVI_MAX, vigilanzaSalto, type Problema } from '../lib/lettore'
 import { useSottotitoliCopia } from '../lib/useSottotitoliCopia'
 import { registraErrore } from '../lib/errorLog'
 import { logFailure } from '../lib/logFailure'
@@ -47,20 +49,15 @@ import { useSigleLettore } from '../lib/useSigleLettore'
 import { useSceltaSottotitoli } from '../lib/useSceltaSottotitoli'
 import { useSceltaAudio } from '../lib/useSceltaAudio'
 import { useSessioneMedia, useTastiera } from '../lib/useComandiEsterni'
+import { useModalitaNotte } from '../lib/useModalitaNotte'
+import { sorgenteAnteprime } from '../lib/anteprime'
+import { useIndiceDialoghi } from '../lib/useIndiceDialoghi'
 
 // Il lettore di Ciak: un <video> che legge il file dal disco (la cartella
 // collegata, un file scelto a mano o la copia salvata in Ciak) o dal server di
 // casa, coi sottotitoli che Ciak trova da sé e le lingue dell'audio. Se il
 // browser non legge il file, o l'audio resta muto (il Dolby E-AC3 degli MKV),
 // lo si dice col rimedio: convertirlo con prepara-ciak.
-
-const MESSAGGI: Record<Problema, string> = {
-  formato: 'Il browser non riesce a leggere questo file: potrebbe essere rovinato, o in un formato che non conosce. Convertilo in MP4 con prepara-ciak.',
-  muto: 'Il video parte ma senza audio: è in un formato (come il Dolby E-AC3) che il browser non legge. Convertilo con prepara-ciak, che rifà l’audio in AAC.',
-  rete: 'Il video si è interrotto più volte di fila. Riprova tra poco.',
-  avvio: 'Il film non parte: il browser forse non ne legge il formato. Convertilo in MP4 con prepara-ciak e riaprilo.',
-  salto: 'Il salto non è riuscito: riprova.',
-}
 
 // Un lettore per file: passando all'episodio dopo (stessa pagina, altro file)
 // si riparte da zero, invece di trascinarsi posizione, errori e sottotitoli
@@ -83,7 +80,8 @@ export default function StreamingPlayerPage() {
 
 function LettoreStreaming() {
   const { fileId = '' } = useParams()
-  const stato = useLocation().state as { titolo?: string; file?: string; aperto?: number } | null
+  // `da`: il secondo da cui partire (una battuta trovata nei dialoghi).
+  const stato = useLocation().state as { titolo?: string; file?: string; aperto?: number; da?: number } | null
   const valido = idFileValido(fileId)
   // Un film del disco (vedi filmLocali): il file scelto, quello della
   // cartella collegata o la copia salvata in Ciak. Si rilegge quando lo si
@@ -119,7 +117,7 @@ function LettoreStreaming() {
   // Da dove ripartire al prossimo caricamento (errore, ricollegamento). Non si
   // può leggere `posizione` in quel momento: `load()` azzera il tempo e manda
   // un timeupdate a 0 prima di loadedmetadata, e il film ripartiva da capo.
-  const daRiprendere = useRef(0)
+  const daRiprendere = useRef(stato?.da ?? 0)
   const vigilanza = useRef(vigilanzaSalto(() => segnala('salto')))
   // Lo stesso guardiano per l'avvio: se i metadati non arrivano, il film non
   // partirà — e il browser non lo dice.
@@ -181,8 +179,8 @@ function LettoreStreaming() {
   const { serie, inCoda, finito, codaAutomatica } = sigle
   useEffect(() => {
     const v = videoRef.current
-    if (archivioCaricato && v && v.readyState >= 1) applicaRipresa(v)
-  }, [archivioCaricato, applicaRipresa])
+    if (archivioCaricato && v && v.readyState >= 1 && !stato?.da) applicaRipresa(v)
+  }, [archivioCaricato, applicaRipresa, stato?.da])
 
   // Pausa, ripresa e salti: dal tocco, dalla tastiera, dalla schermata di blocco.
   const alternaRiproduzione = useCallback((): boolean => {
@@ -243,6 +241,7 @@ function LettoreStreaming() {
       if (!(e instanceof DOMException && e.name === 'AbortError')) logFailure('Lingua dell’audio')(e)
     })
   }, [videoCorrente, elementoAudio])
+  const notte = useModalitaNotte(elementoAudio ?? videoCorrente)
 
   const titolo =
     stato?.titolo ??
@@ -250,6 +249,7 @@ function LettoreStreaming() {
     (archivio.voce ? titoloDaMostrare(archivio.voce) : null) ??
     (sub.info ? titoloVideo({ name: sub.info.name, cartella: sub.cartella, serie: sub.serie }) : 'Film')
   const nomeFile = stato?.file ?? locale?.file ?? aperto?.file.name ?? sub.info?.name
+  useIndiceDialoghi(fileId, titolo, tracce)
 
   const suTasto = useTastiera()
   useSessioneMedia({
@@ -468,6 +468,7 @@ function LettoreStreaming() {
           cinema={cinema}
           onSchermoIntero={schermo.alterna}
           suono={elementoAudio}
+          anteprime={sorgenteAnteprime(casa, infoCasa?.anteprime, srcVideo)}
         >
           <PulsantiEpisodi
             precedente={precedente}
@@ -484,6 +485,7 @@ function LettoreStreaming() {
               onAperto={setMenuAudioAperto}
             />
           )}
+          <TastoNotte {...notte} />
           {tracce.length > 0 && (
             <MenuSottotitoli
               nomi={cc.nomi}
@@ -507,12 +509,7 @@ function LettoreStreaming() {
         />
       </div>
 
-      {!touch && (
-        <p className="text-xs text-zinc-500">
-          Dalla tastiera: spazio pausa · ← → 10 secondi · F schermo intero · M audio{tracce.length > 0 && ' · C sottotitoli · G/H sottotitoli prima/dopo'}
-          {serie && ' · S salta la sigla · N episodio dopo · P episodio prima'}
-        </p>
-      )}
+      {!touch && <AiutoTastiera sottotitoli={tracce.length > 0} serie={!!serie} />}
 
       {serie && sigle.durataSigla !== null && (
         <SigleSerie

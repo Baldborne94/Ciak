@@ -1,5 +1,5 @@
 import { CARTELLA_CIAK, type VideoFile } from './fileVideo'
-import { stagioneDaCartella } from './sottotitoli'
+import { sottotitoliPerVideo, stagioneDaCartella } from './sottotitoli'
 import { cartellaDaChiudere, pianoCancellazione } from './pianoCancellazione'
 import { idLocale, registraFilmAperto, type FilmAperto } from './filmLocali'
 import { BYTE_INTESTAZIONE, intestazioneVuota, italianoAccanto, type EsameFile } from './esameFile'
@@ -393,6 +393,46 @@ export async function esaminaCartella(): Promise<EsameFile[]> {
     }
   }
   return esami
+}
+
+// Per l'indice dei dialoghi: ogni video della cartella col suo sottotitolo
+// migliore accanto (le stesse regole del lettore, italiano prima). Si leggono
+// solo i nomi: il testo lo legge chi lo indicizza.
+export async function sottotitoliDellaCartella(): Promise<{ video: VideoFile; sottotitolo: File }[]> {
+  if (!cartellaCollegata()) return []
+  const cartelle = new Map<string, { percorsi: string[][]; file: File[] }>()
+  const metti = (percorso: string[], f: File) => {
+    const dir = percorso.slice(0, -1).join('/')
+    const c = cartelle.get(dir) ?? { percorsi: [], file: [] }
+    c.file.push(f)
+    c.percorsi.push(percorso)
+    cartelle.set(dir, c)
+  }
+  if (cartellaScelta()) {
+    if (!scelta) throw daRiscegliere()
+    const viste = new Set<string>()
+    for (const { vicini, percorso } of scelta.file.values()) {
+      const dir = percorso.slice(0, -1).join('/')
+      if (viste.has(dir)) continue
+      viste.add(dir)
+      for (const f of vicini) metti([...percorso.slice(0, -1), f.name], f)
+    }
+  } else {
+    const s = await pronta()
+    for await (const { percorso, file } of visita(s.cartella, [])) metti(percorso, await file.getFile())
+  }
+  const trovati: { video: VideoFile; sottotitolo: File }[] = []
+  for (const { percorsi, file } of cartelle.values()) {
+    const nomi = file.map((f) => ({ id: f.name, name: f.name, mimeType: '' }))
+    file.forEach((f, i) => {
+      if (!ESTENSIONE_VIDEO.test(f.name)) return
+      const [primo] = sottotitoliPerVideo(f.name, nomi)
+      const sottotitolo = primo && file.find((x) => x.name === primo.id)
+      const [video] = videoDaPercorsi([{ percorso: percorsi[i], dimensione: f.size }])
+      if (sottotitolo && video) trovati.push({ video, sottotitolo })
+    })
+  }
+  return trovati
 }
 
 // ── Cancellare dal disco ───────────────────────────────────────────────────

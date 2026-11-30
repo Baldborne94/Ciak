@@ -233,6 +233,18 @@ describe('infoVideoJellyfin con più versioni (le parti di Memories)', () => {
     expect(info.nome).toBe('Memories (1995) - 02 - Stink Bomb.mkv')
     expect(info.sorgente).toBe('2'.repeat(32))
   })
+
+  it('porta le anteprime per la barra del tempo della versione scelta, se Jellyfin le ha', async () => {
+    localStorage.setItem('ciak:jellyfin', JSON.stringify({ url: 'https://casa.ts.net', token: 't', userId: 'u', utente: 'ale' }))
+    const id = '2'.repeat(32)
+    const trickplay = { [id]: { '320': { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 500, Interval: 10000 } } }
+    const sorgente = { Id: id, Path: 'Z:\\Film\\Song.mkv', MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'h264' }] }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ Id: id, MediaSources: [sorgente], Trickplay: trickplay }))))
+    const info = await infoVideoJellyfin(`jf-${id}`)
+    expect(info.anteprime).toMatchObject({ larghezza: 320, colonne: 10, numero: 500, base: `https://casa.ts.net/Videos/${id}/Trickplay/320/` })
+    expect(info.anteprime?.query).toContain(`MediaSourceId=${id}`)
+    expect(info.anteprime?.query).toContain('ApiKey=t')
+  })
 })
 
 describe('flussoHlsRidotto', () => {

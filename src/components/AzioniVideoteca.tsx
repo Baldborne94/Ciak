@@ -62,6 +62,12 @@ export default function AzioniVideoteca({
             {problemi > 0 && <span className="rounded-full bg-amber-500/20 px-1.5 text-xs text-amber-300">{problemi}</span>}
           </Link>
           <MenuAltro>
+            <Link to="/streaming/dialoghi" className="btn-ghost">
+              🔎 Cerca nei dialoghi
+            </Link>
+            <Link to="/streaming/anno" className="btn-ghost">
+              📅 Il tuo anno in videoteca
+            </Link>
             <ApriFilmLocale />
             {cartella ? (
               <button onClick={onScollegaCartella} className="btn-ghost">

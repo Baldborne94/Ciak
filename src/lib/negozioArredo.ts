@@ -1,6 +1,7 @@
 import { analyzeTaste, type Persona } from './cinephileIdentity'
 import type { Custodia } from './negozioCustodie'
 import type { UserTitle } from './types'
+import { diStagione, MIN_STAGIONE, stagioneDi, type Stagione } from './stagioneCineteca'
 
 // L'arredamento del negozio: ciò che lo fa sembrare di chi lo possiede invece
 // che un magazzino. Tutto viene da ciò che l'app sa già di te: i preferiti e
@@ -32,8 +33,12 @@ export interface Arredo {
   persona: Pick<Persona, 'label' | 'tagline' | 'emoji'> | null
   tema: Tema
   // I «consigliati» dell'espositore all'ingresso: custodie vere della
-  // videoteca, che si prendono come le altre.
+  // videoteca, che si prendono come le altre. In stagione (vedi
+  // stagioneCineteca.ts), i titoli della festa.
   consigliati: Custodia[]
+  // La festa in corso, se la videoteca ha di che addobbare: l'espositore ne
+  // prende il nome, e i neon i colori.
+  stagione: Stagione | null
   // Gli ultimi arrivati nella videoteca, dal più recente: lo scaffale delle
   // novità, come all'ingresso di ogni videonoleggio.
   novita: Custodia[]
@@ -100,13 +105,20 @@ export function arredoPer({
   // Fra titoli di pari peso (tutti i preferiti, per esempio) l'ordine cambia
   // col giorno: con l'ordine alfabetico l'espositore mostrava sempre gli
   // stessi dodici, dalla A.
-  const pesate = custodie
-    .map((c) => ({ c, p: Math.max(0, ...c.chiavi.map((k) => pesoPer.get(k) ?? 0)), r: mescola(`${giorno}|${c.id}`) }))
+  const ordinate = (lista: Custodia[]) =>
+    lista
+      .map((c) => ({ c, p: Math.max(0, ...c.chiavi.map((k) => pesoPer.get(k) ?? 0)), r: mescola(`${giorno}|${c.id}`) }))
+      .sort((a, b) => b.p - a.p || a.r - b.r)
+  const pesate = ordinate(custodie)
     .filter((x) => x.p > 0)
-    .sort((a, b) => b.p - a.p || a.r - b.r)
     .map((x) => x.c)
   const viste = custodie.filter((c) => c.dischi.some((d) => d.stato === 'visto'))
-  const consigliati = (pesate.length > 0 ? pesate : viste).slice(0, MAX_CONSIGLIATI)
+  // In stagione, i titoli della festa: prima quelli che ami, poi gli altri,
+  // mescolati col giorno.
+  const festa = stagioneDi(giorno)
+  const diFesta = festa ? custodie.filter((c) => diStagione(c, festa)) : []
+  const stagione = festa && diFesta.length >= MIN_STAGIONE ? festa : null
+  const consigliati = (stagione ? ordinate(diFesta).map((x) => x.c) : pesate.length > 0 ? pesate : viste).slice(0, MAX_CONSIGLIATI)
 
   // Le novità: ciò che è arrivato dopo il primo giorno della videoteca, dal
   // più recente. Se è arrivato tutto lo stesso giorno (una cartella copiata
@@ -146,6 +158,7 @@ export function arredoPer({
     persona: persona.id === 'calibrating' ? null : { label: persona.label, tagline: persona.tagline, emoji: persona.emoji },
     tema: TEMI[persona.id] ?? TEMA_DEL_NEGOZIO,
     consigliati,
+    stagione,
     novita,
     inCorso,
     quadri,

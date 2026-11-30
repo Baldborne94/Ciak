@@ -73,7 +73,14 @@ async function mockJellyfin(page: Page): Promise<Richieste> {
         TotalRecordCount: 2,
       })
     }
-    if (p === `/Users/utente1/Items/${FILM}`) return json({ Id: FILM, MediaSources: [sorgente(FILM, 'mov,mp4,m4a', 'Song.of.the.Sea.2014.1080p.mp4')] })
+    if (p === `/Users/utente1/Items/${FILM}`) {
+      return json({
+        Id: FILM,
+        MediaSources: [sorgente(FILM, 'mov,mp4,m4a', 'Song.of.the.Sea.2014.1080p.mp4')],
+        // Le miniature per la barra del tempo, come le prepara Jellyfin.
+        Trickplay: { [FILM]: { '320': { Width: 320, Height: 180, TileWidth: 10, TileHeight: 10, ThumbnailCount: 360, Interval: 10000 } } },
+      })
+    }
     if (p === `/Users/utente1/Items/${JACK}`) {
       return json({
         Id: JACK,
@@ -223,6 +230,9 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   // Il sottotitolo accanto al file, dal server.
   await expect(page.getByText(/Italiano · dalla cartella/)).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Mostra' }).locator('option')).toHaveText(['Nessun sottotitolo', 'Italiano'])
+  // Il file diretto viene da un'altra origine: il suono non si può
+  // elaborare, e la modalità notte lo dice invece di lasciarlo muto.
+  await expect(page.getByRole('button', { name: 'Modalità notte' })).toBeDisabled()
 
   // Le lingue del file: l'inglese si sente da sé, l'italiano (Dolby) lo
   // converte Jellyfin, ripartendo dallo stesso punto.
@@ -236,6 +246,8 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   expect(hls.searchParams.get('api_key')).toBe('TOKEN-CASA')
   await expect(video).toHaveAttribute('src', /^blob:/)
   await expect(page.getByRole('button', { name: 'Audio: Italiano. Cambia lingua' })).toBeVisible()
+  // Convertito, arriva a pezzi a Ciak stesso: la modalità notte si può.
+  await expect(page.getByRole('button', { name: 'Modalità notte' })).toBeEnabled()
 
   // Tornando all'inglese la conversione si ferma: il PC non lavora per niente.
   await page.getByRole('button', { name: 'Audio: Italiano. Cambia lingua' }).click()
@@ -246,6 +258,28 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
 
   // L'archivio funziona come con Drive: il file si lega al suo id «jf-».
   await expect.poll(() => db.writes.some((w) => w.table === 'user_streaming' && JSON.stringify(w.body).includes(`jf-${FILM}`))).toBe(true)
+})
+
+test('sopra la barra del tempo, le miniature che Jellyfin ha preparato', async ({ page }) => {
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  await collega(page)
+  await page.getByRole('button', { name: /Song of the Sea \(2014\)/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/jf-${FILM}$`))
+  await expect(page.locator('video')).toHaveAttribute('src', /stream\?static=true/)
+  await page.evaluate(() => {
+    const v = document.querySelector('video') as HTMLVideoElement
+    Object.defineProperty(v, 'duration', { configurable: true, get: () => 3600 })
+    v.dispatchEvent(new Event('durationchange'))
+  })
+  const barra = page.getByRole('slider', { name: 'Avanzamento' })
+  await expect(barra).toBeEnabled()
+  // A metà: il lettore qui sta più in basso, e hover() lo porta in vista.
+  await barra.hover()
+  await expect(page.getByRole('img', { name: 'Anteprima a 30:00' })).toBeVisible()
+  // La miniatura 180 sta nel secondo mosaico: niente secondo video dal server.
+  await expect(page.getByTestId('anteprima-mosaico')).toHaveAttribute('style', new RegExp(`/Videos/${FILM}/Trickplay/320/1\\.jpg\\?MediaSourceId=${FILM}`))
+  await expect(page.getByTestId('anteprima-video')).toHaveCount(0)
 })
 
 test('un MKV si apre già convertito dal server', async ({ page }) => {

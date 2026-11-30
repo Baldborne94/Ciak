@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { ALTEZZA_MODULO, MISURE, intervallo, type Custodia, type Pianta } from '../lib/negozio'
 import { useCamminata, type Destinazione } from '../lib/useCamminata'
 import { piano } from './salaNegozio'
 import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
 import SalaCinema from './SalaCinema'
+import LevettaNegozio from './LevettaNegozio'
 import { posterUrl } from '../lib/tmdb'
 import { CINEMA, type Fase } from '../lib/salaCinema'
 import type { Arredo } from '../lib/negozioArredo'
@@ -52,7 +54,9 @@ export default function Negozio3D({
   // Dalla pianta del negozio: portarsi davanti a un reparto.
   onVai?: (sezione: string, reparto: string) => void
 }) {
-  const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni } = useCamminata({ pianta, ingresso, destinazione, inPausa })
+  const { contenitore, sala, prospettiva, trasformazione, bloccato, mirata, iniziaSguardo, clic, segui, tieni, muoviLevetta } = useCamminata({ pianta, ingresso, destinazione, inPausa })
+  // Sul telefono e sul tablet si cammina col dito: la levetta.
+  const [touch] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(hover: none) and (pointer: coarse)').matches)
 
   const s = pianta.stanza
   const c = pianta.cinema
@@ -213,8 +217,13 @@ export default function Negozio3D({
         </div>
       )}
       <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-lg bg-black/60 px-3 py-1 text-center text-xs text-zinc-300">
-        {bloccato ? 'Muovi il mouse per guardarti intorno · clic per prendere la custodia al centro · Esc libera il mouse' : 'Clicca nella sala per guardarti intorno col mouse'}
+        {bloccato
+          ? 'Muovi il mouse per guardarti intorno · clic per prendere la custodia al centro · Esc libera il mouse'
+          : touch
+            ? 'Trascina per guardarti intorno · la levetta per camminare'
+            : 'Clicca nella sala per guardarti intorno col mouse'}
       </p>
+      {touch && <LevettaNegozio onMuovi={muoviLevetta} />}
 
       {/* I comandi a schermo, per il tablet e per chi preferisce il mouse. */}
       <div className="absolute bottom-4 right-4 grid grid-cols-3 gap-1" onPointerDown={(e) => e.stopPropagation()}>

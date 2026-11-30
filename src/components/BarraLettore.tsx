@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { formattaTempo } from '../lib/streaming'
 import { useElementoVideo } from '../lib/useElementoVideo'
+import { tempoDaPuntatore, type SorgenteAnteprime } from '../lib/anteprime'
+import AnteprimaBarra from './AnteprimaBarra'
 
 // La barra dei comandi di Ciak, al posto di quella del browser. Il suo ⛶
 // metteva a schermo intero il solo <video>: lì sopra Ciak non può disegnare
@@ -17,6 +19,8 @@ interface Props {
   // Dove sta il volume: il video, o l'<audio> della lingua scelta dal menu
   // Audio, mentre il video tace (vedi sincroniaAudio.ts).
   suono?: HTMLMediaElement | null
+  // Da dove prendere il fotogramma sopra la barra (vedi anteprime.ts).
+  anteprime?: SorgenteAnteprime
   children?: ReactNode // il menu dei sottotitoli
 }
 
@@ -30,10 +34,22 @@ interface Stato {
 
 const VUOTO: Stato = { inPausa: true, tempo: 0, durata: null, muto: false, volume: 1 }
 
-export default function BarraLettore({ videoRef, visibile, cinema, onSchermoIntero, suono, children }: Props) {
+export default function BarraLettore({ videoRef, visibile, cinema, onSchermoIntero, suono, anteprime = null, children }: Props) {
   const video = useElementoVideo(videoRef)
   const volumeDi = suono ?? video
   const [stato, setStato] = useState<Stato>(VUOTO)
+  // Il punto sotto il puntatore sulla barra, per l'anteprima. L'ultimo resta
+  // anche uscendo (l'anteprima sparisce, non torna all'inizio del film), e
+  // l'anteprima resta montata dopo la prima volta.
+  const [punto, setPunto] = useState<{ secondi: number; x: number; larghezza: number } | null>(null)
+  const [sopra, setSopra] = useState(false)
+  const suBarra = (e: PointerEvent<HTMLInputElement>) => {
+    if (stato.durata === null || !anteprime) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - r.left
+    setPunto({ secondi: tempoDaPuntatore(x, r.width, stato.durata), x, larghezza: r.width })
+    setSopra(true)
+  }
 
   useEffect(() => {
     const v = video
@@ -75,17 +91,26 @@ export default function BarraLettore({ videoRef, visibile, cinema, onSchermoInte
         visibile ? 'opacity-100' : 'pointer-events-none opacity-0'
       }`}
     >
-      <input
-        type="range"
-        aria-label="Avanzamento"
-        min={0}
-        max={stato.durata ?? 0}
-        step={1}
-        value={Math.min(stato.tempo, stato.durata ?? 0)}
-        disabled={stato.durata === null}
-        onChange={(e) => vaiA(Number(e.target.value))}
-        className="block h-4 w-full cursor-pointer accent-projector"
-      />
+      <div className="relative">
+        {anteprime && punto && stato.durata !== null && (
+          <AnteprimaBarra sorgente={anteprime} secondi={punto.secondi} x={punto.x} larghezzaBarra={punto.larghezza} visibile={sopra && visibile} />
+        )}
+        <input
+          type="range"
+          aria-label="Avanzamento"
+          min={0}
+          max={stato.durata ?? 0}
+          step={1}
+          value={Math.min(stato.tempo, stato.durata ?? 0)}
+          disabled={stato.durata === null}
+          onChange={(e) => vaiA(Number(e.target.value))}
+          onPointerMove={suBarra}
+          onPointerDown={suBarra}
+          onPointerLeave={() => setSopra(false)}
+          onPointerUp={(e) => e.pointerType !== 'mouse' && setSopra(false)}
+          className="block h-4 w-full cursor-pointer accent-projector"
+        />
+      </div>
       <div className="flex items-center gap-1 text-sm text-zinc-100">
         <Tasto etichetta={stato.inPausa ? 'Riproduci' : 'Pausa'} onClick={alterna}>
           {stato.inPausa ? '▶' : '⏸'}

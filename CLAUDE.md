@@ -300,6 +300,46 @@ Due guardie automatiche, oltre ai test veri e propri:
   (`episodiDaAvvisare`). Solo ieri: il cron gira una volta al giorno, così
   ogni episodio si avvisa una volta senza tabelle per ricordarlo. Fra i
   doppioni la versione migliore va in cima (`pesoQualita`).
+- Il **lettore** ha anche:
+  - la **modalità notte** (🌙, `modalitaNotte.ts`, `useModalitaNotte`): un
+    compressore Web Audio sull'elemento che suona (il video o l'`<audio>`
+    della lingua scelta), ricordato in `ciak:modalita-notte`. Solo dove il
+    suono si può elaborare (`sorgenteElaborabile`: un blob, la stessa
+    origine, l'HLS di Jellyfin): il file diretto dal server di casa viene da
+    un'altra origine, e passato al compressore sarebbe muto. Lì il tasto
+    resta spento e dice perché. Un elemento si collega al Web Audio una volta
+    sola nella vita, e solo a contesto acceso (un contesto sospeso fa tacere
+    il film);
+  - le **anteprime sulla barra del tempo** (`anteprime.ts`,
+    `AnteprimaBarra`): dal server di casa le miniature «trickplay» che
+    Jellyfin prepara (`InfoJellyfin.anteprime`, arrivano col singolo
+    elemento), dal disco un secondo `<video>` piccolo e muto sullo stesso
+    file, montato al primo passaggio. Dal server di casa senza miniature
+    niente: un secondo flusso sarebbe una seconda conversione;
+  - la **partenza da un secondo preciso**: `state.da` nella navigazione al
+    lettore vince sul punto di ripresa.
+- **Cerca nei dialoghi** (`/streaming/dialoghi`, `DialoghiPage`,
+  `dialoghi.ts`): un indice delle battute in IndexedDB
+  (`indiceDialoghi.ts`, non localStorage: sono centinaia di righe a film).
+  Si riempie da sé col sottotitolo che il lettore carica
+  (`useIndiceDialoghi`, l'italiano prima, via i «solo cartelli»), e in una
+  volta coi sottotitoli della cartella (`sottotitoliDellaCartella`, le
+  regole del lettore). Una battuta trovata apre il film poco prima di lei.
+  Si cerca senza accenti né maiuscole, anche a cavallo di due sottotitoli.
+- **Il tuo anno in videoteca** (`/streaming/anno`, `AnnoVideotecaPage`,
+  `annoVideoteca.ts`): il riepilogo dell'anno da `user_streaming` (quando
+  si è finito ogni video, quanto se n'è visto) e, per il genere, dai fatti
+  dei titoli già in cache. Il genere conta per titolo, non per episodio.
+- La **Cineteca si addobba per la stagione** (`stagioneCineteca.ts`):
+  Halloween (1 ottobre–2 novembre: horror e la parola chiave `halloween`) e
+  Natale (1 dicembre–6 gennaio: le parole chiave natalizie, che il filtro dei
+  fatti tiene con `PAROLE_STAGIONI`). L'espositore dei consigliati diventa
+  quello della festa, coi titoli amati prima, e i neon prendono i colori
+  della festa; con meno di due titoli adatti niente addobbi.
+- Sul telefono e sul tablet la Cineteca ha la **levetta** (`LevettaNegozio`,
+  `levetta.ts`): in su avanti, di lato si gira, spinta fino in fondo si
+  corre. I suoi comandi si sommano ai tasti in `useCamminata`
+  (`muoviLevetta`).
 - **localStorage è piccolo** (circa 5 MB per sito) e Ciak ci tiene molte
   copie: quando finiva, la sessione del login non si salvava e ricaricando si
   era fuori. Il login scrive con `scriviFacendoPosto` (`spazioLocale.ts`), che
