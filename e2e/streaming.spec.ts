@@ -301,14 +301,18 @@ test('i film di un pacchetto si riconoscono uno per uno e finiscono nella cartel
   await page.goto('/streaming')
   await collega(page)
 
-  await expect.poll(() => db.tables.user_streaming.find((r) => r.drive_file_id === ID['video-tf-06'])?.tmdb_id).toBe(424783)
-  expect(db.tables.user_streaming.find((r) => r.drive_file_id === ID['video-tf-01'])?.tmdb_id).toBe(1858)
-  expect(cercati).not.toContain('Transformers Complete Movie Collection')
+  // Si aspettano tutti e due: il riconoscimento ne cerca tre alla volta, e
+  // quale si salva per primo dipende da chi risponde prima. Aspettare uno e
+  // leggere l'altro subito falliva quando la suite intera rallentava le risposte.
+  const tmdbDi = (chiave: string) => db.tables.user_streaming.find((r) => r.drive_file_id === ID[chiave])?.tmdb_id
+  await expect.poll(() => [tmdbDi('video-tf-01'), tmdbDi('video-tf-06')]).toEqual([1858, 424783])
 
   const cartella = page.getByRole('button', { name: /^Transformers ▸/ })
   await expect(cartella).toContainText('Saga · 2 film · 2007–2018')
   await cartella.click()
   await expect(page.getByRole('list', { name: 'Film di Transformers' }).getByText('Bumblebee', { exact: true })).toBeVisible()
+  // In fondo, così conta ogni ricerca fatta, anche dopo i salvataggi.
+  expect(cercati).not.toContain('Transformers Complete Movie Collection')
 })
 
 test('una saga di TMDB si modifica: diventa tua, e i film tolti tornano sciolti', async ({ page }) => {
