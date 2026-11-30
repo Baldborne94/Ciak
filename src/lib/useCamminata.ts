@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala, type Comandi, type Modulo, type Pianta, type Posa } from './negozio'
 import { posaDiViaggio } from './salaCinema'
+import { orologioViaggio } from './orologioViaggio'
 
 // Dove portarsi: «Vai al reparto» ci mette lì subito; il disco invece porta
 // camminando (`da`, in `ms` millisecondi): da dove si è (`'qui'`) verso la
@@ -181,10 +182,11 @@ export function useCamminata({
       return
     }
     // Il cammino lungo il corridoio: un fotogramma alla volta, scrivendo la
-    // posa nello stile come per i passi, senza passare da React.
-    const inizio = performance.now()
+    // posa nello stile come per i passi, senza passare da React. Il tempo è
+    // quello di orologioViaggio: un fotogramma in ritardo rallenta, non salta.
+    const avanza = orologioViaggio()
     let fotogramma = requestAnimationFrame(function passo(ora: number) {
-      const t = (ora - inizio) / ms
+      const t = avanza(ora) / ms
       posa.current = posaDiViaggio(da, arrivo, t)
       disegna()
       if (t < 1) fotogramma = requestAnimationFrame(passo)

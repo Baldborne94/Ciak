@@ -172,7 +172,8 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
   await expect(page.locator('[data-conto]')).toHaveText('3')
   await expect(page.locator('[data-lettore-dvd]')).toHaveAttribute('data-lettore-dvd', 'acceso')
   // Poi lo schermo si allarga, ed è il lettore: già a schermo intero, chiesto
-  // al clic sul disco (dopo sei secondi il browser non lo concederebbe più).
+  // entrando in sala, al buio (dopo cinque secondi dal clic il browser non lo
+  // concederebbe più; chiesto al clic, la sala si ridisegnava mentre ci si girava).
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`), { timeout: 12_000 })
   await expect(page.getByRole('heading', { name: 'Alien' })).toBeAttached()
   // Entrato al clic, ancora nella cineteca, e da lì fino al lettore.

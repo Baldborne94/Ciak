@@ -247,8 +247,22 @@ Due guardie automatiche, oltre ai test veri e propri:
   posto con le luci che si abbassano, il disco va
   nel lettore DVD sotto lo schermo, tende, conto alla rovescia, schermo che si
   allarga), poi il lettore vero, già a schermo intero: lo schermo intero si
-  chiede al clic sul disco, perché dopo sei secondi il browser non lo concede
-  più senza un gesto. Le animazioni CSS del lettore DVD (`index.css`) durano
+  chiede entrando in sala, al buio (`inSala`): ancora entro i cinque secondi
+  dal clic in cui il browser lo concede, e senza che la pagina cambi misura
+  mentre ci si gira (chiesto al clic, tutta la sala si ridisegnava a metà del
+  movimento). Il buio parte dal velo della custodia (60%), non da zero, e la
+  luce in sala torna con un attimo di ritardo, perché il primo fotogramma in
+  sala è il più pesante; i viaggi contano il tempo con `orologioViaggio`, che
+  rallenta su un fotogramma lento invece di saltare avanti. Il disco gira in
+  un involucro suo: la rotazione sul pulsante si mangiava il sollevamento.
+  La sala si **accende una volta sola**: finché elenco, catalogo (generi e
+  saghe), arredo e le locandine dell'ingresso non sono pronti
+  (`prontezzaCineteca.ts`, `usePrecaricaImmagini`) si vede l'ingresso
+  (`IngressoCineteca`) coi passi che mancano, al più per `ATTESA_MASSIMA`;
+  prima la sala si montava a pezzi, con le custodie che cambiavano scaffale.
+  `Negozio3D` è memorizzato (le sue funzioni vanno passate stabili): la pagina
+  si aggiorna spesso, e ridisegnare centinaia di custodie la faceva scattare.
+  Le animazioni CSS del lettore DVD (`index.css`) durano
   quanto la sua fase nel copione. Chi ha chiesto meno animazioni va dritto al
   film. Come ci si entra e ci si torna sta in `viaggioCineteca.ts`: la
   videoteca ha due viste, «☰ Elenco | 🎞️ Cineteca» (`VistaVideoteca`), e si

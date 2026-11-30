@@ -207,23 +207,30 @@ export default function CustodiaAperta({
                     disabled={!aperta}
                     onClick={() => (cofanetto && scelto?.videoId !== d.videoId ? scegli(d) : avvia(d))}
                     className={`relative shrink-0 rounded-full outline-none ring-projector ring-offset-2 ring-offset-black transition duration-500 focus-visible:ring-4 motion-reduce:transition-none ${
-                      parte === d.videoId ? 'z-10 -translate-y-6 scale-110 animate-spin' : scelto?.videoId === d.videoId ? '-translate-y-1 scale-105' : 'hover:scale-105'
+                      parte === d.videoId ? 'z-10 -translate-y-6 scale-110' : scelto?.videoId === d.videoId ? '-translate-y-1 scale-105' : 'hover:scale-105'
                     } ${scelto?.videoId === d.videoId ? 'ring-4' : stagioni && d.videoId === c.disco.videoId ? 'ring-2' : ''}`}
                     style={{
                       width: misura,
                       height: misura,
-                      background: `conic-gradient(from 30deg, #d4d4d8, #a5b4fc, #f9a8d4, #fde68a, #a7f3d0, #d4d4d8)`,
                       boxShadow: '0 6px 18px rgba(0,0,0,0.7)',
-                      animationDuration: '0.6s',
                       order: ordine.get(d.videoId),
                     }}
                   >
-                    {/* La serigrafia del disco: la locandina, col buco in mezzo. */}
-                    <span className="absolute inset-[6%] overflow-hidden rounded-full opacity-90">
-                      {cofanetto ? <Immagine url={posterUrl(d.poster, 'w185')} titolo={d.titolo} /> : copertina}
+                    {/* Il disco vero e proprio, che gira: in un involucro suo,
+                        perché la rotazione (una `transform`) sul pulsante si
+                        mangiava il sollevamento, e il disco girava fermo e poi
+                        spariva di colpo. */}
+                    <span
+                      className={`absolute inset-0 rounded-full ${parte === d.videoId ? 'animate-spin' : ''}`}
+                      style={{ background: `conic-gradient(from 30deg, #d4d4d8, #a5b4fc, #f9a8d4, #fde68a, #a7f3d0, #d4d4d8)`, animationDuration: '0.6s' }}
+                    >
+                      {/* La serigrafia del disco: la locandina, col buco in mezzo. */}
+                      <span className="absolute inset-[6%] overflow-hidden rounded-full opacity-90">
+                        {cofanetto ? <Immagine url={posterUrl(d.poster, 'w185')} titolo={d.titolo} /> : copertina}
+                      </span>
+                      <span className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle,transparent_30%,rgba(0,0,0,0.25)_31%,transparent_60%)]" />
+                      <span className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-zinc-300/80 bg-zinc-900" />
                     </span>
-                    <span className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle,transparent_30%,rgba(0,0,0,0.25)_31%,transparent_60%)]" />
-                    <span className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-zinc-300/80 bg-zinc-900" />
                     {d.episodio && <span className="absolute inset-x-0 bottom-5 text-center text-xs font-bold text-white drop-shadow-[0_1px_2px_black]">{d.episodio}</span>}
                     {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
                     {/* Il disco scelto: il prossimo clic lo guarda. */}

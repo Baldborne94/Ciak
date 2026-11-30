@@ -13,7 +13,7 @@ export interface Proiezione<T> {
   numero: number | null
 }
 
-function menoMovimento(): boolean {
+export function menoMovimento(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
 

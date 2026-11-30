@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
@@ -17,11 +17,12 @@ import { useIdentityCtx } from '../lib/identityCtx'
 import type { UserTitle } from '../lib/types'
 import { schedeCategorie } from '../lib/fileVideo'
 import { etichettaCopia } from '../lib/offlineCache'
+import { posterUrl } from '../lib/tmdb'
 import Negozio3D from '../components/Negozio3D'
 import SchermoCheSiAllarga from '../components/SchermoCheSiAllarga'
 import { conSalaCinema, durataDi, versoLaPorta } from '../lib/salaCinema'
 import type { Destinazione } from '../lib/useCamminata'
-import { useProiezione } from '../lib/useProiezione'
+import { menoMovimento, useProiezione } from '../lib/useProiezione'
 import type { Disco, Posa } from '../lib/negozio'
 import CustodiaAperta from '../components/CustodiaAperta'
 import VistaVideoteca from '../components/VistaVideoteca'
@@ -33,7 +34,10 @@ import { useStagioniSerie } from '../lib/useStagioniSerie'
 import { buchiDelleSerie, idSerieTmdb } from '../lib/stagioniTmdb'
 import { dimenticaRitorno, leggiRitorno, salvaRitorno } from '../lib/viaggioCineteca'
 import ScegliCartella from '../components/ScegliCartella'
-import { EmptyState, Loader } from '../components/States'
+import { EmptyState } from '../components/States'
+import IngressoCineteca from '../components/IngressoCineteca'
+import { ATTESA_MASSIMA, cinetecaPronta, passiAllestimento } from '../lib/prontezzaCineteca'
+import { usePrecaricaImmagini } from '../lib/usePrecaricaImmagini'
 
 // La cineteca: la videoteca come la collezione di un appassionato, in cui si
 // entra e si cammina, con la sala cinema in fondo. (Nel codice si chiama
@@ -52,7 +56,7 @@ export default function NegozioPage() {
   const { user } = useAuth()
   const elenco = useElencoVideoteca(user)
   const { archivio, video, vistiNelDiario } = elenco
-  const { info, nomiGeneri } = useInfoTitoli(archivio)
+  const { info, nomiGeneri, pronto: catalogoPronto } = useInfoTitoli(archivio)
   const [reparto, setReparto] = usePersistedState<Reparto>('ciak:negozio-reparto', 'genere')
   const [presa, setPresa] = useState<Custodia | null>(null)
   // Tornando da un film preso qui si riparte davanti allo scaffale di prima,
@@ -69,9 +73,13 @@ export default function NegozioPage() {
   // Le saghe fatte a mano (le «Mie liste» segnate come saga), che diventano
   // cofanetti come quelle di TMDB.
   const [raccolte, setRaccolte] = useState<Raccolta[]>([])
+  // Quante delle tre letture dell'arredo (saghe, archivio, sottogeneri) sono
+  // arrivate, anche fallite: la sala aspetta loro prima di accendersi.
+  const [arredoLetto, setArredoLetto] = useState(0)
+  const letto = () => setArredoLetto((n) => n + 1)
   useEffect(() => {
     if (!user) return
-    raccolteUtente(user.id).then(setRaccolte, logFailure('Saghe fatte a mano per il negozio'))
+    raccolteUtente(user.id).then(setRaccolte, logFailure('Saghe fatte a mano per il negozio')).finally(letto)
   }, [user])
 
   // L'archivio (preferiti, voti) e il nickname: arredano il negozio coi tuoi
@@ -80,7 +88,7 @@ export default function NegozioPage() {
   const [titoli, setTitoli] = useState<UserTitle[]>([])
   useEffect(() => {
     if (!user) return
-    listAll(user.id).then(setTitoli, logFailure('Archivio per arredare il negozio'))
+    listAll(user.id).then(setTitoli, logFailure('Archivio per arredare il negozio')).finally(letto)
   }, [user])
 
   // I sottogeneri scelti a mano, per chiave composta: vincono su quelli che
@@ -88,7 +96,7 @@ export default function NegozioPage() {
   const [sottogeneri, setSottogeneri] = useState<Map<string, string>>(new Map())
   useEffect(() => {
     if (!user) return
-    leggiSottogeneri(user.id).then(setSottogeneri, logFailure('Sottogeneri scelti a mano per il negozio'))
+    leggiSottogeneri(user.id).then(setSottogeneri, logFailure('Sottogeneri scelti a mano per il negozio')).finally(letto)
   }, [user])
 
   const composta = useMemo(() => componiVideoteca(video, archivio, info, raccolte, vistiNelDiario), [video, archivio, info, raccolte, vistiNelDiario])
@@ -137,6 +145,11 @@ export default function NegozioPage() {
         n: (d?.n ?? 0) + 1,
       })),
     inSala: () => {
+      // Lo schermo intero si chiede qui, al buio: chiesto al clic sul disco
+      // la pagina cambiava misura mentre ci si girava verso la porta, e tutta
+      // la sala si ridisegnava a metà del movimento. Al buio non si vede, ed è
+      // ancora entro i cinque secondi in cui il browser lo concede dopo il clic.
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(logFailure('Schermo intero per il film'))
       const c = pianta.cinema
       if (c) setDestinazione((d) => ({ da: c.entrata, posa: c.posto, ms: durataDi('sala'), n: (d?.n ?? 0) + 1 }))
     },
@@ -162,10 +175,39 @@ export default function NegozioPage() {
 
   // «Film › Horror»: la sezione e il reparto, che da solo non basta (anche le
   // serie hanno il loro Horror).
-  function vaiAlReparto(sezione: string, reparto: string) {
-    const modulo = moduloDi(pianta, sezione, reparto)
-    if (modulo) setDestinazione((d) => ({ posa: davantiA(modulo), n: (d?.n ?? 0) + 1 }))
-  }
+  // Stabile: la sala (memorizzata) non si ridisegna per una funzione nuova.
+  const vaiAlReparto = useCallback(
+    (sezione: string, reparto: string) => {
+      const modulo = moduloDi(pianta, sezione, reparto)
+      if (modulo) setDestinazione((d) => ({ posa: davantiA(modulo), n: (d?.n ?? 0) + 1 }))
+    },
+    [pianta],
+  )
+
+  // L'allestimento (vedi prontezzaCineteca.ts): la sala si accende quando il
+  // negozio è pronto, con le locandine dell'ingresso già scaricate.
+  const [scaduto, setScaduto] = useState(false)
+  useEffect(() => {
+    const t = window.setTimeout(() => setScaduto(true), ATTESA_MASSIMA)
+    return () => window.clearTimeout(t)
+  }, [])
+  const elencoPronto = video.length > 0 && (elenco.caricato || elenco.copiaDel !== null)
+  const daPrecaricare = useMemo(
+    () =>
+      [...arredo.inCorso.slice(0, 8), ...arredo.consigliati.slice(0, 8), ...arredo.novita.slice(0, 8), ...sezioni.flatMap((z) => z.scaffali.flatMap((sc) => sc.custodie)).slice(0, 24)]
+        .map((c) => c.copertina ?? posterUrl(c.poster, 'w185'))
+        .filter((u): u is string => !!u),
+    [arredo, sezioni],
+  )
+  const stato = { elenco: elencoPronto, catalogo: catalogoPronto, arredo: arredoLetto >= 3 || !user, scaduto, locandine: false }
+  const locandine = usePrecaricaImmagini(daPrecaricare, elencoPronto && stato.catalogo && stato.arredo)
+  stato.locandine = locandine
+  // Una volta accesa resta accesa: un dato che arriva dopo non la rispegne.
+  const [accesa, setAccesa] = useState(false)
+  const pronta = cinetecaPronta(stato)
+  useEffect(() => {
+    if (pronta) setAccesa(true)
+  }, [pronta])
 
   // Arrivando da «Prendilo dalla cineteca» nella scheda di un titolo.
   const { assente } = usePrendiDallaCineteca({
@@ -211,22 +253,25 @@ export default function NegozioPage() {
   )
   const uscita = <VistaVideoteca attuale="cineteca" />
 
+  if (video.length === 0 && elenco.caricando) {
+    return (
+      <div className="fixed inset-0 z-[60] bg-black">
+        <IngressoCineteca passi={passiAllestimento(stato)} />
+      </div>
+    )
+  }
   if (video.length === 0) {
     return (
       <div>
-        {elenco.caricando ? (
-          <Loader label="Apro la cineteca…" />
-        ) : (
-          <EmptyState
-            title="La cineteca è vuota"
-            message={
-              collegato
-                ? 'Nella videoteca non ci sono ancora video da mettere sugli scaffali.'
-                : 'Collega la cartella dei film o il server di casa dalla pagina Streaming: i loro video diventano gli scaffali della cineteca.'
-            }
-            icon="🎞️"
-          />
-        )}
+        <EmptyState
+          title="La cineteca è vuota"
+          message={
+            collegato
+              ? 'Nella videoteca non ci sono ancora video da mettere sugli scaffali.'
+              : 'Collega la cartella dei film o il server di casa dalla pagina Streaming: i loro video diventano gli scaffali della cineteca.'
+          }
+          icon="🎞️"
+        />
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {riapri}
           {uscita}
@@ -337,16 +382,24 @@ export default function NegozioPage() {
       )}
       <div className="relative min-h-0 flex-1">
         {/* Cambiando cosa c'è sugli scaffali la sala è un'altra: si riparte dall'ingresso. */}
-        <Negozio3D
-          pianta={pianta}
-          ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`}
-          destinazione={destinazione}
-          inPausa={presa !== null || proiezione !== null || mappa !== null || commesso}
-          onScegli={setPresa}
-          onVai={vaiAlReparto}
-          arredo={arredo}
-          proiezione={proiezione}
-        />
+        {accesa ? (
+          <div className="cineteca-accesa absolute inset-0">
+          <Negozio3D
+            pianta={pianta}
+            ingresso={`${reparto}|${schedaValida ?? ''}|${cerca.trim()}`}
+            destinazione={destinazione}
+            inPausa={presa !== null || proiezione !== null || mappa !== null || commesso}
+            onScegli={setPresa}
+            onVai={vaiAlReparto}
+            arredo={arredo}
+            proiezione={proiezione}
+          />
+          </div>
+        ) : (
+          <div className="absolute inset-0">
+            <IngressoCineteca passi={passiAllestimento(stato)} />
+          </div>
+        )}
         {/* Il passaggio in sala: il buio, poi le luci basse durante la proiezione. */}
         {proiezione && (
           <>
@@ -411,9 +464,9 @@ export default function NegozioPage() {
           onChiudi={() => setPresa(null)}
           onGuarda={(d) => {
             setPresa(null)
-            // Il film parte a schermo intero. Va chiesto ora, col clic: dopo
-            // sei secondi di sala il browser non lo concede più senza un gesto.
-            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(logFailure('Schermo intero per il film'))
+            // Il film parte a schermo intero: lo si chiede entrando in sala
+            // (vedi inSala), o subito senza animazioni, che non entrano in sala.
+            if (menoMovimento() && !document.fullscreenElement) document.documentElement.requestFullscreen?.()?.catch(logFailure('Schermo intero per il film'))
             // Senza animazioni non si cammina verso la sala: si torna almeno
             // alla stessa ricerca.
             salvaRitorno({ posa: null, cerca })

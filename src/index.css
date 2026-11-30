@@ -166,10 +166,14 @@
 
 /* Il passaggio in sala: si fa buio, poi la sala si accende piano. */
 /* Il buio comincia dopo che ci si è già girati verso la porta: prima il gesto, poi il passaggio. */
-@keyframes cinema-buio { 0%, 25% { opacity: 0; } 100% { opacity: 1; } }
+/* Il buio parte da dove lascia il velo della custodia (bg-black/60 di Modal):
+   partendo da zero, la finestra che spariva faceva un lampo di luce. La luce
+   in sala torna con un attimo di ritardo: il primo fotogramma in sala è il più
+   pesante (la cineteca si nasconde, lo schermo intero), e deve cadere al buio. */
+@keyframes cinema-buio { from { opacity: 0.6; } to { opacity: 1; } }
 @keyframes cinema-luce { from { opacity: 1; } to { opacity: 0; } }
 .cinema-buio { animation: cinema-buio 0.9s cubic-bezier(0.45, 0, 0.55, 1) forwards; }
-.cinema-luce { animation: cinema-luce 1s cubic-bezier(0.2, 0, 0.2, 1) forwards; }
+.cinema-luce { animation: cinema-luce 1s cubic-bezier(0.2, 0, 0.2, 1) 0.25s both; }
 
 /* In sala durante la proiezione: della cineteca resta solo la sala cinema
    (vedi Negozio3D, `data-in-sala`). */
@@ -214,6 +218,16 @@
   to { opacity: 1; transform: none; }
 }
 .custodia-presa { animation: custodia-presa 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-style: preserve-3d; }
+/* L'ingresso della Cineteca: l'insegna si accende come un neon, e la sala,
+   pronta, affiora tutta insieme invece di montarsi pezzo per pezzo. */
+@keyframes ingresso-insegna { 0%, 100% { opacity: 1; text-shadow: 0 0 18px rgb(var(--colour-projector) / 0.7); } 50% { opacity: 0.75; text-shadow: 0 0 6px rgb(var(--colour-projector) / 0.3); } }
+.ingresso-insegna { animation: ingresso-insegna 2.4s ease-in-out infinite; }
+@keyframes cineteca-accesa { from { opacity: 0; } to { opacity: 1; } }
+.cineteca-accesa { animation: cineteca-accesa 0.45s ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .ingresso-insegna, .cineteca-accesa { animation: none; }
+}
+
 /* E rimessa a posto: già richiusa, torna verso lo scaffale girandosi
    dall'altra parte, e sparisce. */
 @keyframes custodia-riposta {
