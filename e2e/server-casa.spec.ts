@@ -401,6 +401,10 @@ test('un video del server di casa senza sottotitoli li cerca online, e li tiene 
     return route.fulfill({ json: { testo: SRT, rimasti: 9 } })
   })
   await collega(page)
+  // Collegato davvero (l'elenco del server è arrivato) prima di andare al
+  // video: andandoci subito, a volte il collegamento non era ancora salvato e
+  // il lettore diceva «Il server di casa non è collegato».
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
   await page.goto(`/streaming/jf-${JACK}`)
 
   await expect(page.getByText(/Italiano · da OpenSubtitles/)).toBeVisible()

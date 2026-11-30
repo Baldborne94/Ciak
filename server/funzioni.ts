@@ -3,6 +3,7 @@
 
 import checkReleases from '../api/check-releases'
 import identify from '../api/identify'
+import riassunto from '../api/riassunto'
 import sagaOrder from '../api/saga-order'
 import sigle from '../api/sigle'
 import songFilms from '../api/song-films'
@@ -14,6 +15,7 @@ import type { Funzione } from './ciak'
 export const funzioni: Record<string, Funzione> = {
   'check-releases': checkReleases as Funzione,
   identify: identify as Funzione,
+  riassunto: riassunto as Funzione,
   'saga-order': sagaOrder as Funzione,
   sigle: sigle as Funzione,
   'song-films': songFilms as Funzione,

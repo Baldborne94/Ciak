@@ -301,8 +301,11 @@ test('i film di un pacchetto si riconoscono uno per uno e finiscono nella cartel
   await page.goto('/streaming')
   await collega(page)
 
+  // I due film si riconoscono ognuno per conto suo, e non per forza in ordine:
+  // il primo va aspettato come l'altro (controllato una volta sola, sotto
+  // carico a volte non era ancora arrivato).
   await expect.poll(() => db.tables.user_streaming.find((r) => r.drive_file_id === ID['video-tf-06'])?.tmdb_id).toBe(424783)
-  expect(db.tables.user_streaming.find((r) => r.drive_file_id === ID['video-tf-01'])?.tmdb_id).toBe(1858)
+  await expect.poll(() => db.tables.user_streaming.find((r) => r.drive_file_id === ID['video-tf-01'])?.tmdb_id).toBe(1858)
   expect(cercati).not.toContain('Transformers Complete Movie Collection')
 
   const cartella = page.getByRole('button', { name: /^Transformers ▸/ })
@@ -2646,4 +2649,58 @@ test('cerca nei dialoghi: i sottotitoli della cartella si leggono tutti in una v
   // Una seconda lettura non rifà chi è già dentro.
   await page.getByRole('button', { name: '📂 Leggi i sottotitoli della cartella' }).click()
   await expect(page.getByText('Nella cartella non ci sono sottotitoli nuovi da leggere.')).toBeVisible()
+})
+
+test('«Nelle puntate precedenti»: il riassunto della storia fin qui, dalle trame degli episodi prima', async ({ page }) => {
+  await conVideoFermo(page)
+  await mockCartella(page, { conShogun: true })
+  const riga = (id: string, episodio: number) => ({
+    user_id: E2E_USER.id,
+    drive_file_id: id,
+    nome_file: `Shogun.S01E0${episodio}.mkv`,
+    tmdb_id: 126308,
+    media_type: 'tv',
+    titolo: 'Shōgun',
+    stagione: 1,
+    episodio,
+    posizione: 0,
+    durata: 3600,
+    secondi_visti: 0,
+    visto_il: null,
+    abbinato_a_mano: true,
+  })
+  await mockSupabase(page, { user_streaming: [riga(ID['video-shogun-02'], 2), riga(ID['video-shogun-03'], 3)] })
+  await cercaTmdb(page, [], movieDetail(126308, 'Shōgun', { name: 'Shōgun' }))
+  await page.route('**/api/tmdb*', (route) => {
+    const path = new URL(route.request().url()).searchParams.get('path')
+    if (path !== '/tv/126308/season/1') return route.fallback()
+    return route.fulfill({
+      json: {
+        episodes: [1, 2, 3, 4].map((n) => ({ id: n, episode_number: n, name: `Episodio ${n}`, overview: `Trama dell’episodio ${n}` })),
+      },
+    })
+  })
+  const richieste: Record<string, unknown>[] = []
+  await page.route('**/api/riassunto', (route) => {
+    richieste.push(route.request().postDataJSON())
+    return route.fulfill({ json: { riassunto: 'Blackthorne è prigioniero a Osaka, e Toranaga lo tiene vicino.', aiCreditsLeft: 2 } })
+  })
+
+  await page.goto('/streaming')
+  await collega(page)
+  await page.goto(`/streaming/${ID['video-shogun-03']}`)
+  await expect(page.getByRole('heading', { name: 'Shōgun · S1E3' })).toBeVisible()
+  await page.getByRole('button', { name: '📺 Nelle puntate precedenti' }).click()
+  const riassunto = page.getByRole('region', { name: 'Nelle puntate precedenti' })
+  await expect(riassunto).toContainText('Blackthorne è prigioniero a Osaka')
+  // Solo gli episodi già visti: del terzo e del quarto Claude non sa niente.
+  expect(richieste).toHaveLength(1)
+  expect((richieste[0].episodi as { episodio: number }[]).map((e) => e.episodio)).toEqual([1, 2])
+  expect(richieste[0]).toMatchObject({ serie: 'Shōgun', stagione: 1, episodio: 3 })
+
+  // Riaprendolo non si spende un altro credito.
+  await page.reload()
+  await page.getByRole('button', { name: '📺 Nelle puntate precedenti' }).click()
+  await expect(page.getByRole('region', { name: 'Nelle puntate precedenti' })).toContainText('Blackthorne')
+  expect(richieste).toHaveLength(1)
 })

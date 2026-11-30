@@ -13,6 +13,7 @@ export const RICOSTRUIBILI = [
   'ciak:stagioni-tmdb:',
   'ciak:sigle-online:',
   'ciak:saga-order:',
+  'ciak:riassunto:',
   'ciak:drive-presenti',
   'ciak-premi-',
   'ciak-saga-dei-film',

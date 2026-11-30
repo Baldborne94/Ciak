@@ -185,7 +185,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   una ref scritta nello stile a ogni fotogramma, senza passare da React. Ogni
   piano ha `will-change: transform`, e gli scaffali sono disegnati al doppio e
   rimpiccioliti: senza il primo il browser li ridisegna a ogni passo (dieci
-  volte tanto, misurato), senza il secondo da vicino sfocano. Regista e
+  volte tanto, misurato), senza il secondo da vicino sfocano. Il doppio vale
+  solo sugli schermi a densità 1 (`nitidezzaPer`): telefoni e tablet hanno già
+  due o tre pixel per punto, e il doppio in più riempiva la memoria grafica
+  che su Android finisce prima. Regista e
   attori vengono dalla cache delle Statistiche (`titleFactsCache`,
   `usePersoneTitoli`). L'elenco è quello di `useElencoVideoteca`: un video
   nuovo non va aggiunto in due posti. L'**arredamento** viene dai gusti di
@@ -318,6 +321,19 @@ Due guardie automatiche, oltre ai test veri e propri:
     niente: un secondo flusso sarebbe una seconda conversione;
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
+  - **«Nelle puntate precedenti»** (`PuntatePrecedenti`,
+    `puntatePrecedenti.ts`, `api/riassunto.ts`): sotto un episodio (non il
+    primo) di una serie riconosciuta, a richiesta, Claude riassume la storia
+    fin qui dalle trame TMDB degli episodi **prima** di quello (la stagione e
+    le due prima, al più 40): di quelli dopo non sa niente, quindi non può
+    anticiparli, e anche il server scarta ciò che viene dopo. Costa un
+    credito AI la prima volta; poi si ricorda (`ciak:riassunto:`,
+    ricostruibile).
+  - hls.js si carica solo quando Jellyfin converte, e nella versione
+    **light** (`hls.js/light`, i tipi in `src/hls-light.d.ts`): Jellyfin
+    manda una lingua per flusso e niente sottotitoli dentro, che è ciò che la
+    light non sa fare. Chi chiede a Jellyfin lingue alternative o sottotitoli
+    nel flusso HLS torna alla versione intera.
 - **Cerca nei dialoghi** (`/streaming/dialoghi`, `DialoghiPage`,
   `dialoghi.ts`): un indice delle battute in IndexedDB
   (`indiceDialoghi.ts`, non localStorage: sono centinaia di righe a film).
@@ -440,9 +456,11 @@ Lo stesso vale per le pagine: stanno sotto le 600 righe
 (`src/lib/dimensioniPagine.test.ts`). Il lettore e la videoteca erano arrivati
 a 1222 e 1044; ora la logica sta in hook (`src/lib/use*.ts`: `useFileDelDisco`,
 `useSigleLettore`, `useElencoVideoteca`…), il calcolo puro in `src/lib` coi suoi
-test (`elencoVideoteca.ts`) e i pezzi d'interfaccia in `src/components/`. Le
-tre pagine ancora oltre il tetto sono eccezioni ferme alla lunghezza di oggi:
-possono solo scendere. Una pagina che cresce si divide, non si alza il tetto.
+test (`elencoVideoteca.ts`) e i pezzi d'interfaccia in `src/components/`.
+Così anche la Ricerca (814 righe: `useRicercaCatalogo`, `filtriRicerca.ts`) e
+il Diario (717: `useDiario`, `diaryTimeline.ts`), le ultime eccezioni: ora
+nessuna pagina ne ha, e `ECCEZIONI` resta vuota. Una pagina che cresce si
+divide, non si alza il tetto.
 
 ## Schema del database
 

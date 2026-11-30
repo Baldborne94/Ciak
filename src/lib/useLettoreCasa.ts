@@ -156,7 +156,8 @@ export function useSottotitoliCasa(fileId: string, info: InfoJellyfin | null) {
 // Il video convertito da Jellyfin (HLS) nel <video>: con hls.js dove il
 // browser non lo legge da sé (Firefox, Chrome sul computer), nativo dove sì.
 // hls.js si carica solo qui, quando serve: pesa, e quasi tutti i film partono
-// diretti.
+// diretti. La versione «light» (un terzo in meno): Jellyfin manda una lingua
+// per flusso e niente sottotitoli dentro, che è ciò che la light non fa.
 export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null, chiave: unknown, suErrore: (messaggio: string) => void) {
   const errore = useRef(suErrore)
   errore.current = suErrore
@@ -165,7 +166,7 @@ export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null
     if (!url || !video) return
     let chiuso = false
     let distruggi: (() => void) | null = null
-    void import('hls.js')
+    void import('hls.js/light')
       .then(({ default: Hls }) => {
         if (chiuso) return
         if (!Hls.isSupported()) {
