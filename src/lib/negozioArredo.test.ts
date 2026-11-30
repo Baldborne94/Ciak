@@ -122,6 +122,25 @@ describe('arredoPer', () => {
     expect(arredoPer({ custodie: [custodia('Mai vista'), vista], titoli: [], nickname: null }).consigliati.map((c) => c.titolo)).toEqual(['Già vista'])
   })
 
+  it('in stagione l’espositore ha i titoli della festa, prima quelli che ami; con meno di due, niente addobbi', () => {
+    const festa = [
+      custodia('Shining', { chiavi: ['movie-3'], generi: [27] }),
+      custodia('Zombi', { chiavi: ['movie-2'], generi: [27] }),
+      custodia('Mamma ho perso l’aereo', { chiavi: ['movie-20'], generi: [35], parole: ['christmas'] }),
+      custodia('Commedia', { chiavi: ['movie-21'], generi: [35] }),
+    ]
+    const halloween = arredoPer({ custodie: festa, titoli, nickname: null, giorno: '2026-10-31' })
+    expect(halloween.stagione?.id).toBe('halloween')
+    // Zombi è un preferito, Shining un voto: prima Zombi.
+    expect(halloween.consigliati.map((c) => c.titolo)).toEqual(['Zombi', 'Shining'])
+    // A Natale un film solo: l'espositore resta quello dei consigliati.
+    const natale = arredoPer({ custodie: festa, titoli, nickname: null, giorno: '2026-12-20' })
+    expect(natale.stagione).toBeNull()
+    expect(natale.consigliati.map((c) => c.titolo)).toEqual(['Zombi', 'Shining'])
+    // Fuori stagione, niente.
+    expect(arredoPer({ custodie: festa, titoli, nickname: null, giorno: '2026-06-01' }).stagione).toBeNull()
+  })
+
   it('il nome e il profilo cinefilo, come nel Profilo', () => {
     expect(arredo.proprietario).toBe('Baldborne')
     expect(arredo.persona?.label).toBe('Anima del Brivido')

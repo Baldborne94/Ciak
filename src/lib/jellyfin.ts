@@ -2,6 +2,7 @@ import { CARTELLA_CIAK, titoloVideo, type VideoFile } from './fileVideo'
 import { stagioneDaCartella } from './sottotitoli'
 import { italianoDaLingue, type EsameFile } from './esameFile'
 import { logFailure } from './logFailure'
+import { trickplayDa, type Trickplay } from './anteprime'
 
 // Il server di casa: Jellyfin, sul PC a cui è attaccato il disco coi film.
 // Ciak gli chiede l'elenco dei video e li riproduce da lì, come fa con la cartella:
@@ -385,6 +386,8 @@ export interface InfoJellyfin {
   video: { codec: string; profondita: number | null; bitrate: number | null } | null
   audio: TracciaAudioJellyfin[]
   sottotitoli: SottotitoloJellyfin[]
+  // Le miniature per la barra del tempo, se Jellyfin le ha preparate.
+  anteprime?: Trickplay | null
 }
 
 interface StreamGrezzo {
@@ -479,11 +482,17 @@ export async function infoVideoJellyfin(fileId: string): Promise<InfoJellyfin> {
   const config = leggiJellyfin()
   const id = idJellyfin(fileId)
   if (!config || !id) throw new ErroreJellyfin('Il server di casa non è collegato.')
-  const item = await richiesta<{ MediaSources?: SorgenteGrezza[] }>(`/Users/${config.userId}/Items/${id}`, {}, config)
+  // Il singolo elemento arriva con tutti i campi, anche le anteprime
+  // (`Trickplay`, per sorgente): non serve chiederle.
+  const item = await richiesta<{ MediaSources?: SorgenteGrezza[]; Trickplay?: Parameters<typeof trickplayDa>[0] }>(
+    `/Users/${config.userId}/Items/${id}`,
+    {},
+    config,
+  )
   // Di un film con più versioni (le parti di Memories), proprio quella scelta.
   const sorgente = item.MediaSources?.find((s) => s.Id.toLowerCase() === id.toLowerCase()) ?? item.MediaSources?.[0]
   if (!sorgente) throw new ErroreJellyfin('Il server non trova più questo video.')
-  const info = infoDaSorgente(sorgente)
+  const info = { ...infoDaSorgente(sorgente), anteprime: trickplayDa(item.Trickplay, sorgente.Id, config.url, conChiave(config.token)) }
   if (fileIllegibile(info)) {
     throw new ErroreJellyfin(
       `Jellyfin non riesce a leggere «${info.nome}»: il file è incompleto o rovinato, di solito un download non finito. ` +

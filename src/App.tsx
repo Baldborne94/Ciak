@@ -22,6 +22,8 @@ const StreamingPage = lazy(() => import('./pages/StreamingPage'))
 const StreamingPlayerPage = lazy(() => import('./pages/StreamingPlayerPage'))
 const NegozioPage = lazy(() => import('./pages/NegozioPage'))
 const SalutePage = lazy(() => import('./pages/SalutePage'))
+const DialoghiPage = lazy(() => import('./pages/DialoghiPage'))
+const AnnoVideotecaPage = lazy(() => import('./pages/AnnoVideotecaPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const UpcomingPage = lazy(() => import('./pages/UpcomingPage'))
 const DaRecuperare = lazy(() => import('./pages/DaRecuperare'))
@@ -151,6 +153,24 @@ export default function App() {
           element={
             <RequireAuth>
               <SalutePage />
+            </RequireAuth>
+          }
+        />
+        {/* Il tuo anno in videoteca: il riepilogo di ciò che si è guardato. */}
+        <Route
+          path="streaming/anno"
+          element={
+            <RequireAuth>
+              <AnnoVideotecaPage />
+            </RequireAuth>
+          }
+        />
+        {/* Cerca nei dialoghi: una battuta, e il film parte da lì (vedi DialoghiPage). */}
+        <Route
+          path="streaming/dialoghi"
+          element={
+            <RequireAuth>
+              <DialoghiPage />
             </RequireAuth>
           }
         />

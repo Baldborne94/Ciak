@@ -1,5 +1,6 @@
 import { ricordaVoto } from '../votiFreschi'
 import { PAROLE_SOTTOGENERI } from '../subgenres'
+import { PAROLE_STAGIONI } from '../stagioneCineteca'
 import { tmdbFetch } from './client'
 import { normalise, countryName, scegliTrailer, type RawMedia, type RawDetail, type RawEpisode, type RawProvider, type RawPerson } from './raw'
 import { patchReadableTitles, fallbackReadableTitle, isReadableTitle, readablePersonName } from './titles'
@@ -136,9 +137,9 @@ export async function fetchTitleFacts(type: TmdbType, id: number): Promise<Title
     episodes: raw.number_of_episodes ?? null,
     lingua: raw.original_language ?? null,
     studi: (raw.production_companies ?? []).map((c) => ({ nome: c.name, logo: c.logo_path ?? null })),
-    // Solo quelle che dicono un sottogenere: le altre occuperebbero spazio
-    // nella cache senza servire a niente.
-    parole: (raw.keywords?.keywords ?? raw.keywords?.results ?? []).map((k) => k.name.toLowerCase()).filter((k) => PAROLE_SOTTOGENERI.has(k)),
+    // Solo quelle che dicono un sottogenere o una festa (gli addobbi della
+    // Cineteca): le altre occuperebbero spazio nella cache senza servire.
+    parole: (raw.keywords?.keywords ?? raw.keywords?.results ?? []).map((k) => k.name.toLowerCase()).filter((k) => PAROLE_SOTTOGENERI.has(k) || PAROLE_STAGIONI.has(k)),
   }
 }
 

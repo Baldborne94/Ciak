@@ -6,6 +6,7 @@ import CopertinaCustodia from './CopertinaCustodia'
 import { arredaSala, disponiNegozio } from '../lib/negozio'
 import { custodia } from '../lib/negozioProva'
 import type { Arredo } from '../lib/negozioArredo'
+import { stagioneDi } from '../lib/stagioneCineteca'
 
 // L'arredamento nella sala: l'insegna col nome, l'espositore dei consigliati
 // (custodie vere, che si prendono), i quadri. E la copertina a mosaico dei
@@ -17,6 +18,7 @@ const arredo: Arredo = {
   tema: { tappeto: 'sigillo' },
   persona: { label: 'Anima del Brivido', tagline: 'Vivi per la tensione, il buio e i brividi.', emoji: '👻' },
   consigliati: [preferito, custodia('Zombi')],
+  stagione: null,
   novita: [],
   inCorso: [],
   quadri: [
@@ -51,6 +53,15 @@ describe('ArrediNegozio', () => {
     expect(espositore).toHaveTextContent('Vivi per la tensione, il buio e i brividi.')
     await userEvent.click(within(espositore).getByRole('button', { name: 'Shining (1980)' }))
     expect(onScegli).toHaveBeenCalledWith(preferito)
+  })
+
+  it('in stagione l’espositore all’ingresso è quello della festa, e i neon ne prendono i colori', () => {
+    const { container } = entra({ ...arredo, stagione: stagioneDi('2026-10-31') })
+    const espositore = screen.getByRole('region', { name: '🎃 Notte di Halloween' })
+    expect(espositore).toHaveTextContent('Dolcetto o scherzetto? Scegli tu')
+    expect(screen.queryByRole('region', { name: /I consigliati/ })).toBeNull()
+    const neon = [...container.querySelectorAll<HTMLElement>('[style*="box-shadow"]')].map((e) => e.style.background)
+    expect(neon).toContain('rgb(249, 115, 22)')
   })
 
   it('gli ultimi arrivi hanno il loro espositore, e le custodie si prendono', async () => {

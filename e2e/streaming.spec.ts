@@ -2565,3 +2565,85 @@ test('uno speciale prende il numero che gli dà TMDB, riconosciuto dal nome', as
     .toBe(36)
 })
 
+
+test('nel lettore: la modalità notte si accende e resta, e sopra la barra del tempo c’è il fotogramma del punto', async ({ page }) => {
+  await conVideoFermo(page)
+  await mockCartella(page)
+  await apriSongOfTheSea(page)
+
+  // Il file viene dal disco: il suono si può elaborare.
+  const notte = page.getByRole('button', { name: 'Modalità notte' })
+  await expect(notte).toBeEnabled()
+  await expect(notte).toHaveAttribute('aria-pressed', 'false')
+  await notte.click()
+  await expect(notte).toHaveAttribute('aria-pressed', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('ciak:modalita-notte'))).toBe('true')
+
+  // Un film di un'ora: a metà barra, il fotogramma della mezz'ora, da un
+  // secondo video piccolo sullo stesso file.
+  await page.evaluate(() => {
+    const v = document.querySelector('video') as HTMLVideoElement
+    Object.defineProperty(v, 'duration', { configurable: true, get: () => 3600 })
+    v.dispatchEvent(new Event('durationchange'))
+  })
+  const barra = page.getByRole('slider', { name: 'Avanzamento' })
+  await expect(barra).toBeEnabled()
+  await barra.hover()
+  await expect(page.getByRole('img', { name: 'Anteprima a 30:00' })).toBeVisible()
+  await expect(page.getByTestId('anteprima-video')).toHaveAttribute('src', /video-fermo/)
+  // Fuori dalla barra sparisce.
+  await page.getByRole('heading', { level: 1 }).hover()
+  await expect(page.getByRole('img', { name: /Anteprima/ })).toHaveCount(0)
+
+  // Riaprendo il lettore, la modalità notte è ancora accesa.
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Modalità notte' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('cerca nei dialoghi: un film guardato coi sottotitoli si ritrova da una battuta, e riparte da lì', async ({ page }) => {
+  await conVideoFermo(page)
+  await mockCartella(page, { sottotitoliNellaCartella: true })
+  await apriSongOfTheSea(page)
+  await expect(page.getByText(/Italiano · dalla cartella/)).toBeVisible()
+
+  // Dalla videoteca, nel menu delle cose rare.
+  await page.getByRole('link', { name: /Torna ai film/ }).click()
+  await page.getByRole('button', { name: /Altro/ }).click()
+  await expect(page.getByRole('link', { name: '📅 Il tuo anno in videoteca' })).toHaveAttribute('href', '/streaming/anno')
+  await page.getByRole('link', { name: '🔎 Cerca nei dialoghi' }).click()
+  await expect(page).toHaveURL(/\/streaming\/dialoghi$/)
+  await expect(page.getByText(/Un titolo nell’indice/)).toBeVisible()
+
+  await page.getByRole('searchbox', { name: 'Una battuta da cercare' }).fill('c’era UNA volta')
+  const battuta = page.getByRole('button', { name: /a 0:01: C'era una volta/ })
+  await expect(battuta).toBeVisible()
+  await battuta.click()
+  await expect(page).toHaveURL(alLettore('video-song-0001'))
+  // Parte dalla battuta (qualche secondo prima, non prima dell'inizio), non
+  // da dove ci si era fermati.
+  const salto = await page.evaluate(() => {
+    const v = document.querySelector('video') as HTMLVideoElement & { salto?: number }
+    Object.defineProperty(v, 'currentTime', { configurable: true, get: () => 0, set: (t: number) => (v.salto = t) })
+    v.dispatchEvent(new Event('loadedmetadata'))
+    return v.salto
+  })
+  expect(salto).toBe(1)
+})
+
+test('cerca nei dialoghi: i sottotitoli della cartella si leggono tutti in una volta', async ({ page }) => {
+  await mockCartella(page, { sottotitoliNellaCartella: true })
+  await page.goto('/streaming')
+  await collega(page)
+  await expect(page.getByTitle(/Song\.of\.the\.Sea\.2014/)).toBeVisible()
+
+  await page.goto('/streaming/dialoghi')
+  await expect(page.getByText('L’indice è ancora vuoto')).toBeVisible()
+  await page.getByRole('button', { name: '📂 Leggi i sottotitoli della cartella' }).click()
+  await expect(page.getByText('Letti i sottotitoli di 1 video.')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Una battuta da cercare' }).fill('una volta')
+  await expect(page.getByRole('button', { name: /a 0:01: C'era una volta/ })).toBeVisible()
+
+  // Una seconda lettura non rifà chi è già dentro.
+  await page.getByRole('button', { name: '📂 Leggi i sottotitoli della cartella' }).click()
+  await expect(page.getByText('Nella cartella non ci sono sottotitoli nuovi da leggere.')).toBeVisible()
+})

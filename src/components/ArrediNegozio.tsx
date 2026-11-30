@@ -12,8 +12,7 @@ import TabelloneNegozio from './TabelloneNegozio'
 // che arriva con --colour-projector e --colour-curtain). Cosa mettere lo
 // decide negozioArredo.ts; dove, arredaSala.
 
-const NEON_1 = 'rgb(var(--colour-projector))'
-const NEON_2 = 'rgb(var(--colour-curtain-light))'
+const NEON_TEMA: [string, string] = ['rgb(var(--colour-projector))', 'rgb(var(--colour-curtain-light))']
 const neon = (colore: string) => `0 0 6px ${colore}, 0 0 18px ${colore}, 0 0 42px ${colore}`
 
 export default function ArrediNegozio({
@@ -36,6 +35,8 @@ export default function ArrediNegozio({
   const testa = pianta.gondole[0]?.z1 ?? 0
   const ingressoX = pianta.corsie[0]?.x ?? 0
   const chi = arredo.proprietario
+  // In stagione i neon prendono i colori della festa (vedi stagioneCineteca).
+  const [NEON_1, NEON_2] = arredo.stagione?.neon ?? NEON_TEMA
   return (
     <>
       {/* Sotto l'insegna in fondo: di chi è il negozio, e che spettatore è. */}
@@ -136,8 +137,8 @@ export default function ArrediNegozio({
         <Espositore
           x={pianta.espositore.x}
           z={pianta.espositore.z}
-          titolo={chi ? `I consigliati di ${chi}` : 'I consigliati della cineteca'}
-          motto={arredo.persona?.tagline ?? null}
+          titolo={arredo.stagione?.titolo ?? (chi ? `I consigliati di ${chi}` : 'I consigliati della cineteca')}
+          motto={arredo.stagione?.motto ?? arredo.persona?.tagline ?? null}
           custodie={arredo.consigliati}
           onScegli={onScegli}
         />

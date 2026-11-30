@@ -6,6 +6,15 @@
 // arrivano, la rete (il server di casa) che cade.
 export type Problema = 'formato' | 'muto' | 'rete' | 'salto' | 'avvio'
 
+// Cosa dire per ogni problema di un file del disco, col rimedio.
+export const MESSAGGI: Record<Problema, string> = {
+  formato: 'Il browser non riesce a leggere questo file: potrebbe essere rovinato, o in un formato che non conosce. Convertilo in MP4 con prepara-ciak.',
+  muto: 'Il video parte ma senza audio: è in un formato (come il Dolby E-AC3) che il browser non legge. Convertilo con prepara-ciak, che rifà l’audio in AAC.',
+  rete: 'Il video si è interrotto più volte di fila. Riprova tra poco.',
+  avvio: 'Il film non parte: il browser forse non ne legge il formato. Convertilo in MP4 con prepara-ciak e riaprilo.',
+  salto: 'Il salto non è riuscito: riprova.',
+}
+
 // Riprese automatiche dopo un errore di rete, prima di dirlo.
 export const TENTATIVI_MAX = 3
 
