@@ -9,6 +9,7 @@ import {
 import type { Session, User } from '@supabase/auth-js'
 import { isSupabaseConfigured, supabase } from './supabase'
 import { leggiErroreAccesso, spiegaErroreAccesso } from './erroreAccesso'
+import { spiegaQui } from './erroreDiRete'
 
 interface AuthContextValue {
   user: User | null
@@ -83,17 +84,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       async signInWithPassword(email, password) {
         if (!supabase) return 'Supabase non è configurato.'
         const { error } = await supabase.auth.signInWithPassword({ email, password })
-        return error?.message ?? null
+        return error ? spiegaQui(error.message) : null
       },
       async signUp(email, password) {
         if (!supabase) return 'Supabase non è configurato.'
         const { error } = await supabase.auth.signUp({ email, password })
-        return error?.message ?? null
+        return error ? spiegaQui(error.message) : null
       },
       async cambiaPassword(password) {
         if (!supabase) return 'Supabase non è configurato.'
         const { error } = await supabase.auth.updateUser({ password })
-        return error?.message ?? null
+        return error ? spiegaQui(error.message) : null
       },
       async inviaReimpostazione(email) {
         if (!supabase) return 'Supabase non è configurato.'
@@ -101,7 +102,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // un percorso nuovo andrebbe aggiunto a mano fra i Redirect URLs, e
         // senza Supabase rimanderebbe comunque alla radice.
         const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
-        return error?.message ?? null
+        return error ? spiegaQui(error.message) : null
       },
       recuperoPassword,
       fineRecuperoPassword: () => setRecuperoPassword(false),

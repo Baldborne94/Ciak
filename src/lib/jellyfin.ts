@@ -19,6 +19,9 @@ import { capitoliDa, type Capitolo } from './capitoli'
 const PREFISSO_JELLYFIN = 'jf-'
 const CHIAVE = 'ciak:jellyfin'
 const CHIAVE_DISPOSITIVO = 'ciak:jellyfin-dispositivo'
+// Su questo dispositivo il server di casa è stato scollegato a mano: il
+// collegamento salvato nell'account non lo ricollega da solo.
+const CHIAVE_QUI_NO = 'ciak:jellyfin-qui-no'
 export const EVENTO_JELLYFIN = 'ciak:jellyfin-cambiato'
 
 export interface ConfigJellyfin {
@@ -72,7 +75,46 @@ export function scollegaJellyfin(): void {
   avvisa()
 }
 
+// Dimentica il collegamento solo qui, senza toglierlo dal server: lo stesso
+// accesso vale sugli altri dispositivi dell'account (vedi serverCasaAccount.ts).
+export function dimenticaJellyfin(): void {
+  try {
+    localStorage.removeItem(CHIAVE)
+  } catch {
+    /* storage negato: non c'era niente da togliere */
+  }
+  avvisa()
+}
+
+// Un collegamento arrivato da fuori (quello salvato nell'account), col suo id
+// di dispositivo: Jellyfin vede un dispositivo «Ciak» solo, comunque si entri.
+export function impostaJellyfin(config: ConfigJellyfin, dispositivo: string | null): void {
+  localStorage.setItem(CHIAVE, JSON.stringify(config))
+  if (dispositivo) localStorage.setItem(CHIAVE_DISPOSITIVO, dispositivo)
+  avvisa()
+}
+
+export function scollegatoQui(): boolean {
+  try {
+    return localStorage.getItem(CHIAVE_QUI_NO) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function segnaScollegatoQui(si: boolean): void {
+  try {
+    if (si) localStorage.setItem(CHIAVE_QUI_NO, '1')
+    else localStorage.removeItem(CHIAVE_QUI_NO)
+  } catch {
+    /* pazienza: al prossimo login si ricollega */
+  }
+}
+
 // Jellyfin vuole sapere chi gli parla: un dispositivo con un id che resta.
+export function idDispositivoJellyfin(): string {
+  return idDispositivo()
+}
 function idDispositivo(): string {
   try {
     let id = localStorage.getItem(CHIAVE_DISPOSITIVO)
@@ -147,8 +189,10 @@ async function richiesta<T>(percorso: string, init: RequestInit = {}, config = l
   return (await res.json()) as T
 }
 
-// Utente e password si scrivono una volta per dispositivo: a Ciak resta solo
-// il token che Jellyfin gli dà, che si toglie dal server quando si vuole.
+// Utente e password si scrivono una volta: a Ciak resta solo il token che
+// Jellyfin gli dà, che si toglie dal server quando si vuole. Chi lo chiama lo
+// salva anche nell'account (vedi serverCasaAccount.ts), e gli altri
+// dispositivi lo trovano lì.
 export async function collegaJellyfin(indirizzo: string, utente: string, password: string): Promise<ConfigJellyfin> {
   const url = normalizzaIndirizzo(indirizzo, typeof location !== 'undefined' && location.protocol === 'https:')
   let res: Response
@@ -170,6 +214,7 @@ export async function collegaJellyfin(indirizzo: string, utente: string, passwor
   const config: ConfigJellyfin = { url, token: dati.AccessToken, userId: dati.User.Id, utente: dati.User.Name ?? utente }
   try {
     localStorage.setItem(CHIAVE, JSON.stringify(config))
+    localStorage.removeItem(CHIAVE_QUI_NO)
   } catch {
     throw new ErroreJellyfin('Il browser non lascia salvare il collegamento (spazio pieno o navigazione privata).')
   }

@@ -35,7 +35,7 @@ export default function AzioniVideoteca({
   onScollegaCartella: () => void
   casaCollegata: boolean
   urlCasa: string | undefined
-  onScollegaCasa: () => void
+  onScollegaCasa: (ovunque?: boolean) => void
   // Mostra il modulo per collegare il server di casa; null se è già aperto.
   onServerCasa: (() => void) | null
   // Quante cose da sistemare si sanno senza leggere i file (vedi saluteVideoteca).
@@ -85,9 +85,19 @@ export default function AzioniVideoteca({
               </button>
             )}
             {casaCollegata && (
-              <button onClick={onScollegaCasa} className="btn-ghost" title={urlCasa}>
-                Scollega il server di casa
-              </button>
+              <>
+                <button onClick={() => onScollegaCasa(false)} className="btn-ghost" title={`${urlCasa ?? ''}: gli altri dispositivi restano collegati`}>
+                  Scollega il server da questo dispositivo
+                </button>
+                <button
+                  onClick={() => {
+                    if (window.confirm('Scollegare il server di casa da tutti i dispositivi? Per ricollegarlo serviranno di nuovo utente e password di Jellyfin.')) onScollegaCasa(true)
+                  }}
+                  className="btn-ghost"
+                >
+                  Scollega il server ovunque
+                </button>
+              </>
             )}
           </MenuAltro>
         </>

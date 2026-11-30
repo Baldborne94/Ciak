@@ -172,7 +172,8 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
   await expect(page.locator('[data-conto]')).toHaveText('3')
   await expect(page.locator('[data-lettore-dvd]')).toHaveAttribute('data-lettore-dvd', 'acceso')
   // Poi lo schermo si allarga, ed è il lettore: già a schermo intero, chiesto
-  // al clic sul disco (dopo sei secondi il browser non lo concederebbe più).
+  // entrando in sala, al buio (dopo cinque secondi dal clic il browser non lo
+  // concederebbe più; chiesto al clic, la sala si ridisegnava mentre ci si girava).
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`), { timeout: 12_000 })
   await expect(page.getByRole('heading', { name: 'Alien' })).toBeAttached()
   // Entrato al clic, ancora nella cineteca, e da lì fino al lettore.
@@ -433,8 +434,13 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   const cofanetto = page.getByRole('dialog', { name: 'Alien' })
   await expect(cofanetto.getByText('Cofanetto · 2 film · 1979–1986', { exact: false })).toBeVisible()
   await cofanetto.getByRole('button', { name: 'Apri la custodia' }).click()
-  // Il primo film non ancora visto ha il focus; Aliens si riprende da dove si era lasciato.
-  await expect(cofanetto.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeFocused()
+  // Il primo film non ancora visto ha il focus. Il primo clic su un disco lo
+  // sceglie e accanto dice di cosa parla; il secondo lo guarda, e Aliens si
+  // riprende da dove si era lasciato.
+  await expect(cofanetto.getByRole('button', { name: 'Scegli il disco «Alien»' })).toBeFocused()
+  await cofanetto.getByRole('button', { name: 'Scegli il disco «Aliens»' }).click()
+  await expect(cofanetto.getByRole('region', { name: 'Disco 2: Aliens' })).toBeVisible()
+  await expect(page).toHaveURL(/\/streaming\/cineteca/)
   await cofanetto.getByRole('button', { name: '▶ Riprendi «Aliens»' }).click()
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`), { timeout: 10_000 })
 })

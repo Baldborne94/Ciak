@@ -163,6 +163,24 @@ describe('filmDaCercare: i film dentro un pacchetto', () => {
   })
 })
 
+describe('filmDaCercare: le parti di un film nella sua cartella', () => {
+  // Memories (1995) è tre cortometraggi: «Memories (1995)/Memories (1995) - 01 -
+  // Magnetic Rose.mkv». Il « - 01 - » si leggeva come un episodio di un anime, e
+  // i file finivano sotto la serie «Memories» del 1998. È la convenzione delle
+  // versioni di Jellyfin: il nome della cartella, poi « - qualcosa».
+  it('«Memories (1995) - 01 - Magnetic Rose» nella sua cartella è il film', () => {
+    for (const parte of ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder']) {
+      expect(filmDaCercare(`Memories (1995) - ${parte}.mkv`, 'Memories (1995)')).toEqual({ titolo: 'Memories', anno: 1995 })
+    }
+  })
+  it('gli episodi restano episodi: senza l’anno nella cartella, o con S01E01', () => {
+    expect(filmDaCercare('Frieren - 05.mkv', 'Frieren')).toMatchObject({ titolo: 'Frieren', stagione: 1, episodio: 5 })
+    expect(filmDaCercare('Dark (2017) - S01E02 - Lies.mkv', 'Dark (2017)')).toMatchObject({ titolo: 'Dark', stagione: 1, episodio: 2 })
+    // Fuori dalla sua cartella il nome da solo non basta a dirlo.
+    expect(filmDaCercare('Memories (1995) - 01 - Magnetic Rose.mkv', 'Anime')).toMatchObject({ stagione: 1, episodio: 1 })
+  })
+})
+
 describe('filmDaCercare: l’anno davanti al titolo', () => {
   // I classici Disney scaricati come «1940 - Pinocchio.mp4»: si cercava
   // «1940 Pinocchio», e non si trovava niente.

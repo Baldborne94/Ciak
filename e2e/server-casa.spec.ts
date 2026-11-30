@@ -180,9 +180,79 @@ test('collegato il server di casa, la videoteca mostra i suoi film, MKV compresi
   await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
   // Le azioni rare stanno nel menu «⋯ Altro».
   await page.getByRole('button', { name: '⋯ Altro' }).click()
-  await page.getByRole('button', { name: 'Scollega il server di casa' }).click()
+  await page.getByRole('button', { name: 'Scollega il server da questo dispositivo' }).click()
   await expect(page.getByRole('button', { name: '🏠 Collega il server di casa' })).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('ciak:jellyfin'))).toBeNull()
+})
+
+test('il server di casa si collega una volta sola: va nell’account, e un dispositivo nuovo lo trova lì', async ({ page }) => {
+  // Prima stava solo nel browser: il PC del salotto appena installato chiedeva
+  // di nuovo utente e password.
+  const db = await mockSupabase(page)
+  const richieste = await mockJellyfin(page)
+  await collega(page)
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+  await expect.poll(() => db.tables.user_server_casa?.[0]).toMatchObject({ user_id: E2E_USER.id, url: SERVER, token: 'TOKEN-CASA', jellyfin_user_id: 'utente1' })
+  // Mai la password.
+  expect(JSON.stringify(db.tables.user_server_casa)).not.toContain('segreta')
+
+  // Un dispositivo nuovo: il browser non sa niente, l'account sì.
+  await page.evaluate(() => localStorage.removeItem('ciak:jellyfin'))
+  await page.reload()
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+  expect(richieste.accessi).toHaveLength(1)
+  await expect(page.getByRole('button', { name: '🏠 Collega il server di casa' })).toHaveCount(0)
+})
+
+test('scollegato da un dispositivo, lì non si ricollega da solo; «ovunque» lo toglie anche dall’account', async ({ page }) => {
+  const db = await mockSupabase(page, {
+    user_server_casa: [{ user_id: E2E_USER.id, url: SERVER, token: 'TOKEN-CASA', jellyfin_user_id: 'utente1', utente: 'ale', dispositivo: 'ciak-salotto' }],
+  })
+  await mockJellyfin(page)
+  await page.goto('/streaming')
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+  // Lo stesso dispositivo per Jellyfin, da qualunque parte si entri.
+  expect(await page.evaluate(() => localStorage.getItem('ciak:jellyfin-dispositivo'))).toBe('ciak-salotto')
+
+  await page.getByRole('button', { name: '⋯ Altro' }).click()
+  await page.getByRole('button', { name: 'Scollega il server da questo dispositivo' }).click()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '🏠 Collega il server di casa' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toHaveCount(0)
+  expect(db.tables.user_server_casa).toHaveLength(1)
+
+  // Ricollegato a mano, poi tolto ovunque: via dall'account.
+  await page.getByRole('button', { name: '🏠 Collega il server di casa' }).click()
+  await page.getByLabel('Indirizzo del server').fill(SERVER)
+  await page.getByLabel('Utente di Jellyfin').fill('ale')
+  await page.getByLabel('Password').fill('segreta')
+  await page.getByRole('form', { name: 'Collega il server di casa' }).getByRole('button', { name: /Collega il server di casa/ }).click()
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+  page.once('dialog', (d) => void d.accept())
+  await page.getByRole('button', { name: '⋯ Altro' }).click()
+  await page.getByRole('button', { name: 'Scollega il server ovunque' }).click()
+  await expect(page.getByRole('button', { name: '🏠 Collega il server di casa' })).toBeVisible()
+  await expect.poll(() => db.tables.user_server_casa?.length ?? 0).toBe(0)
+})
+
+test('se un altro dispositivo si è ricollegato, l’accesso vecchio si cambia da solo con quello nuovo dell’account', async ({ page }) => {
+  await mockSupabase(page, {
+    user_server_casa: [{ user_id: E2E_USER.id, url: SERVER, token: 'TOKEN-NUOVO', jellyfin_user_id: 'utente1', utente: 'ale', dispositivo: 'ciak-salotto' }],
+  })
+  await mockJellyfin(page)
+  // Jellyfin non riconosce più il token vecchio.
+  await page.route(`${SERVER}/Items**`, (route) =>
+    (route.request().headers()['authorization'] ?? '').includes('TOKEN-VECCHIO')
+      ? route.fulfill({ status: 401, headers: { 'Access-Control-Allow-Origin': '*' } })
+      : route.fallback(),
+  )
+  await page.addInitScript(
+    ([url]) => localStorage.setItem('ciak:jellyfin', JSON.stringify({ url, token: 'TOKEN-VECCHIO', userId: 'utente1', utente: 'ale' })),
+    [SERVER],
+  )
+  await page.goto('/streaming')
+  await expect(page.getByRole('button', { name: /Song of the Sea \(2014\)/ })).toBeVisible()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('ciak:jellyfin'))) ?? '{}')).toMatchObject({ token: 'TOKEN-NUOVO' })
 })
 
 test('un film a episodi che Jellyfin tiene come versioni (Memories) compare con tutte le sue parti', async ({ page }) => {

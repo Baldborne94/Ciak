@@ -1,9 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { collegaJellyfin } from '../lib/jellyfin'
+import { useAuth } from '../lib/auth'
+import { logFailure } from '../lib/logFailure'
+import { salvaNellAccount } from '../lib/serverCasaAccount'
 
 // Il collegamento al server di casa (Jellyfin sul PC col disco dei film).
-// Utente e password si scrivono una volta per dispositivo: Ciak tiene solo il
-// token che Jellyfin gli dà.
+// Utente e password si scrivono una volta sola: Ciak tiene solo il token che
+// Jellyfin gli dà, e lo salva anche nell'account, così gli altri dispositivi
+// si collegano da soli (vedi serverCasaAccount.ts).
 
 interface Props {
   onCollegato: () => void
@@ -16,13 +20,16 @@ export default function CollegaJellyfin({ onCollegato, onAnnulla }: Props) {
   const [password, setPassword] = useState('')
   const [errore, setErrore] = useState<string | null>(null)
   const [invio, setInvio] = useState(false)
+  const { user } = useAuth()
 
   async function invia(e: FormEvent) {
     e.preventDefault()
     setErrore(null)
     setInvio(true)
     try {
-      await collegaJellyfin(indirizzo, utente, password)
+      const config = await collegaJellyfin(indirizzo, utente, password)
+      // Nell'account in sottofondo: se non riesce, qui il collegamento vale lo stesso.
+      if (user) salvaNellAccount(user.id, config).catch(logFailure('Server di casa nell’account'))
       onCollegato()
     } catch (err) {
       setErrore(err instanceof Error ? err.message : 'Collegamento non riuscito.')

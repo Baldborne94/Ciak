@@ -123,6 +123,13 @@ Due guardie automatiche, oltre ai test veri e propri:
     (l'originale resta). I «visto» si rileggono anche con la cartella da
     riaprire: sul tablet il permesso si ridà solo quando servono episodi nuovi;
   - il **server di casa** (Jellyfin, `src/lib/jellyfin.ts`), id `jf-<id>`.
+    Si collega **una volta per account**, non per dispositivo: indirizzo e
+    token stanno anche in `user_server_casa` (`serverCasaAccount.ts`, fuori
+    dal backup: è un accesso), e `RicordaServerCasa` nel Layout lo dà a ogni
+    dispositivo dopo il login. Tutti usano lo stesso id di dispositivo; se
+    Jellyfin rifiuta il token, si prende quello più nuovo dell'account. «Da
+    questo dispositivo» lo dimentica lì (e lì non torna da solo), «ovunque»
+    lo toglie da Jellyfin e dall'account.
     Anche i suoi video si salvano in Ciak (`copiaDaCasa.ts`): il file com'è
     se il browser lo legge, altrimenti un MP4 che Jellyfin converte mentre lo
     manda, nella lingua scelta. Salvato prima di aprirlo, il lettore usa la
@@ -155,7 +162,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   seguiti da « - qualcosa», e nell'elenco ne dà uno solo: Ciak chiede
   `MediaSourceCount` e, per chi ne ha più d'una, le versioni
   (`espandiVersioni`), un video per ognuna; il lettore apre la sorgente con
-  quell'id, non la prima.
+  quell'id, non la prima. Anche nella cartella collegata vale la stessa
+  regola: «Memories (1995)/Memories (1995) - 01 - Magnetic Rose.mkv» è il
+  film in parti, non l'episodio 1 di un anime (`parteDelFilm` in
+  `sottotitoli.ts`; ci vuole l'anno nella cartella).
 - Chi cambia **come si leggono i nomi dei file** (`sottotitoli.ts`:
   `filmDaCercare`, `stagioneDaCartella`; `videoteca.ts`: le chiavi delle
   serie) alza anche `VERSIONE_RICONOSCIMENTO` (`riconoscimento.ts`): è ciò che
@@ -169,7 +179,12 @@ Due guardie automatiche, oltre ai test veri e propri:
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
   Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia
   arriva in mano dallo scaffale (`.custodia-presa`), si apre, e il disco fa
-  partire il lettore; la si può girare, e sul retro, come su un Blu-ray, ci
+  partire il lettore; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
+  poi la fa tornare indietro (`.custodia-riposta`), senza farla sparire di
+  colpo. In un cofanetto il primo clic su un disco lo **sceglie**: accanto
+  (`DiscoScelto`) e sul retro ci sono trama, slogan, crediti e trailer di quel
+  film (`useRetroDi` con `Disco.chiave`), e il secondo clic lo guarda. La si
+  può girare, e sul retro, come su un Blu-ray, ci
   sono trama, slogan, un fotogramma, durata e crediti (`RetroCustodia`,
   `useRetroCustodia`: chiesti a TMDB con `getRetroCustodia` solo quando la si
   gira, una richiesta leggera; di un cofanetto, i suoi dischi). Sulla
@@ -232,8 +247,22 @@ Due guardie automatiche, oltre ai test veri e propri:
   posto con le luci che si abbassano, il disco va
   nel lettore DVD sotto lo schermo, tende, conto alla rovescia, schermo che si
   allarga), poi il lettore vero, già a schermo intero: lo schermo intero si
-  chiede al clic sul disco, perché dopo sei secondi il browser non lo concede
-  più senza un gesto. Le animazioni CSS del lettore DVD (`index.css`) durano
+  chiede entrando in sala, al buio (`inSala`): ancora entro i cinque secondi
+  dal clic in cui il browser lo concede, e senza che la pagina cambi misura
+  mentre ci si gira (chiesto al clic, tutta la sala si ridisegnava a metà del
+  movimento). Il buio parte dal velo della custodia (60%), non da zero, e la
+  luce in sala torna con un attimo di ritardo, perché il primo fotogramma in
+  sala è il più pesante; i viaggi contano il tempo con `orologioViaggio`, che
+  rallenta su un fotogramma lento invece di saltare avanti. Il disco gira in
+  un involucro suo: la rotazione sul pulsante si mangiava il sollevamento.
+  La sala si **accende una volta sola**: finché elenco, catalogo (generi e
+  saghe), arredo e le locandine dell'ingresso non sono pronti
+  (`prontezzaCineteca.ts`, `usePrecaricaImmagini`) si vede l'ingresso
+  (`IngressoCineteca`) coi passi che mancano, al più per `ATTESA_MASSIMA`;
+  prima la sala si montava a pezzi, con le custodie che cambiavano scaffale.
+  `Negozio3D` è memorizzato (le sue funzioni vanno passate stabili): la pagina
+  si aggiorna spesso, e ridisegnare centinaia di custodie la faceva scattare.
+  Le animazioni CSS del lettore DVD (`index.css`) durano
   quanto la sua fase nel copione. Chi ha chiesto meno animazioni va dritto al
   film. Come ci si entra e ci si torna sta in `viaggioCineteca.ts`: la
   videoteca ha due viste, «☰ Elenco | 🎞️ Cineteca» (`VistaVideoteca`), e si
@@ -252,7 +281,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   l'elenco intero (prima, «non c'è» sarebbe «non ancora»), toglie scheda e
   ricerca se lo nascondono, porta davanti al modulo (`moduloCon`) e mette la
   custodia in mano. «🗺️ Pianta» apre la sala vista dall'alto
-  (`PiantaDallAlto`, HTML posizionato: i reparti sono pulsanti) con dove si è,
+  (`PiantaDallAlto`, HTML posizionato) con dove si è: sulla mappa solo un
+  numero per modulo, accanto l'indice dei reparti per corsia coi numeri dei
+  moduli (i nomi scritti sulla mappa, con una videoteca vera, finivano uno
+  sopra l'altro); reparti e numeri sono pulsanti. Dove si è viene
   letto con una destinazione che lascia dove si è (la posa vive in una ref).
   Una custodia sa la sua saga di TMDB (`Custodia.saga`, anche un film solo,
   da `info.saghe`): aprendola, `useFilmMancantiSaga` chiede la saga e i film

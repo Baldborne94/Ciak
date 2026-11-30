@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { ALTEZZA_MODULO, MISURE, intervallo, type Custodia, type Pianta } from '../lib/negozio'
 import { useCamminata, type Destinazione } from '../lib/useCamminata'
 import { piano } from './salaNegozio'
@@ -28,7 +28,12 @@ const PARETE = 'linear-gradient(#33223f 0 34%, rgb(var(--colour-projector) / 0.8
 // browser a ridisegnare la parete a ogni passo.
 const PARETE_IN_OMBRA = 'linear-gradient(#291b33 0 34%, rgb(var(--colour-projector) / 0.65) 34% 38%, #1c1426 38% 100%)'
 
-export default function Negozio3D({
+// Memorizzata: la pagina intorno si aggiorna spesso (le stagioni delle serie
+// arrivano una alla volta, i registi dal catalogo…), e ridisegnare centinaia di
+// custodie per niente faceva scattare la sala proprio all'apertura.
+export default memo(Negozio3D)
+
+function Negozio3D({
   pianta,
   ingresso,
   destinazione,
