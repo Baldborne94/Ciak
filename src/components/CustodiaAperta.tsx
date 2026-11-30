@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
 import Modal from './Modal'
 import CopertinaCustodia from './CopertinaCustodia'
+import RetroCustodia from './RetroCustodia'
+import { useRetroCustodia } from '../lib/useRetroCustodia'
 import SottogenereCustodia from './SottogenereCustodia'
 import { posterUrl } from '../lib/tmdb'
 import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
 
-// La custodia presa dallo scaffale: la si apre, dentro c'è il disco, e
-// cliccando il disco parte il film. Un cofanetto ha un disco per film. Il
-// disco gira un attimo prima di partire, come nel lettore; chi ha chiesto meno
-// animazioni parte subito.
+// La custodia presa dallo scaffale: arriva in mano, la si apre, dentro c'è il
+// disco, e cliccando il disco parte il film. La si può anche girare: sul retro,
+// come su un Blu-ray, di cosa parla (vedi RetroCustodia). Un cofanetto ha un
+// disco per film. Il disco gira un attimo prima di partire, come nel lettore;
+// chi ha chiesto meno animazioni parte subito.
 
 const L = 180
 const A = 256
 const ATTESA_DISCO = 650
+// Lo spessore della custodia: il retro sta dietro la copertina di tanto.
+const SPESSORE = 12
 
 function menoMovimento(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -35,6 +40,11 @@ export default function CustodiaAperta({
   onSottogenere?: (sottogenere: string | null) => Promise<void>
 }) {
   const [aperta, setAperta] = useState(false)
+  const [girata, setGirata] = useState(false)
+  // Il retro si scrive la prima volta che lo si gira, e poi resta (rigirando
+  // non deve sparire a metà giro).
+  const [retroVisto, setRetroVisto] = useState(false)
+  const retro = useRetroCustodia(c, girata)
   // Il disco che sta entrando nel lettore.
   const [parte, setParte] = useState<string | null>(null)
   const timer = useRef<number | null>(null)
@@ -72,77 +82,104 @@ export default function CustodiaAperta({
     <Modal title={c.titolo} onClose={onChiudi} largo>
       <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
         <div className="shrink-0" style={{ width: 2 * L, height: A + 16, perspective: 1200 }}>
-          <div
-            className="relative transition-transform duration-700 ease-out motion-reduce:transition-none"
-            style={{ width: L, height: A, transformStyle: 'preserve-3d', transform: `translateX(${aperta ? L : L / 2}px)` }}
-          >
-            {/* Dentro: la vaschetta coi dischi. */}
+          {/* Arriva in mano dallo scaffale (vedi .custodia-presa in index.css). */}
+          <div className="custodia-presa">
             <div
-              className={`absolute inset-0 flex rounded-r-md border border-zinc-700 bg-gradient-to-br from-zinc-900 to-black shadow-2xl ${
-                c.dischi.length === 1 ? 'items-center justify-center' : 'flex-wrap content-start justify-center gap-2 overflow-y-auto p-2'
-              }`}
+              className="relative transition-transform duration-700 ease-in-out motion-reduce:transition-none"
+              style={{
+                width: L,
+                height: A,
+                transformStyle: 'preserve-3d',
+                // Girata, la si avvicina un po': il retro è scritto piccolo.
+                transform: `translateX(${aperta ? L : L / 2}px) rotateY(${girata ? 180 : 0}deg) scale(${girata ? 1.25 : 1})`,
+              }}
             >
-              {c.dischi.map((d) => (
-                <button
-                  key={d.videoId}
-                  ref={d.videoId === c.disco.videoId ? disco : undefined}
-                  type="button"
-                  aria-label={etichettaDisco(d)}
-                  title={cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : 'Metti il disco nel lettore'}
-                  data-da-vedere={stagioni && d.videoId === c.disco.videoId ? '' : undefined}
-                  disabled={!aperta}
-                  onClick={() => avvia(d)}
-                  className={`relative shrink-0 rounded-full outline-none ring-projector ring-offset-2 ring-offset-black transition duration-500 focus-visible:ring-4 motion-reduce:transition-none ${
-                    parte === d.videoId ? 'z-10 -translate-y-6 scale-110 animate-spin' : 'hover:scale-105'
-                  } ${stagioni && d.videoId === c.disco.videoId ? 'ring-2' : ''}`}
-                  style={{
-                    width: misura,
-                    height: misura,
-                    background: `conic-gradient(from 30deg, #d4d4d8, #a5b4fc, #f9a8d4, #fde68a, #a7f3d0, #d4d4d8)`,
-                    boxShadow: '0 6px 18px rgba(0,0,0,0.7)',
-                    animationDuration: '0.6s',
-                  }}
-                >
-                  {/* La serigrafia del disco: la locandina, col buco in mezzo. */}
-                  <span className="absolute inset-[6%] overflow-hidden rounded-full opacity-90">
-                    {cofanetto ? <Immagine url={posterUrl(d.poster, 'w185')} titolo={d.titolo} /> : copertina}
-                  </span>
-                  <span className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle,transparent_30%,rgba(0,0,0,0.25)_31%,transparent_60%)]" />
-                  <span className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-zinc-300/80 bg-zinc-900" />
-                  {d.episodio && <span className="absolute inset-x-0 bottom-5 text-center text-xs font-bold text-white drop-shadow-[0_1px_2px_black]">{d.episodio}</span>}
-                  {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
-                  {stagioni && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
-                </button>
-              ))}
-            </div>
-            {/* Il coperchio: davanti la copertina, dietro il foglietto. Si apre
-                verso chi guarda, sul cardine a sinistra. */}
-            <div
-              className="absolute inset-0 transition-transform duration-700 ease-in-out motion-reduce:transition-none"
-              style={{ transformStyle: 'preserve-3d', transformOrigin: 'left center', transform: `rotateY(${aperta ? -178 : 0}deg)` }}
-            >
-              <button
-                type="button"
-                aria-label="Apri la custodia"
-                disabled={aperta}
-                onClick={() => setAperta(true)}
-                className="absolute inset-0 overflow-hidden rounded-r-md border-l-[10px] border-zinc-900 bg-zinc-900 shadow-2xl outline-none ring-projector focus-visible:ring-4"
-                style={{ backfaceVisibility: 'hidden' }}
-              >
-                {copertina}
-                {/* La plastica lucida sopra la copertina. */}
-                <span className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent" />
-              </button>
+              {/* Il dorso, sul cardine, girato verso fuori: col titolo, come sullo scaffale di casa. */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 flex flex-col justify-between rounded-l-md border border-zinc-700 bg-zinc-100 p-4 text-zinc-900"
-                style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+                className="absolute inset-y-0 left-0 flex items-center justify-center overflow-hidden bg-sky-800 text-[9px] font-bold uppercase tracking-widest text-white"
+                style={{ width: SPESSORE, transformOrigin: 'left center', transform: `translateZ(-${SPESSORE}px) rotateY(-90deg)`, writingMode: 'vertical-rl' }}
               >
-                <div>
-                  <p className="font-display text-xl leading-tight">{c.titolo}</p>
-                  {c.anno && <p className="text-sm text-zinc-600">{c.anno.slice(0, 4)}</p>}
+                <span className="truncate">{c.titolo}</span>
+              </div>
+              {/* Il retro: dietro la vaschetta, girato verso il fondo. */}
+              <section
+                aria-label="Retro della custodia"
+                aria-hidden={!girata}
+                className="absolute inset-0"
+                style={{ transform: `translateZ(-${SPESSORE}px) rotateY(180deg)`, backfaceVisibility: 'hidden' }}
+              >
+                {retroVisto && <RetroCustodia custodia={c} generi={generi} retro={retro} />}
+              </section>
+              {/* Dentro: la vaschetta coi dischi. */}
+              <div
+                style={{ backfaceVisibility: 'hidden' }}
+                className={`absolute inset-0 flex rounded-r-md border border-zinc-700 bg-gradient-to-br from-zinc-900 to-black shadow-2xl ${
+                  c.dischi.length === 1 ? 'items-center justify-center' : 'flex-wrap content-start justify-center gap-2 overflow-y-auto p-2'
+                }`}
+              >
+                {c.dischi.map((d) => (
+                  <button
+                    key={d.videoId}
+                    ref={d.videoId === c.disco.videoId ? disco : undefined}
+                    type="button"
+                    aria-label={etichettaDisco(d)}
+                    title={cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : 'Metti il disco nel lettore'}
+                    data-da-vedere={stagioni && d.videoId === c.disco.videoId ? '' : undefined}
+                    disabled={!aperta}
+                    onClick={() => avvia(d)}
+                    className={`relative shrink-0 rounded-full outline-none ring-projector ring-offset-2 ring-offset-black transition duration-500 focus-visible:ring-4 motion-reduce:transition-none ${
+                      parte === d.videoId ? 'z-10 -translate-y-6 scale-110 animate-spin' : 'hover:scale-105'
+                    } ${stagioni && d.videoId === c.disco.videoId ? 'ring-2' : ''}`}
+                    style={{
+                      width: misura,
+                      height: misura,
+                      background: `conic-gradient(from 30deg, #d4d4d8, #a5b4fc, #f9a8d4, #fde68a, #a7f3d0, #d4d4d8)`,
+                      boxShadow: '0 6px 18px rgba(0,0,0,0.7)',
+                      animationDuration: '0.6s',
+                    }}
+                  >
+                    {/* La serigrafia del disco: la locandina, col buco in mezzo. */}
+                    <span className="absolute inset-[6%] overflow-hidden rounded-full opacity-90">
+                      {cofanetto ? <Immagine url={posterUrl(d.poster, 'w185')} titolo={d.titolo} /> : copertina}
+                    </span>
+                    <span className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle,transparent_30%,rgba(0,0,0,0.25)_31%,transparent_60%)]" />
+                    <span className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-zinc-300/80 bg-zinc-900" />
+                    {d.episodio && <span className="absolute inset-x-0 bottom-5 text-center text-xs font-bold text-white drop-shadow-[0_1px_2px_black]">{d.episodio}</span>}
+                    {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
+                    {stagioni && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
+                  </button>
+                ))}
+              </div>
+              {/* Il coperchio: davanti la copertina, dietro il foglietto. Si apre
+                  verso chi guarda, sul cardine a sinistra. */}
+              <div
+                className="absolute inset-0 transition-transform duration-700 ease-in-out motion-reduce:transition-none"
+                style={{ transformStyle: 'preserve-3d', transformOrigin: 'left center', transform: `rotateY(${aperta ? -178 : 0}deg)` }}
+              >
+                <button
+                  type="button"
+                  aria-label="Apri la custodia"
+                  disabled={aperta || girata}
+                  onClick={() => setAperta(true)}
+                  className="absolute inset-0 overflow-hidden rounded-r-md border-l-[10px] border-zinc-900 bg-zinc-900 shadow-2xl outline-none ring-projector focus-visible:ring-4"
+                  style={{ backfaceVisibility: 'hidden' }}
+                >
+                  {copertina}
+                  {/* La plastica lucida sopra la copertina. */}
+                  <span className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-transparent" />
+                </button>
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 flex flex-col justify-between rounded-l-md border border-zinc-700 bg-zinc-100 p-4 text-zinc-900"
+                  style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
+                >
+                  <div>
+                    <p className="font-display text-xl leading-tight">{c.titolo}</p>
+                    {c.anno && <p className="text-sm text-zinc-600">{c.anno.slice(0, 4)}</p>}
+                  </div>
+                  <p className="text-[10px] uppercase tracking-widest text-zinc-500">Cineteca · collezione privata</p>
                 </div>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-500">Cineteca · collezione privata</p>
               </div>
             </div>
           </div>
@@ -192,7 +229,9 @@ export default function CustodiaAperta({
           <p role="status" className="text-zinc-500">
             {parte
               ? 'Il disco va in sala…'
-              : !aperta
+              : girata
+                ? 'Sul retro: di cosa parla.'
+                : !aperta
                 ? 'Clicca la custodia per aprirla.'
                 : cofanetto
                   ? 'Clicca il disco del film da guardare.'
@@ -200,9 +239,25 @@ export default function CustodiaAperta({
                     ? 'Clicca il disco della stagione da guardare.'
                     : 'Clicca il disco per guardarlo.'}
           </p>
-          <button type="button" onClick={onChiudi} className="btn-ghost">
-            Rimetti sullo scaffale
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {/* Aperta, prima si richiude: il retro è dietro la copertina. */}
+            <button
+              type="button"
+              aria-pressed={girata}
+              disabled={parte !== null}
+              onClick={() => {
+                setAperta(false)
+                setRetroVisto(true)
+                setGirata((g) => !g)
+              }}
+              className="btn-ghost"
+            >
+              {girata ? '↺ Torna alla copertina' : '↻ Gira la custodia'}
+            </button>
+            <button type="button" onClick={onChiudi} className="btn-ghost">
+              Rimetti sullo scaffale
+            </button>
+          </div>
         </div>
       </div>
     </Modal>

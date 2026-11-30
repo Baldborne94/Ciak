@@ -97,7 +97,8 @@ export default function ArrediNegozio({
         </div>
       )}
 
-      {/* I quadri: i film preferiti, incorniciati, con la targhetta. */}
+      {/* I quadri: i film preferiti, incorniciati. Senza targhetta: la
+          locandina dice già il titolo, e scritto sotto si ripeteva tagliato. */}
       {(pianta.quadri ?? []).map((posto, i) => {
         const q = arredo.quadri[i]
         if (!q) return null
@@ -112,8 +113,8 @@ export default function ArrediNegozio({
               // Sulle pareti di lato si gira verso la sala; su quelle di fronte
               // guarda lungo z (quella dell'ingresso verso il fondo).
               ...(posto.verso === 0
-                ? piano(posto.x, posto.altezza, posto.z + (posto.z > 0 ? -3 : 3), l + 24, a + 60, { y: posto.z > 0 ? 180 : 0 })
-                : piano(posto.x + posto.verso * 3, posto.altezza, posto.z, l + 24, a + (posto.grande ? 60 : 24), { y: posto.verso * 90 })),
+                ? piano(posto.x, posto.altezza, posto.z + (posto.z > 0 ? -3 : 3), l + 24, a + 24, { y: posto.z > 0 ? 180 : 0 })
+                : piano(posto.x + posto.verso * 3, posto.altezza, posto.z, l + 24, a + 24, { y: posto.verso * 90 })),
               backfaceVisibility: 'hidden',
             }}
           >
@@ -124,11 +125,6 @@ export default function ArrediNegozio({
               className="object-cover"
               style={{ width: l + 24, height: a + 24, border: '12px solid #b8860b', boxShadow: `0 0 0 3px #3f2d0a, 0 0 40px ${NEON_1}` }}
             />
-            {posto.grande && (
-              <figcaption className="mt-2 max-w-full truncate rounded bg-[#b8860b] px-3 font-display text-[#2a1d05]" style={{ fontSize: 20, lineHeight: '30px' }}>
-                {q.titolo}
-              </figcaption>
-            )}
           </figure>
         )
       })}

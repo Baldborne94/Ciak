@@ -202,7 +202,7 @@ describe('la facciata di tmdb', () => {
       'getAnime',
       'getCartoons', 'getCollection', 'getCompany', 'getDetail', 'getFilmPerId', 'getGenres', 'getImmaginiTitolo', 'getListaTmdb', 'getListeConTitolo',
       'getPersonDetail', 'getPervertitoAnime', 'getRecensioni', 'getRecentReleases',
-      'getRecommendations', 'getRelatedCollections', 'getReleaseYears',
+      'getRecommendations', 'getRelatedCollections', 'getReleaseYears', 'getRetroCustodia',
       'getSagaContinuations', 'getSearchTitles', 'getSeason', 'getSeasonEpisodeNames', 'getTitleDetails', 'getTitleGenres', 'getTitleSagas', 'getTrending', 'getUpcoming',
       'isReadableTitle', 'logoUrl', 'parametriMigliori', 'posterUrl', 'profileUrl',
       'resolveKeywordIds', 'resolvePeople', 'resolveSagaIds', 'resolveSagas',

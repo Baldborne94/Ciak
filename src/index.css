@@ -205,3 +205,15 @@
 @media (prefers-reduced-motion: reduce) {
   .cinema-cassetto, .cinema-disco, .cinema-ombra, .cinema-spia { animation: none; }
 }
+
+/* La custodia presa dallo scaffale: arriva in mano da lontano, girata di
+   tre quarti come la si sfila, e si raddrizza davanti agli occhi. */
+@keyframes custodia-presa {
+  from { opacity: 0; transform: translate3d(-40px, 60px, -260px) rotateY(-50deg) rotateX(12deg); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; }
+}
+.custodia-presa { animation: custodia-presa 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-style: preserve-3d; }
+@media (prefers-reduced-motion: reduce) {
+  .custodia-presa { animation: none; }
+}

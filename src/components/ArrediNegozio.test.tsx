@@ -95,6 +95,8 @@ describe('ArrediNegozio', () => {
     expect(container).toHaveTextContent('Benvenuto, Baldborne')
     const quadri = [...container.querySelectorAll('figure img')].map((i) => i.getAttribute('src'))
     expect(quadri).toEqual([expect.stringContaining('/alien.jpg'), expect.stringContaining('/cosa.jpg')])
+    // Solo la locandina: il titolo ce l'ha già, una targhetta sotto lo ripeteva.
+    for (const quadro of container.querySelectorAll('figure')) expect(quadro).toHaveTextContent(/^$/)
   })
 
   it('a chi vive di brividi il sigillo all’ingresso; niente oggetti sparsi per la sala', () => {

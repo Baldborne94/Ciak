@@ -4,6 +4,13 @@ import userEvent from '@testing-library/user-event'
 import CustodiaAperta from './CustodiaAperta'
 import type { Custodia, Disco } from '../lib/negozio'
 import { custodia as custodiaDiProva } from '../lib/negozioProva'
+import { getRetroCustodia } from '../lib/tmdb'
+
+// Il retro si chiede al catalogo: qui una risposta finta, il resto di tmdb vero.
+vi.mock('../lib/tmdb', async (originale) => ({
+  ...(await originale<typeof import('../lib/tmdb')>()),
+  getRetroCustodia: vi.fn(async () => ({ trama: 'Nello spazio nessuno può sentirti urlare.', slogan: 'Il nono passeggero', immagine: '/nostromo.jpg', durata: 117 })),
+}))
 
 // La custodia presa dallo scaffale: prima si apre, poi si clicca il disco. Il
 // disco non deve partire da una custodia chiusa, né due volte.
@@ -179,5 +186,48 @@ describe('CustodiaAperta', () => {
     expect(onChiudi).toHaveBeenCalledTimes(1)
     await userEvent.keyboard('{Escape}')
     expect(onChiudi).toHaveBeenCalledTimes(2)
+  })
+
+  it('si gira: sul retro, come su un Blu-ray, la trama, lo slogan, un fotogramma, durata e generi', async () => {
+    prendi(custodia({ chiavi: ['movie-348'], registi: ['Ridley Scott'] }))
+    // Finché non la si gira il retro è nascosto anche a chi legge lo schermo.
+    const retro = document.querySelector('section[aria-label="Retro della custodia"]') as HTMLElement
+    expect(retro).toHaveAttribute('aria-hidden', 'true')
+    // Prima di girarla il catalogo non si disturba.
+    expect(getRetroCustodia).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    expect(getRetroCustodia).toHaveBeenCalledWith('movie', 348)
+    await waitFor(() => expect(retro).toHaveTextContent('Nello spazio nessuno può sentirti urlare.'))
+    expect(retro).not.toHaveAttribute('aria-hidden', 'true')
+    expect(retro).toHaveTextContent('Il nono passeggero')
+    expect(retro).toHaveTextContent('117 min')
+    expect(retro).toHaveTextContent('Regia di Ridley Scott')
+    expect(retro).toHaveTextContent('Horror')
+    expect(retro.querySelector('img')?.getAttribute('src')).toContain('/nostromo.jpg')
+    expect(screen.getByRole('status')).toHaveTextContent('Sul retro: di cosa parla.')
+    // Girata non si apre: la copertina è dall'altra parte.
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: '↺ Torna alla copertina' }))
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
+  })
+
+  it('aperta, girandola prima si richiude', async () => {
+    prendi()
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeDisabled()
+  })
+
+  it('il retro di un cofanetto elenca i dischi, senza chiedere niente al catalogo', async () => {
+    vi.mocked(getRetroCustodia).mockClear()
+    const dischi = ['Alien', 'Aliens'].map((t, i) => custodiaDiProva(t, { anno: String(1979 + 7 * i) }).disco)
+    prendi(custodia({ tipo: 'cofanetto', dischi, disco: dischi[0], chiavi: ['movie-348', 'movie-679'] }))
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    const retro = screen.getByRole('region', { name: 'Retro della custodia' })
+    expect(retro).toHaveTextContent('Disco 1 · Alien (1979)')
+    expect(retro).toHaveTextContent('Disco 2 · Aliens (1986)')
+    expect(retro).toHaveTextContent('2 film')
+    expect(getRetroCustodia).not.toHaveBeenCalled()
   })
 })

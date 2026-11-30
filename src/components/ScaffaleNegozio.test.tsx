@@ -8,13 +8,14 @@ import { custodia } from '../lib/negozioProva'
 const dischi = (n: number) => Array.from({ length: n }, (_, i) => custodia(`S${i + 1}`).disco)
 
 describe('CopertinaSulloScaffale', () => {
-  it('una serie con più stagioni dice quante sono; con una sola, solo «Serie»', () => {
+  it('una serie con più stagioni dice quante sono, nell’angolo; «Serie» non lo scrive, lo dice la corsia', () => {
     const { unmount } = render(<CopertinaSulloScaffale custodia={custodia('The Last Kingdom', { tipo: 'serie', dischi: dischi(3) })} onScegli={() => {}} />)
-    expect(screen.getByRole('button')).toHaveTextContent('Serie · 3 stagioni')
+    expect(screen.getByRole('button')).toHaveTextContent('3 stagioni')
+    expect(screen.getByRole('button')).not.toHaveTextContent(/serie/i)
     unmount()
+    // Una stagione sola: niente da scrivere sulla copertina.
     render(<CopertinaSulloScaffale custodia={custodia('Shōgun', { tipo: 'serie' })} onScegli={() => {}} />)
-    expect(screen.getByRole('button')).toHaveTextContent('Serie')
-    expect(screen.getByRole('button')).not.toHaveTextContent('stagioni')
+    expect(screen.getByRole('button')).not.toHaveTextContent(/serie|stagion/i)
   })
 
   it('un cofanetto dice quanti film ha', () => {
