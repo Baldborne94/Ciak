@@ -142,8 +142,14 @@ Due guardie automatiche, oltre ai test veri e propri:
   come un videonoleggio in cui si cammina: una corsia per scheda (Film, Serie
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
-  Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia si
-  apre, e il disco fa partire il lettore. È 3D **col CSS** (`Negozio3D.tsx`),
+  Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia
+  arriva in mano dallo scaffale (`.custodia-presa`), si apre, e il disco fa
+  partire il lettore; la si può girare, e sul retro, come su un Blu-ray, ci
+  sono trama, slogan, un fotogramma, durata e crediti (`RetroCustodia`,
+  `useRetroCustodia`: chiesti a TMDB con `getRetroCustodia` solo quando la si
+  gira, una richiesta leggera; di un cofanetto, i suoi dischi). Sulla
+  copertina sullo scaffale niente fascia «Serie» (lo dice la corsia): solo un
+  bollino nell'angolo con le stagioni, o i film del cofanetto. È 3D **col CSS** (`Negozio3D.tsx`),
   non con un canvas né una libreria: le custodie restano pulsanti veri, che
   si cliccano, si raggiungono con Tab e i test trovano per nome. Le custodie
   stanno in `negozioCustodie.ts`; corsie, scaffali (`riempiModuli`: gli

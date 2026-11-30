@@ -190,6 +190,23 @@ test('finito il film si torna alla cineteca, davanti allo scaffale da cui si era
   await expect.poll(() => sala(page)).not.toBe(alloScaffale)
 })
 
+test('la custodia presa si gira: sul retro la trama e i dati del film, come su un Blu-ray', async ({ page }) => {
+  await entra(page)
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  await scaffali(page).getByRole('button', { name: 'Alien (1979)' }).click()
+  const custodia = page.getByRole('dialog', { name: 'Alien' })
+  await custodia.getByRole('button', { name: '↻ Gira la custodia' }).click()
+  const retro = custodia.getByRole('region', { name: 'Retro della custodia' })
+  await expect(retro).toContainText('Trama di Alien.')
+  await expect(retro).toContainText('Una tagline')
+  await expect(retro).toContainText('118 min')
+  await expect(retro).toContainText('Regia di Ridley Scott')
+  // Rigirata, si apre e il disco c'è.
+  await custodia.getByRole('button', { name: '↺ Torna alla copertina' }).click()
+  await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
+  await expect(custodia.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeEnabled()
+})
+
 test('una serie è una custodia sola, e sul disco c’è l’episodio da cui continuare', async ({ page }) => {
   await entra(page)
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Serie TV › Dramma')
