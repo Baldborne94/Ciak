@@ -267,7 +267,7 @@ test('su telefono i filtri stanno chiusi finché non li apri', async ({ page }) 
   })
 
   await page.goto('/diario')
-  await expect(page.getByLabel('Cerca')).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Cerca' })).toBeVisible()
   await expect(page.getByLabel('Tipo')).not.toBeVisible()
 
   await page.getByRole('button', { name: /Filtri/ }).click()
