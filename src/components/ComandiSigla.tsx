@@ -1,7 +1,14 @@
 import ProssimoEpisodio from './ProssimoEpisodio'
+import { useEpisodiStagione } from '../lib/useEpisodiStagione'
+import { sigla } from '../lib/videoteca'
+import type { VoceStreaming } from '../lib/streaming'
 
-// In alto a destra sopra il video, lontano dalla barra: «Salta sigla»,
-// «Rivedi la sigla» e l'episodio dopo (vedi useSigleLettore).
+const STILL = 'https://image.tmdb.org/t/p/w300'
+
+// In alto a destra sopra il video, lontano dalla barra: «Salta sigla» e
+// «Rivedi la sigla» (vedi useSigleLettore). L'episodio dopo sta in basso a
+// destra, sopra la barra del tempo, col titolo e il fotogramma presi dal
+// catalogo (la stagione si chiede una volta e resta per la visita).
 export default function ComandiSigla({
   saltaInVista,
   onSalta,
@@ -16,24 +23,35 @@ export default function ComandiSigla({
   // Saltata da sola: «↩ Rivedi la sigla» per qualche secondo.
   rivedi: boolean
   onRivedi: () => void
-  // L'etichetta del prossimo episodio, quando è il momento di proporlo.
-  prossimo: string | null
+  // Il prossimo episodio, quando è il momento di proporlo.
+  prossimo: Pick<VoceStreaming, 'tmdb_id' | 'media_type' | 'stagione' | 'episodio'> | null
   finito: boolean
   onProssimo: () => void
 }) {
+  const etichetta = prossimo ? sigla(prossimo) : null
+  const tvId = prossimo?.media_type === 'tv' ? prossimo.tmdb_id : null
+  const stagione = useEpisodiStagione(tvId, prossimo?.stagione, prossimo !== null)
+  const episodio = stagione.stato === 'pronto' ? stagione.episodi.find((e) => e.episodeNumber === prossimo?.episodio) : undefined
   return (
-    <div className="absolute right-2 top-2 flex flex-col items-end gap-2">
-      {saltaInVista && (
-        <button type="button" onClick={onSalta} className="rounded-xl bg-theatre-950/90 px-3 py-1.5 text-sm text-zinc-100 shadow-reel">
-          ⏭ Salta sigla
-        </button>
+    <>
+      <div className="absolute right-2 top-2 flex flex-col items-end gap-2">
+        {saltaInVista && (
+          <button type="button" onClick={onSalta} className="rounded-xl bg-theatre-950/90 px-3 py-1.5 text-sm text-zinc-100 shadow-reel">
+            ⏭ Salta sigla
+          </button>
+        )}
+        {rivedi && (
+          <button type="button" onClick={onRivedi} className="rounded-xl bg-theatre-950/90 px-3 py-1.5 text-sm text-zinc-100 shadow-reel">
+            ↩ Rivedi la sigla
+          </button>
+        )}
+      </div>
+      {etichetta && (
+        // Sopra i comandi del browser in fondo al video.
+        <div className="absolute bottom-16 right-2 sm:right-4">
+          <ProssimoEpisodio etichetta={etichetta} finito={finito} onVai={onProssimo} titolo={episodio?.name ?? null} immagine={episodio?.stillPath ? `${STILL}${episodio.stillPath}` : null} />
+        </div>
       )}
-      {rivedi && (
-        <button type="button" onClick={onRivedi} className="rounded-xl bg-theatre-950/90 px-3 py-1.5 text-sm text-zinc-100 shadow-reel">
-          ↩ Rivedi la sigla
-        </button>
-      )}
-      {prossimo && <ProssimoEpisodio etichetta={prossimo} finito={finito} onVai={onProssimo} />}
-    </div>
+    </>
   )
 }

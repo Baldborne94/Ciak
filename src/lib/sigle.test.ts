@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  conScarto,
+  correzioneFine,
   DURATA_SIGLA_PREDEFINITA,
   arrivoSalto,
   codaSiglaRaggiunta,
@@ -108,15 +110,15 @@ describe('saltarle da sole', () => {
   })
 
   it('i punti imparati sono per serie, e uno strano vale come non saputo', () => {
-    expect(leggiPuntiSigla('tv-1429')).toEqual({ inizio: null, fine: null, coda: null })
+    expect(leggiPuntiSigla('tv-1429')).toEqual({ inizio: null, fine: null, coda: null, scarto: null })
     salvaPuntiSigla('tv-1429', { inizio: 95, fine: 185, coda: 120 })
-    expect(leggiPuntiSigla('tv-1429')).toEqual({ inizio: 95, fine: 185, coda: 120 })
-    expect(leggiPuntiSigla('tv-2190')).toEqual({ inizio: null, fine: null, coda: null })
+    expect(leggiPuntiSigla('tv-1429')).toEqual({ inizio: 95, fine: 185, coda: 120, scarto: null })
+    expect(leggiPuntiSigla('tv-2190')).toEqual({ inizio: null, fine: null, coda: null, scarto: null })
     memoria.set('ciak:punti-sigla:tv-1', JSON.stringify({ inizio: 'x', fine: Infinity, coda: -3 }))
-    expect(leggiPuntiSigla('tv-1')).toEqual({ inizio: null, fine: null, coda: null })
+    expect(leggiPuntiSigla('tv-1')).toEqual({ inizio: null, fine: null, coda: null, scarto: null })
     // Quelli salvati prima che ci fosse la fine della sigla valgono ancora.
     memoria.set('ciak:punti-sigla:tv-2', JSON.stringify({ inizio: 4, coda: 120 }))
-    expect(leggiPuntiSigla('tv-2')).toEqual({ inizio: 4, fine: null, coda: 120 })
+    expect(leggiPuntiSigla('tv-2')).toEqual({ inizio: 4, fine: null, coda: 120, scarto: null })
   })
 
   it('la sigla iniziale scatta solo passandoci sopra, non riprendendo più avanti', () => {
@@ -220,5 +222,29 @@ describe('quando si vede «Salta sigla»', () => {
   it('a episodio inoltrato non c è più', () => {
     expect(pulsanteSigla(7 * 60, { esatta: null, punti: imparati, durata: 90 })).toBeNull()
     expect(pulsanteSigla(7 * 60, { esatta: { da: 0, a: 88 }, punti: PUNTI_VUOTI, durata: 90 })).toBeNull()
+  })
+})
+
+// Dal NAS: South Park, TheIntroDB dava la sigla fino a 0:43, nel file finiva a
+// 0:35. Corretto una volta, vale per tutti gli episodi della serie.
+describe('lo scarto di TheIntroDB', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('chi segna dove finisce davvero la sigla, coi tempi esatti, corregge lo scarto; senza, la fine della serie', () => {
+    expect(correzioneFine(35.4, { da: 0, a: 43 })).toEqual({ scarto: -8 })
+    expect(correzioneFine(95.6, null)).toEqual({ fine: 96 })
+  })
+
+  it('lo scarto sposta la fine della sigla di ogni episodio, mai prima del suo inizio', () => {
+    expect(conScarto({ da: 0, a: 43 }, -8)).toEqual({ da: 0, a: 35 })
+    expect(conScarto({ da: 60, a: 100 }, 5)).toEqual({ da: 60, a: 105 })
+    expect(conScarto({ da: 10, a: 15 }, -30)).toEqual({ da: 10, a: 11 })
+    expect(conScarto({ da: 0, a: 43 }, null)).toEqual({ da: 0, a: 43 })
+  })
+
+  it('si ricorda con gli altri punti della serie', () => {
+    const memoria = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => memoria.get(k) ?? null, setItem: (k: string, v: string) => void memoria.set(k, v) })
+    salvaPuntiSigla('tv-2190', { ...PUNTI_VUOTI, scarto: -8 })
+    expect(leggiPuntiSigla('tv-2190').scarto).toBe(-8)
   })
 })

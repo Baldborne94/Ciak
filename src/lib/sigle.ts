@@ -100,9 +100,15 @@ export interface PuntiSigla {
   inizio: number | null
   fine: number | null
   coda: number | null
+  // Di quanto sbagliano i tempi esatti di TheIntroDB per i file di questa
+  // serie (secondi, negativo se la sigla vera finisce prima): i tempi sono di
+  // un'edizione, e il file può averne un'altra. Dal NAS: South Park, sigla
+  // «fino a 0:43» che nel file finiva a 0:35, e il salto mangiava 8 secondi
+  // di episodio. Lo si corregge una volta e vale per tutti gli episodi.
+  scarto?: number | null
 }
 
-export const PUNTI_VUOTI: PuntiSigla = { inizio: null, fine: null, coda: null }
+export const PUNTI_VUOTI: PuntiSigla = { inizio: null, fine: null, coda: null, scarto: null }
 
 const CHIAVE_PUNTI = 'ciak:punti-sigla:'
 
@@ -111,7 +117,8 @@ const numeroValido = (n: unknown): number | null => (typeof n === 'number' && Nu
 export function leggiPuntiSigla(serie: string): PuntiSigla {
   try {
     const v = JSON.parse(localStorage.getItem(CHIAVE_PUNTI + serie) ?? '{}') as Record<string, unknown>
-    return { inizio: numeroValido(v.inizio), fine: numeroValido(v.fine), coda: numeroValido(v.coda) }
+    const scarto = typeof v.scarto === 'number' && Number.isFinite(v.scarto) ? v.scarto : null
+    return { inizio: numeroValido(v.inizio), fine: numeroValido(v.fine), coda: numeroValido(v.coda), scarto }
   } catch {
     return PUNTI_VUOTI
   }
@@ -119,7 +126,9 @@ export function leggiPuntiSigla(serie: string): PuntiSigla {
 
 export function salvaPuntiSigla(serie: string, punti: PuntiSigla): void {
   try {
-    localStorage.setItem(CHIAVE_PUNTI + serie, JSON.stringify(punti))
+    // Lo scarto si scrive solo se c'è: i punti di sempre restano come erano.
+    const { scarto, ...resto } = punti
+    localStorage.setItem(CHIAVE_PUNTI + serie, JSON.stringify(scarto ? punti : resto))
   } catch {
     /* storage negato: si impareranno di nuovo */
   }
@@ -207,4 +216,19 @@ export function fineDaCorrezione(salto: Salto | null, posizione: number, ora: nu
   if (posizione < salto.da + 5 || posizione > salto.a + 120) return null
   if (Math.abs(posizione - salto.a) < 1) return null
   return Math.round(posizione)
+}
+
+// I tempi esatti della sigla di un episodio, corretti dallo scarto della serie
+// (vedi PuntiSigla.scarto). La fine resta almeno un secondo dopo l'inizio.
+export function conScarto(sigla: { da: number; a: number }, scarto: number | null | undefined): { da: number; a: number } {
+  if (!scarto) return sigla
+  return { da: sigla.da, a: Math.max(sigla.da + 1, sigla.a + scarto) }
+}
+
+// Chi segna dove finisce davvero la sigla («📍 La sigla finisce qui», o la
+// barra riportata al punto giusto dopo il salto): coi tempi esatti diventa lo
+// scarto della serie rispetto a TheIntroDB, senza la fine imparata della serie.
+export function correzioneFine(posizione: number, esatta: { da: number; a: number } | null): Partial<PuntiSigla> {
+  const fine = Math.round(posizione)
+  return esatta ? { scarto: fine - esatta.a } : { fine }
 }

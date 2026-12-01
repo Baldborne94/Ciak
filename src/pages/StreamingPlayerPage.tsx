@@ -35,7 +35,6 @@ import { logFailure } from '../lib/logFailure'
 import { filmDaCercare, titoloNoto } from '../lib/sottotitoli'
 import { PUNTI_VUOTI } from '../lib/sigle'
 import { titoloDaMostrare } from '../lib/streaming'
-import { sigla } from '../lib/videoteca'
 import { useArchivioStreaming } from '../lib/useArchivioStreaming'
 import { useSottotitoli } from '../lib/useSottotitoli'
 import { useElementoVideo } from '../lib/useElementoVideo'
@@ -154,7 +153,6 @@ function LettoreStreaming() {
   const tracceSalvate = useSottotitoliCopia(fileId, locale, usaSalvati, sub.tracce)
   const tracce = usaSalvati ? tracceSalvate : sub.tracce
 
-  const etichettaProssimo = prossimo ? sigla(prossimo) : null
   const vaiAlProssimo = useCallback(() => {
     if (!prossimo) return
     navigate(`/streaming/${prossimo.drive_file_id}`, {
@@ -504,7 +502,7 @@ function LettoreStreaming() {
           onSalta={() => sigle.saltaSigla()}
           rivedi={sigle.rivedi !== null}
           onRivedi={sigle.rivediSigla}
-          prossimo={inCoda || finito || codaAutomatica ? etichettaProssimo : null}
+          prossimo={inCoda || finito || codaAutomatica ? prossimo : null}
           finito={finito || codaAutomatica}
           onProssimo={sigle.prossimoDallaSigla}
         />
@@ -519,6 +517,7 @@ function LettoreStreaming() {
         <SigleSerie
           punti={sigle.punti}
           onReimpara={() => sigle.imparaPunti(PUNTI_VUOTI)}
+          onFineQui={sigle.fineSiglaQui}
           scelte={sigle.scelte}
           onScelte={sigle.cambiaScelte}
           conEsatteInizio={sigle.conEsatteInizio}

@@ -154,41 +154,52 @@ export function Ripiano({ fila, guide, onScegli }: { fila: Custodia[]; guide?: R
   )
 }
 
-const BOLLINO = 'absolute right-1 top-1 rounded px-1 text-[10px] font-bold leading-4 shadow'
 
 export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Custodia; onScegli: (c: Custodia) => void }) {
   const cofanetto = c.tipo === 'cofanetto'
+  // Quante stagioni o quanti film, e se è visto: sul cartellino appeso al
+  // bordo del ripiano, sotto la custodia, come il prezzo in un negozio. Sulla
+  // copertina un bollino ne copriva il titolo (e piccolo com'è andava su due
+  // righe, mezza locandina). «Serie» non si scrive: lo dice già la corsia.
+  const cartellino = [quantiDischi(c), c.disco.stato === 'visto' ? '✓' : null].filter(Boolean).join(' ')
   return (
-    <button
-      type="button"
-      aria-label={c.parti ? `${c.titolo} (film in ${c.dischi.length} parti)` : cofanetto ? `${c.titolo} (cofanetto, ${c.dischi.length} film)` : `${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
-      title={c.titolo}
-      // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
-      data-custodia=""
-      // Il suo posto: la custodia presa vola da qui, e ci torna (vedi useVoloScaffale).
-      {...{ [ATTRIBUTO_POSTO]: c.id }}
-      onClick={() => onScegli(c)}
-      // Si alza di colpo, senza `transition`: durante un'animazione il browser
-      // porta la custodia su un livello grafico suo e alla fine la rimette
-      // nello scaffale, e a ogni cambio di livelli lo scaffale intero (disegnato
-      // al doppio, vedi nitidezzaPer) si ridisegnava da capo: per un fotogramma
-      // restava vuoto, un lampo ogni volta che il mirino passava su una copertina.
-      className="relative shrink-0 overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
-      style={{
-        width: u(MISURE.custodiaL),
-        height: u(MISURE.custodiaA),
-        // Un cofanetto (o una serie con più stagioni) è più spesso: si vedono i
-        // dorsi delle custodie dietro.
-        boxShadow: cofanetto || c.dischi.length > 1 ? '3px -3px 0 #3f3f46, 6px -6px 0 #27272a, 8px 8px 10px rgba(0,0,0,0.6)' : undefined,
-      }}
-    >
-      <CopertinaCustodia custodia={c} misura="w185" />
-      {/* Quante stagioni, o quanti film: un bollino nell'angolo, non una
-          fascia che copre il titolo. «Serie» non si scrive: lo dice già la
-          corsia, e una serie di una stagione sola non ha niente da dire. */}
-      {c.tipo === 'serie' && c.dischi.length > 1 && <span className={BOLLINO + ' bg-curtain/90 text-white'}>{c.dischi.length} stagioni</span>}
-      {cofanetto && <span className={BOLLINO + ' bg-projector/90 text-black'}>{quantiDischi(c)}</span>}
-      {c.disco.stato === 'visto' && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1 text-sm text-emerald-300">✓</span>}
-    </button>
+    <span className="relative shrink-0">
+      <button
+        type="button"
+        aria-label={c.parti ? `${c.titolo} (film in ${c.dischi.length} parti)` : cofanetto ? `${c.titolo} (cofanetto, ${c.dischi.length} film)` : `${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
+        title={c.titolo}
+        // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
+        data-custodia=""
+        // Il suo posto: la custodia presa vola da qui, e ci torna (vedi useVoloScaffale).
+        {...{ [ATTRIBUTO_POSTO]: c.id }}
+        onClick={() => onScegli(c)}
+        // Si alza di colpo, senza `transition`: durante un'animazione il browser
+        // porta la custodia su un livello grafico suo e alla fine la rimette
+        // nello scaffale, e a ogni cambio di livelli lo scaffale intero (disegnato
+        // al doppio, vedi nitidezzaPer) si ridisegnava da capo: per un fotogramma
+        // restava vuoto, un lampo ogni volta che il mirino passava su una copertina.
+        className="relative block overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
+        style={{
+          width: u(MISURE.custodiaL),
+          height: u(MISURE.custodiaA),
+          // Un cofanetto (o una serie con più stagioni) è più spesso: si vedono i
+          // dorsi delle custodie dietro.
+          boxShadow: cofanetto || c.dischi.length > 1 ? '3px -3px 0 #3f3f46, 6px -6px 0 #27272a, 8px 8px 10px rgba(0,0,0,0.6)' : undefined,
+        }}
+      >
+        <CopertinaCustodia custodia={c} misura="w185" />
+      </button>
+      {cartellino && (
+        // Appeso al bordo del ripiano (il margine e il bordo sotto le custodie),
+        // nello spazio fra il ripiano e le custodie di quello sotto.
+        <span
+          data-cartellino=""
+          className="pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap rounded-b-sm bg-[#f4efdc] font-semibold text-zinc-800 shadow"
+          style={{ marginTop: u(6), fontSize: u(6.5), lineHeight: `${u(9)}px`, padding: `0 ${u(3)}px` }}
+        >
+          {cartellino}
+        </span>
+      )}
+    </span>
   )
 }
