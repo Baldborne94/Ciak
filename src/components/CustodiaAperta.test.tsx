@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import CustodiaAperta from './CustodiaAperta'
 import type { Custodia, Disco } from '../lib/negozio'
@@ -229,6 +229,44 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('status')).toHaveTextContent('La custodia torna sullo scaffale…')
     expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
     await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+  })
+
+  it('aperta, la si può anche solo richiudere', async () => {
+    prendi()
+    expect(screen.queryByRole('button', { name: '▭ Chiudi la custodia' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    await userEvent.click(screen.getByRole('button', { name: '▭ Chiudi la custodia' }))
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Clicca la custodia per aprirla.')
+    expect(screen.queryByRole('button', { name: '▭ Chiudi la custodia' })).toBeNull()
+  })
+
+  // Dal NAS: rimessa a posto svaniva a mezz'aria. Ora vola dal suo posto sullo
+  // scaffale e ci torna, e il posto intanto resta vuoto.
+  it('arriva dal suo posto sullo scaffale, che resta vuoto finché non ci torna', async () => {
+    const posto = document.createElement('button')
+    posto.setAttribute('data-custodia-id', 'loc-alien')
+    document.body.appendChild(posto)
+    const misura = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const r = this === posto ? { left: 100, top: 200, width: 50, height: 72 } : { left: 200, top: 50, width: 800, height: 506 }
+      return { ...r, x: r.left, y: r.top, right: r.left + r.width, bottom: r.top + r.height, toJSON() {} } as DOMRect
+    })
+    try {
+      const { onChiudi } = prendi()
+      expect(posto.style.visibility).toBe('hidden')
+      // Parte dal posto: il centro dello scaffale meno quello della custodia in mano.
+      const volo = screen.getByRole('button', { name: 'Apri la custodia' }).closest<HTMLElement>('[style*="--dx"]')
+      expect(volo?.style.getPropertyValue('--dx')).toMatch(/^-?\d+px$/)
+      await userEvent.click(screen.getByRole('button', { name: 'Rimetti sullo scaffale' }))
+      await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+      cleanup()
+      // Posata, il suo posto non è più vuoto.
+      expect(posto.style.visibility).toBe('')
+    } finally {
+      misura.mockRestore()
+      posto.remove()
+    }
   })
 
   it('con Esc lo stesso, e una volta sola anche premendolo due volte', async () => {

@@ -236,8 +236,22 @@
   to { opacity: 0; transform: translate3d(60px, 40px, -320px) rotateY(55deg) rotateX(10deg); }
 }
 .custodia-riposta { animation: custodia-riposta 0.5s cubic-bezier(0.5, 0, 0.75, 0.2) both; transform-style: preserve-3d; }
+/* Dal suo posto sullo scaffale alla mano, e ritorno, con le misure del volo
+   in --dx, --dy e --s (vedi useVoloScaffale). Al ritorno fa un piccolo arco,
+   come una mano che la riporta su e la posa. */
+@keyframes custodia-dallo-scaffale {
+  from { transform: translate(var(--dx), var(--dy)) scale(var(--s)); }
+  to { transform: none; }
+}
+.custodia-dallo-scaffale { animation: custodia-dallo-scaffale 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; transform-style: preserve-3d; }
+@keyframes custodia-sullo-scaffale {
+  from { transform: none; }
+  55% { transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) * 0.6 - 30px)) scale(calc(0.4 + var(--s) * 0.6)); }
+  to { transform: translate(var(--dx), var(--dy)) scale(var(--s)); }
+}
+.custodia-sullo-scaffale { animation: custodia-sullo-scaffale 0.65s cubic-bezier(0.45, 0, 0.3, 1) both; transform-style: preserve-3d; }
 @media (prefers-reduced-motion: reduce) {
-  .custodia-presa, .custodia-riposta { animation: none; }
+  .custodia-presa, .custodia-riposta, .custodia-dallo-scaffale, .custodia-sullo-scaffale { animation: none; }
 }
 
 /* Gli scheletri dei caricamenti (Scheletri.tsx): una luce che passa piano sulle

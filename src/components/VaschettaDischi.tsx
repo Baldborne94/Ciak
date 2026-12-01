@@ -1,5 +1,7 @@
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties, ReactNode, RefObject } from 'react'
 import { posterUrl } from '../lib/tmdb'
+import { disposizioneDischi, INCAVO as LARGO_INCAVO } from '../lib/disposizioneDischi'
+import { PROPORZIONE } from '../lib/misureCustodia'
 
 // La vaschetta di una custodia aperta, come in un Blu-ray: la plastica
 // stampata, un incavo per disco col perno al centro e le tacche per le dita, e
@@ -47,12 +49,6 @@ const INCAVO: CSSProperties = {
   boxShadow: 'inset 0 4px 10px rgba(0,0,0,0.85), inset 0 -1px 0 rgba(255,255,255,0.12), 0 1px 0 rgba(255,255,255,0.08)',
 }
 
-// Quanto è grande un disco, rispetto alla larghezza della custodia: uno la
-// riempie, due stanno uno sopra l'altro, fino a quattro a coppie, poi a tre.
-function misuraDisco(L: number, quanti: number): number {
-  return Math.round(L * (quanti === 1 ? 0.74 : quanti === 2 ? 0.45 : quanti <= 4 ? 0.37 : 0.255))
-}
-
 export default function VaschettaDischi({
   L,
   posti,
@@ -69,9 +65,9 @@ export default function VaschettaDischi({
   fuoco?: { chiave: string; ref: RefObject<HTMLButtonElement> }
 }) {
   const uno = posti.length === 1
-  const misura = misuraDisco(L, posti.length)
-  const incavo = Math.round(misura * 1.06)
-  const carattere = Math.max(9, Math.round(L * 0.026))
+  // Quanto grandi e in quante colonne, perché ci stiano tutti (vedi disposizioneDischi).
+  const { misura, colonne, carattere, spazio } = disposizioneDischi(L, Math.round(L * PROPORZIONE), posti.length)
+  const incavo = Math.round(misura * LARGO_INCAVO)
   return (
     <div
       aria-hidden={inerte || undefined}
@@ -79,15 +75,19 @@ export default function VaschettaDischi({
       style={{ background: 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 35%, #1e3a8a 70%, #172554 100%)' }}
     >
       <div
-        className={`flex h-full w-full rounded-md border border-black/60 ${uno ? 'flex-col items-center justify-center' : 'flex-wrap content-center items-start justify-center overflow-y-auto p-[4%]'}`}
+        // «safe»: quando i dischi sono tanti da scorrere, la prima fila resta
+        // in cima invece di finire tagliata sopra il bordo (il centro
+        // semplice la spingeva fuori, dove lo scorrimento non arriva).
+        className={`flex h-full w-full rounded-md border border-black/60 ${uno ? 'flex-col items-center justify-center' : 'overflow-y-auto p-[4%] [align-items:safe_center] [justify-content:safe_center]'}`}
         style={{
-          gap: uno ? L * 0.05 : `${Math.round(L * 0.03)}px ${Math.round(L * 0.04)}px`,
+          gap: uno ? L * 0.05 : undefined,
           background: 'linear-gradient(145deg, #142561 0%, #0c173d 45%, #070d24 100%)',
           boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06), inset 0 14px 30px rgba(255,255,255,0.04), inset 0 -24px 40px rgba(0,0,0,0.5)',
         }}
       >
+        <Griglia uno={uno} larga={colonne * incavo + (colonne - 1) * spazio.colonne} spazio={`${spazio.righe}px ${spazio.colonne}px`}>
         {posti.map((p) => (
-          <div key={p.chiave} className="flex shrink-0 flex-col items-center" style={{ width: incavo, order: p.ordine, gap: L * 0.012 }}>
+          <div key={p.chiave} className="flex shrink-0 flex-col items-center" style={{ width: incavo, order: p.ordine, gap: spazio.sotto }}>
             <div
               role={p.manca && !inerte ? 'img' : undefined}
               aria-label={p.manca && !inerte ? p.etichetta : undefined}
@@ -150,6 +150,7 @@ export default function VaschettaDischi({
             )}
           </div>
         ))}
+        </Griglia>
         {/* Il marchio stampato nella plastica, sotto il disco. */}
         {uno && (
           <span
@@ -160,6 +161,17 @@ export default function VaschettaDischi({
           />
         )}
       </div>
+    </div>
+  )
+}
+
+// Le file dei dischi, larghe quanto le colonne scelte: l'ultima fila, se
+// incompleta, sta al centro. Un disco solo non ne ha bisogno.
+function Griglia({ uno, larga, spazio, children }: { uno: boolean; larga: number; spazio: string; children: ReactNode }) {
+  if (uno) return <>{children}</>
+  return (
+    <div className="flex shrink-0 flex-wrap content-start items-start justify-center" style={{ width: larga, gap: spazio }}>
+      {children}
     </div>
   )
 }
