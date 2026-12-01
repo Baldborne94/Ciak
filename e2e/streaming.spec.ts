@@ -921,11 +921,13 @@ test('maratona: si salta la sigla, poi la sigla finale, e l episodio dopo parte 
   // La sigla finale: si può già passare all'episodio dopo, ma non parte da solo.
   await portaIlVideoA(page, 3500, 3600)
   const prossimo = page.getByRole('region', { name: 'Prossimo episodio' })
-  await expect(prossimo.getByRole('button', { name: '⏭ Prossimo episodio: S1E2' })).toBeVisible()
+  await expect(prossimo).toContainText('Prossimo · S1 · E2')
+  await expect(prossimo).toContainText('Inizia alla fine di questo episodio')
+  await expect(prossimo.getByRole('button', { name: '▶ Guarda ora' })).toBeVisible()
 
   // Finito l'episodio, il conto alla rovescia e poi l'episodio dopo da solo.
   await page.evaluate(() => document.querySelector('video')?.dispatchEvent(new Event('ended')))
-  await expect(prossimo.getByText(/S1E2 fra \d+ s/)).toBeVisible()
+  await expect(prossimo.getByText(/Inizia fra \d+ s/)).toBeVisible()
   await expect(page).toHaveURL(alLettore('video-shogun-02'), { timeout: 15_000 })
   await expect(page.getByRole('heading', { name: 'Shōgun · S1E2' })).toBeVisible()
   expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true)
@@ -985,7 +987,7 @@ test('un episodio ricodificato: il prossimo episodio è il file nuovo, che eredi
   await page.goto(`/streaming/${ID['video-song-0001']}`)
   await expect(page.getByRole('heading', { name: 'Shōgun · S1E1' })).toBeVisible()
   await videoA(page, 3480)
-  await page.getByRole('button', { name: '⏭ Prossimo episodio: S1E2' }).click()
+  await page.getByRole('region', { name: 'Prossimo episodio' }).getByRole('button', { name: '▶ Guarda ora' }).click()
   await expect(page).toHaveURL(alLettore('video-shogun-02'))
 })
 
@@ -1115,7 +1117,7 @@ test('dove finisce la sigla Ciak lo impara da chi corregge il salto, e vale per 
   // Alla sigla finale, scelto «passa subito»: il conto alla rovescia parte lì.
   await sigle.getByLabel('passa subito al prossimo episodio').check()
   await videoA(page, 3501)
-  await page.getByRole('button', { name: '⏭ Prossimo episodio: S1E2' }).click()
+  await page.getByRole('region', { name: 'Prossimo episodio' }).getByRole('button', { name: '▶ Guarda ora' }).click()
 
   // Nell'episodio dopo «Salta sigla» arriva proprio alla fine imparata.
   await expect(page.getByRole('heading', { name: 'Shōgun · S1E2' })).toBeVisible()
@@ -1214,7 +1216,7 @@ test('con le caselle le sigle si saltano da sole, nel punto imparato saltandole 
   await page.getByRole('button', { name: '⏭ Salta sigla' }).click()
   expect(await saltoDelVideo(page)).toBe(185)
   await videoA(page, 3480)
-  await page.getByRole('button', { name: '⏭ Prossimo episodio: S1E2' }).click()
+  await page.getByRole('region', { name: 'Prossimo episodio' }).getByRole('button', { name: '▶ Guarda ora' }).click()
   await expect(page).toHaveURL(alLettore('video-shogun-02'))
   expect(await page.evaluate(() => localStorage.getItem('ciak:punti-sigla:tv-126308'))).toBe('{"inizio":95,"fine":null,"coda":120}')
   // I tempi sono di questa serie, e si vedono: ognuna ha i suoi.
@@ -1240,10 +1242,10 @@ test('con le caselle le sigle si saltano da sole, nel punto imparato saltandole 
 
   // La sigla finale: il conto alla rovescia parte da lì, senza aspettare la fine.
   await videoA(page, 3470)
-  await expect(page.getByRole('button', { name: '⏭ Prossimo episodio: S1E3' })).toBeVisible()
-  await expect(page.getByText(/S1E3 fra \d+ s/)).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Prossimo episodio' })).toContainText('Prossimo · S1 · E3')
+  await expect(page.getByText(/Inizia fra \d+ s/)).toHaveCount(0)
   await videoA(page, 3485)
-  await expect(page.getByRole('region', { name: 'Prossimo episodio' }).getByText(/S1E3 fra \d+ s/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Prossimo episodio' }).getByText(/Inizia fra \d+ s/)).toBeVisible()
   await expect(page).toHaveURL(alLettore('video-shogun-03'), { timeout: 15_000 })
 
   // Punti sbagliati? Si dimenticano e si reimparano saltando di nuovo a mano.
@@ -1330,9 +1332,9 @@ test('con i tempi esatti di TheIntroDB la sigla si salta proprio dove c’è, ep
 
   // I titoli di coda partono a 56:40: lì il conto alla rovescia, non prima.
   await videoA(page, 3390)
-  await expect(page.getByText(/S1E2 fra \d+ s/)).toHaveCount(0)
+  await expect(page.getByText(/Inizia fra \d+ s/)).toHaveCount(0)
   await videoA(page, 3401)
-  await expect(page.getByText(/S1E2 fra \d+ s/)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Prossimo episodio' }).getByText(/Inizia fra \d+ s/)).toBeVisible()
 })
 
 test('la lista riconosce i film della cartella e li mostra col titolo e la locandina', async ({ page }) => {

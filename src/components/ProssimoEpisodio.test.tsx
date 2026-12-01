@@ -9,21 +9,31 @@ afterEach(() => vi.useRealTimers())
 const passano = (secondi: number) => act(() => vi.advanceTimersByTime(secondi * 1000))
 
 describe('ProssimoEpisodio', () => {
+  it('come sulle piattaforme di streaming: il fotogramma, quale episodio e il suo titolo', () => {
+    render(<ProssimoEpisodio etichetta="S27E5" finito={false} onVai={vi.fn()} titolo="Conflict of Interest" immagine="https://image.tmdb.org/t/p/w300/conflitto.jpg" />)
+    const riquadro = screen.getByRole('region', { name: 'Prossimo episodio' })
+    expect(riquadro).toHaveTextContent('Prossimo · S27 · E5')
+    expect(riquadro).toHaveTextContent('Conflict of Interest')
+    expect(riquadro.querySelector('img')?.getAttribute('src')).toContain('/conflitto.jpg')
+  })
+
   it('durante la sigla finale è un pulsante, e non parte da solo', () => {
     const onVai = vi.fn()
     render(<ProssimoEpisodio etichetta="S1E2" finito={false} onVai={onVai} />)
     passano(30)
     expect(onVai).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '⏭ Prossimo episodio: S1E2' }))
+    expect(screen.getByRole('region', { name: 'Prossimo episodio' })).toHaveTextContent('Prossimo · S1 · E2')
+    expect(screen.getByText('Inizia alla fine di questo episodio')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '▶ Guarda ora' }))
     expect(onVai).toHaveBeenCalledTimes(1)
   })
 
   it('a episodio finito conta alla rovescia e poi passa al prossimo', () => {
     const onVai = vi.fn()
     render(<ProssimoEpisodio etichetta="S1E2" finito onVai={onVai} />)
-    expect(screen.getByText('S1E2 fra 10 s')).toBeInTheDocument()
+    expect(screen.getByText('Inizia fra 10 s')).toBeInTheDocument()
     passano(4)
-    expect(screen.getByText('S1E2 fra 6 s')).toBeInTheDocument()
+    expect(screen.getByText('Inizia fra 6 s')).toBeInTheDocument()
     expect(onVai).not.toHaveBeenCalled()
     passano(6)
     expect(onVai).toHaveBeenCalledTimes(1)
@@ -48,7 +58,7 @@ describe('ProssimoEpisodio', () => {
   it('chiuso durante la sigla, a fine episodio non riparte da solo', () => {
     const onVai = vi.fn()
     const { rerender } = render(<ProssimoEpisodio etichetta="S1E2" finito={false} onVai={onVai} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Non passare al prossimo episodio' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }))
     rerender(<ProssimoEpisodio etichetta="S1E2" finito onVai={onVai} />)
     passano(20)
     expect(onVai).not.toHaveBeenCalled()

@@ -421,6 +421,12 @@ Due guardie automatiche, oltre ai test veri e propri:
     cinque minuti («Chapter 1»…) non contano;
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
+  - il **prossimo episodio** come sulle piattaforme di streaming
+    (`ProssimoEpisodio`, da `ComandiSigla`): in basso a destra sopra la
+    barra, col fotogramma e il titolo dal catalogo (`useEpisodiStagione`),
+    «Prossimo · S27 · E5», «Inizia alla fine di questo episodio» durante la
+    sigla finale e il conto alla rovescia a episodio finito, «▶ Guarda ora»
+    e «Annulla».
   - la **sincronia automatica dei sottotitoli** («🎧 Sincronizza da solo»,
     `SincronizzaDaSolo`, `sincroniaAutomatica.ts`): per un minuto e mezzo di
     film (solo mentre va) un analizzatore nella catena audio della modalità
