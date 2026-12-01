@@ -238,7 +238,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   camminata in `negozio.ts`, tutto logica pura. Come ci si muove (tasti con
   inerzia, sguardo col mouse a puntatore catturato e mirino al centro,
   trascinamento dove non si cattura) sta in `useCamminata.ts`, con la posa in
-  una ref scritta nello stile a ogni fotogramma, senza passare da React. Ogni
+  una ref scritta nello stile a ogni fotogramma, senza passare da React. Lo
+  sguardo chiede i movimenti grezzi (`unadjustedMovement`, se no la cattura
+  normale) e scarta gli scatti che il mouse non ha fatto
+  (`movimentoCredibile` in `sguardoMouse.ts`): su un PC col 4K, Chrome su
+  Windows ne mandava di centinaia di pixel e la sala girava a caso. La
+  sensibilità è una scelta del dispositivo (Impostazioni →
+  `SguardoImpostazioni`, `ciak:sensibilita-mouse`). Ogni
   piano ha `will-change: transform`, e gli scaffali sono disegnati al doppio e
   rimpiccioliti: senza il primo il browser li ridisegna a ogni passo (dieci
   volte tanto, misurato), senza il secondo da vicino sfocano. Il doppio vale
