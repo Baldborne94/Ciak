@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VetrinaVideoteca from './VetrinaVideoteca'
@@ -44,6 +44,42 @@ describe('VetrinaVideoteca', () => {
     const consigli = screen.getByRole('region', { name: 'Il commesso consiglia' })
     expect(consigli).toHaveTextContent('Song of the Sea')
     expect(consigli).not.toHaveTextContent('Aliens')
+  })
+
+  describe('sfoltire «Continua a guardare»', () => {
+    beforeEach(() => localStorage.clear())
+    const oldboy = custodia('Old Boy', { chiavi: ['movie-670'], inCorso: '2026-11-10T21:00:00Z' }, { stato: 'riprendi' })
+    const vetrina = (onSegnaVisto = vi.fn()) => (
+      <VetrinaVideoteca custodie={[aliens, shogun, oldboy, song]} userId="u" nomiGeneri={new Map()} vocePer={(c) => vocePerGriglia(c)} onGuarda={() => {}} onSegnaVisto={onSegnaVisto} />
+    )
+
+    it('col ✕ un titolo esce dalla fila, e non torna (nemmeno fra i consigli)', async () => {
+      const { unmount } = render(vetrina())
+      const fila = () => screen.getByRole('region', { name: 'Continua a guardare' })
+      await userEvent.click(within(fila()).getByRole('button', { name: 'Togli «Old Boy» da Continua a guardare' }))
+      expect(within(fila()).queryByRole('button', { name: /^Old Boy/ })).toBeNull()
+      expect(screen.getByRole('region', { name: 'Il commesso consiglia' })).not.toHaveTextContent('Old Boy')
+      unmount()
+      render(vetrina())
+      expect(within(fila()).queryByRole('button', { name: /^Old Boy/ })).toBeNull()
+      expect(within(fila()).getByRole('button', { name: /^Shōgun/ })).toBeInTheDocument()
+    })
+
+    it('un film si segna visto col ✓; una serie no, si toglie soltanto', async () => {
+      const onSegnaVisto = vi.fn()
+      render(vetrina(onSegnaVisto))
+      const fila = screen.getByRole('region', { name: 'Continua a guardare' })
+      await userEvent.click(within(fila).getByRole('button', { name: 'Segna «Old Boy» come visto' }))
+      expect(onSegnaVisto).toHaveBeenCalledWith(oldboy)
+      expect(within(fila).queryByRole('button', { name: /Segna «Shōgun»/ })).toBeNull()
+      expect(within(fila).getByRole('button', { name: 'Togli «Shōgun» da Continua a guardare' })).toBeInTheDocument()
+    })
+
+    it('anche quello in primo piano si toglie, e al suo posto va il successivo', async () => {
+      render(vetrina())
+      await userEvent.click(within(screen.getByRole('region', { name: 'In primo piano' })).getByRole('button', { name: '✕ Togli da Continua a guardare' }))
+      expect(within(screen.getByRole('region', { name: 'In primo piano' })).getByRole('heading', { name: 'Shōgun' })).toBeInTheDocument()
+    })
   })
 
   it('una fila che cambia ordine riparte dalla prima locandina', () => {

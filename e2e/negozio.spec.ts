@@ -410,7 +410,10 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
   const prima = await sala(page)
   for (let i = 0; i < 30 && (await alien.getAttribute('data-mirata')) === null; i++) {
     const dove = (await alien.boundingBox())!
-    await muoviMouse((dove.x + dove.width / 2 - centro.x) * 0.5, (dove.y + dove.height / 2 - centro.y) * 0.5)
+    // A passi di mano, non a balzi: uno scatto che nessuna mano fa si scarta
+    // (vedi sguardoMouse.ts).
+    const passo = (d: number) => Math.max(-60, Math.min(60, d * 0.5))
+    await muoviMouse(passo(dove.x + dove.width / 2 - centro.x), passo(dove.y + dove.height / 2 - centro.y))
   }
   expect(await sala(page)).not.toBe(prima)
   // Alien è davanti al mirino: il suo titolo compare lì sotto, e il clic lo prende.

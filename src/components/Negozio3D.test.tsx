@@ -261,6 +261,20 @@ describe('Negozio3D, sguardo col mouse', () => {
     Object.defineProperty(e, 'movementY', { value: dy })
     act(() => void document.dispatchEvent(e))
   }
+  // Dal PC del salotto: uno scatto che il mouse non ha fatto girava la sala
+  // di colpo. Si scarta (vedi sguardoMouse.ts), e chi può dà i movimenti grezzi.
+  it('uno scatto impossibile del mouse non gira la sala; e la cattura chiede i movimenti grezzi', () => {
+    fingiIlBrowser()
+    entra()
+    cliccaNellaSala()
+    expect(chiedi).toHaveBeenCalledWith({ unadjustedMovement: true })
+    const prima = screen.getByTestId('sala').style.transform
+    muoviMouse(900, -400)
+    expect(screen.getByTestId('sala').style.transform).toBe(prima)
+    muoviMouse(20, 0)
+    expect(screen.getByTestId('sala').style.transform).not.toBe(prima)
+  })
+
   const cliccaNellaSala = () => fireEvent.click(screen.getByTestId('sala').parentElement as HTMLElement)
 
   it('un clic nella sala cattura il puntatore, e lo dice', () => {

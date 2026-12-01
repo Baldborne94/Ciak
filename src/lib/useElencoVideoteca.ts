@@ -207,6 +207,26 @@ export function useElencoVideoteca(user: User | null) {
     setVideo((attuali) => attuali.filter((v) => !eLocale(v.id)))
   }
 
+  // «✓ Segna come visto» da «Continua a guardare»: un film lasciato a metà che
+  // in realtà si è finito altrove. Il punto in cui si era resta.
+  async function segnaFilmVisto(videoId: string) {
+    if (!user) return
+    const campi = { visto_il: new Date().toISOString() }
+    const prima = archivio.get(videoId)
+    setArchivio((a) => {
+      const v = a.get(videoId)
+      return v ? new Map(a).set(videoId, { ...v, ...campi }) : a
+    })
+    try {
+      await salvaStreaming(user.id, videoId, campi)
+      dimenticaVideoteca()
+    } catch (err) {
+      if (prima) setArchivio((a) => new Map(a).set(videoId, prima))
+      setErrore('Non sono riuscito a segnarlo come visto: riprova.')
+      logFailure('Film segnato visto da «Continua a guardare»')(err)
+    }
+  }
+
   // Spuntare a mano un episodio dalla videoteca: va nel diario della serie,
   // lo stesso della scheda e della Sala, così le tre dicono la stessa cosa.
   // Togliendo la spunta si azzera anche il «visto» del lettore: altrimenti il
@@ -314,6 +334,7 @@ export function useElencoVideoteca(user: User | null) {
     setArchivio,
     vistiNelDiario,
     segnaEpisodio,
+    segnaFilmVisto,
     video: videoVisibili,
     nascosti,
     nonRiproducibili,

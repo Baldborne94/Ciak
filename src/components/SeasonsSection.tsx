@@ -17,16 +17,20 @@ import {
 import { episodiNascosti } from '../lib/senzaSpoiler'
 import { usePersistedState } from '../lib/usePersistedState'
 import EpisodioRiga from './EpisodioRiga'
+import { fileDellEpisodio, type VoceStreaming } from '../lib/streaming'
 import type { Episode, Season } from '../lib/types'
 
 export default function SeasonsSection({
   tvId,
   seasons,
   series,
+  videoteca = [],
 }: {
   tvId: number
   seasons: Season[]
   series: SeriesRef
+  // I file della videoteca: gli episodi che ci sono si guardano da qui.
+  videoteca?: VoceStreaming[]
 }) {
   const { user } = useAuth()
   const { showToast } = useToast()
@@ -208,6 +212,7 @@ export default function SeasonsSection({
         <div className="space-y-3">
           {episodes.map((e) => {
             const key = epKey(selected, e.episodeNumber)
+            const file = fileDellEpisodio(videoteca, tvId, selected, e.episodeNumber)
             return (
               <EpisodioRiga
                 key={e.id}
@@ -217,6 +222,7 @@ export default function SeasonsSection({
                 nascosto={nascosti.has(e.episodeNumber)}
                 onRivela={() => setRivelati((r) => new Set(r).add(key))}
                 onSegna={user ? () => toggleEpisode(e) : undefined}
+                guarda={file ? { to: `/streaming/${file.drive_file_id}`, titolo: `${series.title} · S${selected}E${e.episodeNumber}`, file: file.nome_file } : undefined}
               />
             )
           })}

@@ -47,6 +47,26 @@ export function pesiGeneri(titoli: Pick<UserTitle, 'genre_ids' | 'is_favorite' |
   return pesi
 }
 
+// Le chiavi (`movie-348`, `tv-1396`) di ciò che nell'archivio è segnato come
+// visto. Il commesso le salta: un film visto al cinema, o prima che ci fosse
+// la videoteca, sullo scaffale risultava «mai visto» e veniva consigliato.
+// Un anime o un cartone può essere un film o una serie (vedi tipiDaProvare):
+// vale per tutti e due.
+export function chiaviViste(titoli: Pick<UserTitle, 'tmdb_id' | 'media_type' | 'status'>[]): Set<string> {
+  const viste = new Set<string>()
+  for (const t of titoli) {
+    if (t.status !== 'watched') continue
+    for (const tipo of t.media_type === 'movie' || t.media_type === 'tv' ? [t.media_type] : ['movie', 'tv']) viste.add(`${tipo}-${t.tmdb_id}`)
+  }
+  return viste
+}
+
+// Visto tutto ciò che contiene: un film, una serie finita, tutti i film di un
+// cofanetto. Un cofanetto con un film ancora da vedere resta da consigliare.
+function vistoNellArchivio(c: Custodia, viste: Set<string>): boolean {
+  return c.chiavi.length > 0 && c.chiavi.every((k) => viste.has(k))
+}
+
 export interface Proposta {
   custodia: Custodia
   perche: string[]
@@ -98,13 +118,16 @@ export function consiglia(
   custodie: Custodia[],
   { minuti, umore, maratona = false }: { minuti: number | null; umore: Umore | null; maratona?: boolean },
   pesi: Map<number, number>,
-  { nomiGeneri, giorno }: { nomiGeneri: Map<number, string>; giorno: string },
+  { nomiGeneri, giorno, viste = new Set() }: { nomiGeneri: Map<number, string>; giorno: string; viste?: Set<string> },
 ): Proposta[] {
   const generiUmore = umore ? new Set(UMORI.find((u) => u.value === umore)?.generi ?? []) : null
   return (
     custodie
       // Ciò che è da vedere: un film mai visto o a metà, una serie da continuare.
       .filter((c) => c.disco.stato !== 'visto')
+      // …e nemmeno nell'archivio: visto altrove è visto lo stesso. Ciò che si è
+      // cominciato qui resta, anche se l'archivio lo dice visto (lo si riguarda).
+      .filter((c) => c.inCorso !== undefined || c.disco.stato === 'riprendi' || !vistoNellArchivio(c, viste))
       // La maratona: solo ciò che ne fa una nel tempo che si ha.
       .filter((c) => !maratona || maratonaDi(c, minuti) !== null)
       // Senza durata non si sa se ci sta: col tempo contato resta fuori.

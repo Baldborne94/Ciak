@@ -37,7 +37,7 @@ import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
 import { componiVideoteca, type FilmDellElenco } from '../lib/elencoVideoteca'
 import { custodieDaVideoteca, type Custodia } from '../lib/negozio'
-import { vocePerGriglia } from '../lib/grigliaVideoteca'
+import { vocePerGriglia, schedaDellaSerie } from '../lib/grigliaVideoteca'
 import { GrigliaVideoteca } from '../components/GrigliaVideoteca'
 import VetrinaVideoteca from '../components/VetrinaVideoteca'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
@@ -202,9 +202,13 @@ export default function StreamingPage() {
   const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
   // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
   const guarda = (c: Custodia) => navigate(`/streaming/${c.disco.videoId}`, { state: { titolo: c.disco.titoloLettore, file: c.disco.file } })
-  // Un film parte; una serie o una saga si apre nella sua finestra (aperta).
+  // Un film parte; una serie riconosciuta apre la sua scheda, all'episodio da
+  // cui continuare (vedi schedaDellaSerie); una saga, o una serie non
+  // riconosciuta, si apre nella sua finestra.
   function apri(c: Custodia) {
     if (c.tipo === 'film') return guarda(c)
+    const scheda = schedaDellaSerie(c)
+    if (scheda) return navigate(scheda)
     const g = serie.get(c.id)
     if (g) setSerieAperte((prima) => new Set(prima).add(g.cartella))
     setDettagli(c.id)
@@ -491,7 +495,14 @@ export default function StreamingPage() {
               {/* La vetrina solo sulla parete intera: cercando o filtrando si vuole l'elenco. */}
               {!query.trim() && genereValido === null && !filtroDaSistemare && (
                 <>
-                  <VetrinaVideoteca custodie={[...custodie.values()]} userId={user?.id ?? null} nomiGeneri={nomiGeneri} vocePer={vocePer} onGuarda={guarda} />
+                  <VetrinaVideoteca
+                    custodie={[...custodie.values()]}
+                    userId={user?.id ?? null}
+                    nomiGeneri={nomiGeneri}
+                    vocePer={vocePer}
+                    onGuarda={guarda}
+                    onSegnaVisto={(c) => void elenco.segnaFilmVisto(c.disco.videoId)}
+                  />
                   <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">Tutta la videoteca</h2>
                 </>
               )}

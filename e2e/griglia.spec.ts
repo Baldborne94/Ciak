@@ -131,13 +131,37 @@ test('di partenza la videoteca è una parete di locandine, con in cima ciò che 
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`))
 })
 
-test('una serie dalla parete si apre nella sua finestra, coi suoi episodi', async ({ page }) => {
+// Dal NAS: la finestra della serie era un elenco di nomi di file, 331 righe
+// uguali per South Park. Ora una serie riconosciuta apre la sua scheda, alla
+// stagione e all'episodio da cui continuare, e da lì parte l'episodio.
+test('una serie dalla parete apre la sua scheda all’episodio da cui continuare, e da lì parte', async ({ page }) => {
+  const episodio = (n: number) => ({ id: n, episode_number: n, season_number: 1, name: `Capitolo ${n}`, overview: '', air_date: '2024-02-27', runtime: 60, vote_average: 0, still_path: null })
+  await mockTmdb(page, { detailOf: (tipo, n) => DETTAGLI[`${tipo}-${n}`], season: { episodes: [1, 2, 3].map(episodio) } })
   await apri(page)
   await page.getByRole('list', { name: 'Locandine della videoteca' }).getByRole('button', { name: /^Shōgun/ }).click()
-  const finestra = page.getByRole('dialog', { name: 'Shōgun' })
-  await expect(finestra.getByRole('button', { name: /Continua S1E2/ })).toBeVisible()
-  await finestra.getByRole('button', { name: /Continua S1E2/ }).click()
+  await expect(page).toHaveURL(/\/title\/tv\/126308\?season=1&episode=2$/)
+  // I primi due episodi sono nella cartella, il terzo no.
+  await expect(page.getByRole('link', { name: "Guarda l'episodio 1" })).toBeVisible()
+  await expect(page.getByRole('link', { name: "Guarda l'episodio 3" })).toHaveCount(0)
+  await page.getByRole('link', { name: "Guarda l'episodio 2" }).click()
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('shogun2')}$`))
+})
+
+test('da «Continua a guardare» un titolo si toglie col ✕, e le file scorrono con le frecce', async ({ page }) => {
+  await apri(page)
+  const fila = page.getByRole('region', { name: 'Continua a guardare' })
+  const inPrimoPiano = page.getByRole('region', { name: 'In primo piano' })
+  // Due titoli in corso: uno in primo piano, l'altro nella fila.
+  await expect(fila.getByRole('listitem')).toHaveCount(1)
+  await inPrimoPiano.getByRole('button', { name: '✕ Togli da Continua a guardare' }).click()
+  // Tolto quello in primo piano, ci va l'altro, e la fila resta vuota.
+  await expect(fila).toHaveCount(0)
+  await expect(inPrimoPiano.getByRole('heading')).toBeVisible()
+  // Niente barra di scorrimento sotto le file.
+  const barra = await page.getByRole('list', { name: 'Aggiunti di recente' }).or(page.getByRole('list', { name: 'Il commesso consiglia' })).first().evaluate((el) => getComputedStyle(el).scrollbarWidth)
+  expect(barra).toBe('none')
+  // Resta tolto: è una scelta del dispositivo, ricordata.
+  expect(Object.keys(JSON.parse((await page.evaluate(() => localStorage.getItem('ciak:continua-tolti'))) ?? '{}'))).toHaveLength(1)
 })
 
 test('locandine o righe: la scelta si ricorda; cercando, la vetrina lascia il posto ai risultati', async ({ page }) => {

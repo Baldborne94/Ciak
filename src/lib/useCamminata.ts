@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEv
 import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala, type Comandi, type Modulo, type Pianta, type Posa } from './negozio'
 import { posaDiViaggio } from './salaCinema'
 import { orologioViaggio } from './orologioViaggio'
+import { leggiSensibilita, movimentoCredibile, ricorda, SENSIBILITA_BASE } from './sguardoMouse'
 
 // Dove portarsi: «Vai al reparto» ci mette lì subito; il disco invece porta
 // camminando (`da`, in `ms` millisecondi): da dove si è (`'qui'`) verso la
@@ -58,8 +59,6 @@ function comandiDa(premuti: Set<string>): Comandi {
   return c
 }
 
-// Radianti per pixel di mouse: un palmo di tappetino fa mezzo giro.
-const SENSIBILITA = 0.0022
 
 export function useCamminata({
   pianta,
@@ -227,11 +226,16 @@ export function useCamminata({
     const el = contenitore.current
     if (!el || typeof el.requestPointerLock !== 'function') return
     try {
-      // Nei browser recenti torna una promessa, negli altri niente.
-      const esito = el.requestPointerLock() as unknown as Promise<void> | undefined
-      esito?.catch?.(() => {
-        // Rifiutato (succede cliccando subito dopo Esc): si resta col
-        // trascinamento, e il prossimo clic riprova.
+      // I movimenti grezzi del mouse, dove il browser li dà: quelli calcolati
+      // dal cursore su Windows facevano scatti (vedi sguardoMouse.ts). Dove
+      // l'opzione non c'è si ripiega sulla cattura normale. Nei browser
+      // recenti torna una promessa, negli altri niente.
+      const chiedi = (grezzo: boolean) =>
+        (el.requestPointerLock as (o?: { unadjustedMovement?: boolean }) => Promise<void> | undefined)(grezzo ? { unadjustedMovement: true } : undefined)
+      chiedi(true)?.catch?.((e: unknown) => {
+        if (e instanceof DOMException && e.name === 'NotSupportedError') chiedi(false)?.catch?.(() => {})
+        // Altrimenti rifiutato (succede cliccando subito dopo Esc): si resta
+        // col trascinamento, e il prossimo clic riprova.
       })
     } catch {
       // Come sopra, nei browser che lanciano invece di rifiutare.
@@ -239,16 +243,25 @@ export function useCamminata({
   }, [])
 
   useEffect(() => {
+    // La sensibilità scelta per questo dispositivo, riletta a ogni cattura
+    // (cambiata nelle Impostazioni, vale tornando nella Cineteca).
+    let sensibilita = SENSIBILITA_BASE * leggiSensibilita()
+    let recenti: number[] = []
     const cambiato = () => {
       const ora = contenitore.current !== null && document.pointerLockElement === contenitore.current
+      sensibilita = SENSIBILITA_BASE * leggiSensibilita()
+      recenti = []
       bloccatoRef.current = ora
       setBloccato(ora)
       rifaiMira()
     }
     const mosso = (e: MouseEvent) => {
       if (!bloccatoRef.current || inPausaRef.current) return
+      // Uno scatto che il mouse non ha fatto si scarta (vedi sguardoMouse.ts).
+      if (!movimentoCredibile(recenti, e.movementX, e.movementY)) return
+      recenti = ricorda(recenti, e.movementX, e.movementY)
       // Mouse a destra, sguardo a destra; mouse in su, sguardo in su.
-      posa.current = guarda(posa.current, e.movementX * SENSIBILITA, -e.movementY * SENSIBILITA)
+      posa.current = guarda(posa.current, e.movementX * sensibilita, -e.movementY * sensibilita)
       disegna()
       rifaiMira()
     }

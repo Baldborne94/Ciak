@@ -33,3 +33,15 @@ export function vocePerGriglia(c: Custodia, { voce, episodi }: { voce?: VoceStre
   }
   return { custodia: c, progresso, nota: c.disco.stato === 'riprendi' ? `Riprendi «${c.disco.titolo}»` : c.disco.stato === 'visto' ? (c.parti ? '✓ Visto' : '✓ Visti tutti') : null, qualita }
 }
+
+// Una serie riconosciuta si apre nella sua scheda, alla stagione e
+// all'episodio da cui continuare: lì gli episodi hanno titoli, fotogrammi e
+// la modalità senza spoiler, e quelli che sono nella videoteca partono da lì.
+// La finestra della videoteca era un elenco di nomi di file (331 righe
+// uguali per South Park). Una serie non riconosciuta non ha una scheda: null.
+export function schedaDellaSerie(c: Pick<Custodia, 'tipo' | 'chiavi' | 'disco'>): string | null {
+  const tv = c.tipo === 'serie' ? /^tv-(\d+)$/.exec(c.chiavi[0] ?? '') : null
+  if (!tv) return null
+  const se = /^S(\d+)E(\d+)$/i.exec(c.disco.episodio ?? '')
+  return `/title/tv/${tv[1]}${se ? `?season=${Number(se[1])}&episode=${Number(se[2])}` : ''}`
+}

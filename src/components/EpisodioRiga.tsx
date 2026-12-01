@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type { Episode } from '../lib/types'
 
 const STILL_BASE = 'https://image.tmdb.org/t/p/w300'
@@ -13,6 +14,7 @@ export default function EpisodioRiga({
   nascosto,
   onRivela,
   onSegna,
+  guarda,
 }: {
   episodio: Episode
   visto: boolean
@@ -21,6 +23,8 @@ export default function EpisodioRiga({
   onRivela: () => void
   // Assente senza login: non c'è dove salvare la spunta.
   onSegna?: () => void
+  // Il file dell'episodio nella videoteca: «▶» lo fa partire da qui.
+  guarda?: { to: string; titolo: string; file: string | null }
 }) {
   return (
     <div
@@ -73,6 +77,17 @@ export default function EpisodioRiga({
           e.overview && <p className="mt-1 line-clamp-2 text-sm text-zinc-400">{e.overview}</p>
         )}
       </div>
+      {guarda && (
+        <Link
+          to={guarda.to}
+          state={{ titolo: guarda.titolo, file: guarda.file ?? undefined }}
+          aria-label={`Guarda l'episodio ${e.episodeNumber}`}
+          title="Guarda dalla videoteca"
+          className="flex h-10 w-10 shrink-0 items-center justify-center self-center rounded-full bg-projector text-lg text-theatre-950 shadow transition hover:scale-105"
+        >
+          ▶
+        </Link>
+      )}
       {onSegna && (
         <button
           onClick={onSegna}
