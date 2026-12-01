@@ -1320,6 +1320,13 @@ test('con i tempi esatti di TheIntroDB la sigla si salta proprio dove c’è, ep
   // I tempi esatti non si «imparano» per la serie: restano quelli di prima.
   expect(await page.evaluate(() => localStorage.getItem('ciak:punti-sigla:tv-126308'))).toBe('{"inizio":4,"coda":120}')
 
+  // Dal NAS: i tempi di TheIntroDB sono di un'edizione, e il file può averne
+  // un'altra. Si corregge dove finisce davvero la sigla, e vale per la serie.
+  await videoA(page, 282)
+  await page.getByRole('button', { name: '📍 La sigla finisce qui' }).click()
+  await expect(page.getByText(/sigla da 3:20 a 4:42 \(corretta per questa serie: TheIntroDB diceva 4:50\)/)).toBeVisible()
+  expect(JSON.parse((await page.evaluate(() => localStorage.getItem('ciak:punti-sigla:tv-126308'))) ?? '{}')).toMatchObject({ scarto: -8 })
+
   // Con «salta sempre» si salta da sola, passandoci sopra.
   await page.getByLabel('Salta sempre la sigla iniziale').check()
   await page.getByLabel('passa subito al prossimo episodio').check()
@@ -1327,7 +1334,8 @@ test('con i tempi esatti di TheIntroDB la sigla si salta proprio dove c’è, ep
   await expect(page.getByRole('heading', { name: 'Shōgun · S1E1' })).toBeVisible()
   await expect(page.getByText(/i tempi esatti di TheIntroDB/)).toBeVisible()
   await videoA(page, 200.25)
-  expect(await saltoDelVideo(page)).toBe(290)
+  // Dove la sigla finisce davvero in questo file, non dove dice TheIntroDB.
+  expect(await saltoDelVideo(page)).toBe(282)
   await expect(page.getByRole('button', { name: '↩ Rivedi la sigla' })).toBeVisible()
 
   // I titoli di coda partono a 56:40: lì il conto alla rovescia, non prima.

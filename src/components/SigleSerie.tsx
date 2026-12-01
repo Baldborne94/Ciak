@@ -9,6 +9,8 @@ import type { PuntiSigla, SaltaSigle } from '../lib/sigle'
 interface Props {
   punti: PuntiSigla
   onReimpara: () => void
+  // «📍 La sigla finisce qui»: corregge la fine (o lo scarto di TheIntroDB).
+  onFineQui?: () => void
   scelte: SaltaSigle
   onScelte: (nuove: Partial<SaltaSigle>) => void
   // I tempi esatti di TheIntroDB per questo episodio, già scritti.
@@ -18,7 +20,7 @@ interface Props {
   conEsatteFine: boolean
 }
 
-export default function SigleSerie({ punti, onReimpara, scelte, onScelte, esatte, conEsatteInizio, conEsatteFine }: Props) {
+export default function SigleSerie({ punti, onReimpara, onFineQui, scelte, onScelte, esatte, conEsatteInizio, conEsatteFine }: Props) {
   const inizio = conEsatteInizio ? null : punti.inizio
   const fine = conEsatteInizio ? null : punti.fine
   const coda = conEsatteFine ? null : punti.coda
@@ -43,7 +45,25 @@ export default function SigleSerie({ punti, onReimpara, scelte, onScelte, esatte
           </label>
         </fieldset>
       </div>
-      {esatte && <p className="text-xs text-zinc-500">{esatte}</p>}
+      {esatte && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          {esatte}
+          {punti.scarto ? (
+            <button type="button" onClick={onReimpara} className="text-projector underline-offset-2 hover:underline">
+              Torna ai tempi di TheIntroDB
+            </button>
+          ) : null}
+        </p>
+      )}
+      {onFineQui && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          La sigla finisce prima o dopo il salto? Fermati dove finisce davvero e premi
+          <button type="button" onClick={onFineQui} className="rounded-md bg-theatre-800 px-2 py-0.5 text-zinc-200 hover:bg-theatre-700">
+            📍 La sigla finisce qui
+          </button>
+          (vale per tutta la serie).
+        </p>
+      )}
       {inizio === null && !conEsatteInizio && (
         <p className="text-xs text-zinc-500">
           La prima volta premi «⏭ Salta sigla» quando la sigla parte: Ciak ricorda il punto per questa serie. Se salta troppo o

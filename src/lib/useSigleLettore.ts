@@ -18,6 +18,8 @@ import {
   type PuntiSigla,
   type Salto,
   type SaltaSigle,
+  conScarto,
+  correzioneFine,
 } from './sigle'
 import { sigleEpisodio, type SigleEpisodio } from './sigleOnline'
 import { formattaTempo, type VoceStreaming } from './streaming'
@@ -87,7 +89,8 @@ export function useSigleLettore(
       vivo = false
     }
   }, [voceTv?.tmdb_id, voceTv?.stagione, voceTv?.episodio])
-  const siglaEsatta = esatte?.inizio ?? null
+  // Corretti dallo scarto della serie, se chi guarda li ha corretti.
+  const siglaEsatta = esatte?.inizio ? conScarto(esatte.inizio, punti.scarto) : null
   const codaEsatta = esatte?.finale ?? null
 
   // Premuto a mano durante la sigla finale: quanto mancava alla fine è dove
@@ -113,7 +116,9 @@ export function useSigleLettore(
     const da = v.currentTime
     const a = arrivoSalto(da, punti, durataSigla, Number.isFinite(v.duration) ? v.duration : null, siglaEsatta)
     v.currentTime = a
-    if (!siglaEsatta) ultimoSalto.current = { da, a, quando: Date.now() }
+    // Anche coi tempi esatti: se poi si riporta la barra dove la sigla finisce
+    // davvero, quello è lo scarto di TheIntroDB per questa serie (suSalto).
+    ultimoSalto.current = { da, a, quando: Date.now() }
     setSiglaSaltata(true)
     if (automatica) setRivedi(da)
     // Con i tempi esatti non c'è niente da imparare, e un inizio già noto non
@@ -155,15 +160,24 @@ export function useSigleLettore(
     const fine = fineDaCorrezione(ultimoSalto.current, t, Date.now())
     if (fine !== null) {
       ultimoSalto.current = null
-      imparaPunti({ fine })
+      imparaPunti(correzioneFine(fine, esatte?.inizio ?? null))
     }
+  }
+
+  // «📍 La sigla finisce qui»: il punto in cui si è, detto apposta.
+  function fineSiglaQui() {
+    const v = videoRef.current
+    if (!v || !serie) return
+    imparaPunti(correzioneFine(v.currentTime, esatte?.inizio ?? null))
   }
 
   // Per il pannello «Sigle»: i tempi esatti, quando valgono loro.
   const testoEsatte =
     esatte && (esatte.inizio || esatte.finale)
       ? `Per questo episodio valgono i tempi esatti di TheIntroDB${
-          esatte.inizio ? `: sigla da ${formattaTempo(esatte.inizio.da)} a ${formattaTempo(esatte.inizio.a)}` : ''
+          siglaEsatta
+            ? `: sigla da ${formattaTempo(siglaEsatta.da)} a ${formattaTempo(siglaEsatta.a)}${punti.scarto ? ` (corretta per questa serie: TheIntroDB diceva ${formattaTempo(esatte.inizio?.a ?? 0)})` : ''}`
+            : ''
         }${esatte.finale ? `${esatte.inizio ? ',' : ':'} titoli di coda da ${formattaTempo(esatte.finale.da)}` : ''}.`
       : null
 
@@ -186,6 +200,7 @@ export function useSigleLettore(
     prossimoDallaSigla,
     suTempo,
     suSalto,
+    fineSiglaQui,
     conEsatteInizio: siglaEsatta !== null,
     conEsatteFine: codaEsatta !== null,
     testoEsatte,

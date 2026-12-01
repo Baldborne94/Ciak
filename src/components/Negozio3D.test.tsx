@@ -68,7 +68,7 @@ describe('Negozio3D', () => {
     // Una guida per lettera, davanti al primo titolo che comincia così.
     const guide = [...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)
     expect(guide).toEqual('ABCDEFGHIJKLMNO'.split(''))
-    expect(screen.getByRole('button', { name: 'A film 0 (1979)' }).parentElement?.querySelector('[data-guida]')?.textContent).toBe('A')
+    expect(screen.getByRole('button', { name: 'A film 0 (1979)' }).parentElement?.parentElement?.querySelector('[data-guida]')?.textContent).toBe('A')
   })
 
   it('dove il reparto ha il cartellino, la sua prima guida non ci finisce sotto', () => {
@@ -84,7 +84,8 @@ describe('Negozio3D', () => {
     cofanetto.dischi = [cofanetto.disco, { ...cofanetto.disco, videoId: 'loc-2', titolo: 'Aliens' }]
     const pianta = disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Horror', custodie: [cofanetto] }] }])
     render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
-    expect(screen.getByRole('button', { name: 'Alien Collection (cofanetto, 2 film)' })).toHaveTextContent('2 film')
+    // Sul cartellino sotto la custodia, non sulla copertina.
+    expect(screen.getByRole('button', { name: 'Alien Collection (cofanetto, 2 film)' }).parentElement).toHaveTextContent('2 film')
   })
 
   it('le custodie sono pulsanti col titolo e l’anno, e con un clic si prendono', async () => {

@@ -3,21 +3,23 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import SigleSerie from './SigleSerie'
 import { PUNTI_VUOTI, type PuntiSigla } from '../lib/sigle'
 
-function monta(punti: PuntiSigla = PUNTI_VUOTI, { fine = false, conEsatteInizio = false, conEsatteFine = false } = {}) {
+function monta(punti: PuntiSigla = PUNTI_VUOTI, { fine = false, conEsatteInizio = false, conEsatteFine = false, esatte = null as string | null } = {}) {
   const onReimpara = vi.fn()
   const onScelte = vi.fn()
+  const onFineQui = vi.fn()
   render(
     <SigleSerie
       punti={punti}
       onReimpara={onReimpara}
+      onFineQui={onFineQui}
       scelte={{ inizio: false, fine }}
       onScelte={onScelte}
-      esatte={null}
+      esatte={esatte}
       conEsatteInizio={conEsatteInizio}
       conEsatteFine={conEsatteFine}
     />,
   )
-  return { onReimpara, onScelte }
+  return { onReimpara, onScelte, onFineQui }
 }
 
 describe('SigleSerie', () => {
@@ -52,5 +54,14 @@ describe('SigleSerie', () => {
     expect(onScelte).toHaveBeenLastCalledWith({ fine: true })
     fireEvent.click(screen.getByLabelText('Salta sempre la sigla iniziale'))
     expect(onScelte).toHaveBeenLastCalledWith({ inizio: true })
+  })
+
+  // Dal NAS: TheIntroDB dava la sigla fino a 0:43, nel file finiva a 0:35.
+  it('i tempi sbagliati si correggono: «📍 La sigla finisce qui», e si torna a quelli di TheIntroDB', () => {
+    const { onFineQui, onReimpara } = monta({ ...PUNTI_VUOTI, scarto: -8 }, { conEsatteInizio: true, esatte: 'Per questo episodio valgono i tempi esatti di TheIntroDB: sigla da 0:00 a 0:35 (corretta per questa serie: TheIntroDB diceva 0:43).' })
+    fireEvent.click(screen.getByRole('button', { name: '📍 La sigla finisce qui' }))
+    expect(onFineQui).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Torna ai tempi di TheIntroDB' }))
+    expect(onReimpara).toHaveBeenCalledTimes(1)
   })
 })

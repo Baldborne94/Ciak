@@ -240,7 +240,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   `useRetroCustodia`: chiesti a TMDB con `getRetroCustodia` solo quando la si
   gira, una richiesta leggera; di un cofanetto, i suoi dischi). Sulla
   copertina sullo scaffale niente fascia «Serie» (lo dice la corsia): solo un
-  bollino nell'angolo con le stagioni, o i film del cofanetto. È 3D **col CSS** (`Negozio3D.tsx`),
+  cartellino appeso al bordo del ripiano, sotto la custodia, con le
+  stagioni o i film del cofanetto e la ✓ se è visto: sulla copertina un
+  bollino ne copriva mezza. È 3D **col CSS** (`Negozio3D.tsx`),
   non con un canvas né una libreria: le custodie restano pulsanti veri, che
   si cliccano, si raggiungono con Tab e i test trovano per nome. Le custodie
   stanno in `negozioCustodie.ts`; corsie, scaffali (`riempiModuli`: gli
@@ -421,6 +423,12 @@ Due guardie automatiche, oltre ai test veri e propri:
     cinque minuti («Chapter 1»…) non contano;
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
+  - i **tempi di TheIntroDB si correggono** (`PuntiSigla.scarto`,
+    `conScarto`, `correzioneFine`): sono di un'edizione, e il file può averne
+    un'altra (South Park: sigla «fino a 0:43» che finiva a 0:35). Riportando
+    la barra dove la sigla finisce dopo il salto, o con «📍 La sigla finisce
+    qui», lo scarto vale per tutta la serie; «Torna ai tempi di TheIntroDB»
+    lo toglie.
   - il **prossimo episodio** come sulle piattaforme di streaming
     (`ProssimoEpisodio`, da `ComandiSigla`): in basso a destra sopra la
     barra, col fotogramma e il titolo dal catalogo (`useEpisodiStagione`),

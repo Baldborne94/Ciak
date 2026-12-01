@@ -517,6 +517,7 @@ function LettoreStreaming() {
         <SigleSerie
           punti={sigle.punti}
           onReimpara={() => sigle.imparaPunti(PUNTI_VUOTI)}
+          onFineQui={sigle.fineSiglaQui}
           scelte={sigle.scelte}
           onScelte={sigle.cambiaScelte}
           conEsatteInizio={sigle.conEsatteInizio}
