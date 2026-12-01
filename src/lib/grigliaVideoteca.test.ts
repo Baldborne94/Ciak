@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { vocePerGriglia } from './grigliaVideoteca'
+import { schedaDellaSerie, vocePerGriglia } from './grigliaVideoteca'
 import { custodia } from './negozioProva'
 import type { VoceStreaming } from './streaming'
 
@@ -27,5 +27,17 @@ describe('vocePerGriglia', () => {
     const aMeta = custodia('Aliens', {}, { stato: 'riprendi' }).disco
     const c = custodia('Saga di Alien', { tipo: 'cofanetto', dischi: [visto, aMeta, custodia('Alien³').disco], disco: aMeta })
     expect(vocePerGriglia(c)).toMatchObject({ progresso: 1 / 3, nota: 'Riprendi «Aliens»', qualita: null })
+  })
+})
+
+describe('schedaDellaSerie', () => {
+  it('una serie riconosciuta si apre nella sua scheda, all’episodio da cui continuare', () => {
+    expect(schedaDellaSerie(custodia('South Park', { tipo: 'serie', chiavi: ['tv-2190'] }, { episodio: 'S21E2' }))).toBe('/title/tv/2190?season=21&episode=2')
+    expect(schedaDellaSerie(custodia('Senza sigla', { tipo: 'serie', chiavi: ['tv-5'] }))).toBe('/title/tv/5')
+  })
+
+  it('una serie non riconosciuta, un film o un cofanetto no', () => {
+    expect(schedaDellaSerie(custodia('Cartella', { tipo: 'serie', chiavi: [] }, { episodio: 'S1E1' }))).toBeNull()
+    expect(schedaDellaSerie(custodia('Alien', { chiavi: ['movie-348'] }))).toBeNull()
   })
 })

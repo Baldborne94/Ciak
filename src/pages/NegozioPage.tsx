@@ -12,6 +12,7 @@ import type { Raccolta } from '../lib/raccolte'
 import { usePersoneTitoli } from '../lib/usePersoneTitoli'
 import { leggiSottogeneri, salvaSottogenere } from '../lib/sottogeneriSalvati'
 import { arredoPer } from '../lib/negozioArredo'
+import { CHIAVE_TOLTI, senzaTolti, type Tolti } from '../lib/continuaAGuardare'
 import { CHIAVE_ADDOBBI } from '../lib/stagioneCineteca'
 import { listAll, upsertUserTitle } from '../lib/userTitles'
 import { useIdentityCtx } from '../lib/identityCtx'
@@ -104,9 +105,12 @@ export default function NegozioPage() {
   const chiavi = useMemo(() => chiaviTitoli(composta, archivio), [composta, archivio])
   const conStudi = useMemo(() => chiaviPerLoghi(composta, archivio), [composta, archivio])
   const { persone, mancanti } = usePersoneTitoli(chiavi, conStudi, reparto === 'sottogenere')
+  // Ciò che si è tolto da «Continua a guardare» nella videoteca non sta
+  // nemmeno sul suo espositore qui (vedi continuaAGuardare.ts).
+  const [tolti] = usePersistedState<Tolti>(CHIAVE_TOLTI, {})
   const custodie = useMemo(
-    () => custodieDaVideoteca(composta, archivio, persone, info.saghe).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
-    [composta, archivio, persone, sottogeneri, info.saghe],
+    () => senzaTolti(custodieDaVideoteca(composta, archivio, persone, info.saghe), tolti).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
+    [composta, archivio, persone, sottogeneri, info.saghe, tolti],
   )
   // Gli episodi usciti che mancano nella cartella, serie per serie.
   const stagioniTmdb = useStagioniSerie(useMemo(() => idSerieTmdb(composta.serieGruppi), [composta]))

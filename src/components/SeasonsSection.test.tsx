@@ -31,10 +31,11 @@ const ep = (n: number) => ({
   stillPath: `/still${n}.jpg`,
 })
 
-function monta() {
+function monta(videoteca?: Parameters<typeof SeasonsSection>[0]['videoteca']) {
   return render(
     <MemoryRouter>
       <SeasonsSection
+        videoteca={videoteca}
         tvId={126308}
         seasons={[{ id: 1, seasonNumber: 1, name: 'Stagione 1', episodeCount: 3, posterPath: null, airDate: null, overview: '' }]}
         series={{ tmdbId: 126308, title: 'Shōgun', posterPath: null, genreIds: [] }}
@@ -92,5 +93,18 @@ describe('SeasonsSection senza spoiler', () => {
     const segna = screen.getAllByRole('button', { name: 'Segna come visto' })[0]
     await userEvent.click(segna)
     expect(await screen.findByText('Trama segreta 2')).toBeInTheDocument()
+  })
+})
+
+// Dal NAS: la finestra della serie nella videoteca era un elenco di nomi di
+// file. Ora la serie si apre nella sua scheda, e da lì parte l'episodio.
+describe('SeasonsSection e la videoteca', () => {
+  it('gli episodi che sono nella videoteca si guardano da qui; gli altri no', async () => {
+    const file = { drive_file_id: 'jf-ep2', nome_file: 'Shogun.S01E02.mkv', tmdb_id: 126308, media_type: 'tv', stagione: 1, episodio: 2, titolo: 'Shōgun', poster_path: null, abbinato_a_mano: false, posizione: 0, durata: null, secondi_visti: 0, visto_il: null }
+    monta([file as never])
+    const guarda = await screen.findByRole('link', { name: "Guarda l'episodio 2" })
+    expect(guarda).toHaveAttribute('href', '/streaming/jf-ep2')
+    expect(screen.queryByRole('link', { name: "Guarda l'episodio 1" })).toBeNull()
+    expect(screen.queryByRole('link', { name: "Guarda l'episodio 3" })).toBeNull()
   })
 })

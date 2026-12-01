@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { consiglia, durataLeggibile, maratonaDi, pesiGeneri } from './commesso'
+import { chiaviViste, consiglia, durataLeggibile, maratonaDi, pesiGeneri } from './commesso'
 import { custodia } from './negozioProva'
 import type { UserTitle } from './types'
 
@@ -18,6 +18,31 @@ const nomiGeneri = new Map([
 const giorno = '2026-11-30'
 
 const titolo = (genre_ids: number[], campi: Partial<UserTitle>) => ({ genre_ids, is_favorite: false, personal_rating: null, status: 'watched' as const, ...campi })
+
+// Dal NAS: «Il commesso consiglia» proponeva Pirati dei Caraibi e Il Signore
+// degli Anelli, visti da tempo (nell'archivio) ma mai dal lettore.
+describe('ciò che l’archivio dice visto', () => {
+  const visto = (tmdb_id: number, media_type: UserTitle['media_type'], status: UserTitle['status'] = 'watched') => ({ tmdb_id, media_type, status })
+
+  it('le chiavi dei titoli visti; un anime vale come film e come serie', () => {
+    expect([...chiaviViste([visto(22, 'movie'), visto(1396, 'tv'), visto(129, 'anime'), visto(5, 'movie', 'to_watch')])].sort()).toEqual(['movie-129', 'movie-22', 'tv-129', 'tv-1396'])
+  })
+
+  it('il commesso salta ciò che è visto nell’archivio; un cofanetto solo se visto tutto; ciò che hai cominciato resta', () => {
+    const viste = chiaviViste([visto(22, 'movie'), visto(120, 'movie'), visto(121, 'movie')])
+    const scaffali = [
+      custodia('Pirati dei Caraibi', { chiavi: ['movie-22'] }),
+      custodia('Il Signore degli Anelli', { tipo: 'cofanetto', chiavi: ['movie-120', 'movie-121', 'movie-122'] }),
+      custodia('La compagnia dell’anello', { chiavi: ['movie-120'], inCorso: '2026-11-30T20:00:00Z' }, { stato: 'riprendi' }),
+      custodia('Le due torri', { chiavi: ['movie-121'] }),
+      custodia('Mai riconosciuto'),
+    ]
+    const titoli = consiglia(scaffali, { minuti: null, umore: null }, new Map(), { nomiGeneri, giorno, viste }).map((p) => p.custodia.titolo)
+    expect(titoli).not.toContain('Pirati dei Caraibi')
+    expect(titoli).not.toContain('Le due torri')
+    expect(titoli).toEqual(expect.arrayContaining(['Il Signore degli Anelli', 'La compagnia dell’anello', 'Mai riconosciuto']))
+  })
+})
 
 describe('pesiGeneri', () => {
   it('un preferito conta più di un voto alto, un voto basso conta contro', () => {

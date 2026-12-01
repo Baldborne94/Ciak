@@ -494,6 +494,7 @@ export default function TitleDetail() {
         <SeasonsSection
           tvId={detail.id}
           seasons={detail.seasons}
+          videoteca={videoteca}
           series={{
             tmdbId: detail.id,
             title: displayTitle(detail),

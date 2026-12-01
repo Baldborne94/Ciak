@@ -141,12 +141,22 @@ Due guardie automatiche, oltre ai test veri e propri:
 - L'**elenco della videoteca** (`StreamingPage`) di partenza è una parete di
   locandine (`GrigliaVideoteca`, «▦ Locandine | ≡ Righe», ricordata): le
   locandine sono le custodie della Cineteca (`custodieDaVideoteca`,
-  `vocePerGriglia` per barra, nota e qualità), un film parte e una serie o
-  una saga si apre nella sua finestra. Sopra, sulla parete intera (non
+  `vocePerGriglia` per barra, nota e qualità), un film parte, una serie
+  riconosciuta apre la sua scheda alla stagione e all'episodio da cui
+  continuare (`schedaDellaSerie`: lì gli episodi della videoteca hanno «▶»,
+  `fileDellEpisodio` in `SeasonsSection`; la finestra era un elenco di nomi
+  di file), e una saga o una serie non riconosciuta si apre nella sua
+  finestra. Sopra, sulla parete intera (non
   cercando o filtrando), la **vetrina** (`VetrinaVideoteca`): in primo piano
   ciò che stavi guardando col suo fotogramma (`useRetroCustodia`), e le file
   «Continua a guardare», «Aggiunti di recente» (gli espositori di
-  `arredoPer`) e «Il commesso consiglia» (`consiglia`). La testata
+  `arredoPer`) e «Il commesso consiglia» (`consiglia`). Le file scorrono
+  con le frecce ai lati, senza barra (`FilaScorrevole`; senza mouse col
+  dito). Da «Continua a guardare» un titolo si toglie col ✕ (`togli`,
+  `senzaTolti` in `continuaAGuardare.ts`, `ciak:continua-tolti`: una scelta
+  del dispositivo; vale anche per l'espositore della Cineteca, e
+  riprenderlo lo rimette in fila) e un film si segna visto col ✓
+  (`segnaFilmVisto`). La testata
   (`AzioniVideoteca`) ha le viste, «Aggiorna», la «Salute» col numero di ciò
   che si sa senza leggere i file, e le azioni rare nel menu «⋯ Altro»
   (`MenuAltro`, che tiene montato il contenuto: il selettore di «Apri un
@@ -343,7 +353,8 @@ Due guardie automatiche, oltre ai test veri e propri:
   nell'archivio (`to_watch`); quelli visti o già in lista lo dicono. Il
   **commesso** («🧑‍💼», `CommessoNegozio`, `commesso.ts`) risponde a
   «stasera cosa guardo?» senza AI, fra ciò che è sugli scaffali e non è
-  visto: sta nel tempo che si ha (`Custodia.durata`, dai fatti del titolo in
+  visto, né qui né nell'archivio (`chiaviViste`: un film visto prima della
+  videoteca lo consigliava; ciò che hai cominciato qui resta): sta nel tempo che si ha (`Custodia.durata`, dai fatti del titolo in
   cache), nella voglia (generi di TMDB per umore), prima ciò che si è
   cominciato e poi i gusti dell'archivio (`pesiGeneri`), e dice perché;
   «Portamela» porta allo scaffale con la custodia in mano. Con «🍿 Maratona»

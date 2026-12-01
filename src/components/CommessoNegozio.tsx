@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import CopertinaCustodia from './CopertinaCustodia'
 import { usePersistedState } from '../lib/usePersistedState'
-import { consiglia, pesiGeneri, TEMPI, UMORI, type Umore } from '../lib/commesso'
+import { chiaviViste, consiglia, pesiGeneri, TEMPI, type Umore, UMORI } from '../lib/commesso'
 import type { Custodia } from '../lib/negozio'
 import type { UserTitle } from '../lib/types'
 
@@ -31,7 +31,9 @@ export default function CommessoNegozio({
   const [giro, setGiro] = useState(0)
   const pesi = useMemo(() => pesiGeneri(titoli), [titoli])
   const giorno = new Date().toISOString().slice(0, 10)
-  const proposte = useMemo(() => consiglia(custodie, { minuti, umore, maratona }, pesi, { nomiGeneri, giorno }), [custodie, minuti, umore, maratona, pesi, nomiGeneri, giorno])
+  // Fra ciò che non hai visto, né qui né altrove (vedi chiaviViste).
+  const viste = useMemo(() => chiaviViste(titoli), [titoli])
+  const proposte = useMemo(() => consiglia(custodie, { minuti, umore, maratona }, pesi, { nomiGeneri, giorno, viste }), [custodie, minuti, umore, maratona, pesi, nomiGeneri, giorno, viste])
   const inizio = proposte.length > PER_VOLTA ? (giro * PER_VOLTA) % proposte.length : 0
   const mostrate = proposte.slice(inizio, inizio + PER_VOLTA)
   const tempo = TEMPI.find((t) => t.minuti === minuti)?.label.toLowerCase() ?? ''

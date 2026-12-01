@@ -289,6 +289,11 @@ export function posizionePiuRecente(
 // lasciato a metà (o il primo); per una serie l'episodio chiesto (quello da
 // riprendere) o altrimenti il primo non ancora visto, in ordine di stagione ed
 // episodio. null se il titolo non ha file nella videoteca.
+// Il file di un episodio preciso nella videoteca, se c'è.
+export function fileDellEpisodio(righe: VoceStreaming[], tvId: number, stagione: number, episodio: number): VoceStreaming | null {
+  return righe.find((r) => r.tmdb_id === tvId && r.media_type === 'tv' && r.stagione === stagione && r.episodio === episodio) ?? null
+}
+
 export function fileDaGuardare(
   righe: VoceStreaming[],
   tmdbId: number,
