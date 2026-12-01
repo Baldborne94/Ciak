@@ -12,6 +12,7 @@ import type { Raccolta } from '../lib/raccolte'
 import { usePersoneTitoli } from '../lib/usePersoneTitoli'
 import { leggiSottogeneri, salvaSottogenere } from '../lib/sottogeneriSalvati'
 import { arredoPer } from '../lib/negozioArredo'
+import { CHIAVE_ADDOBBI } from '../lib/stagioneCineteca'
 import { listAll, upsertUserTitle } from '../lib/userTitles'
 import { useIdentityCtx } from '../lib/identityCtx'
 import type { UserTitle } from '../lib/types'
@@ -115,7 +116,9 @@ export default function NegozioPage() {
   const schedaValida = scheda !== null && schede.some((c) => c.nome === scheda) ? scheda : null
   const mostrate = useMemo(() => filtraCustodie(custodie, { scheda: schedaValida, cerca }), [custodie, schedaValida, cerca])
   const sezioni = useMemo(() => sezioniPer(mostrate, reparto, nomiGeneri, schede.map((c) => c.nome)), [mostrate, reparto, nomiGeneri, schede])
-  const arredo = useMemo(() => arredoPer({ custodie: mostrate, titoli, nickname }), [mostrate, titoli, nickname])
+  // Gli addobbi di stagione si spengono dalle Impostazioni.
+  const [addobbi] = usePersistedState<boolean>(CHIAVE_ADDOBBI, true)
+  const arredo = useMemo(() => arredoPer({ custodie: mostrate, titoli, nickname, addobbi }), [mostrate, titoli, nickname, addobbi])
   const pianta = useMemo(
     () =>
       arredaSala(conSalaCinema(disponiNegozio(sezioni)), {

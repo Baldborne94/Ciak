@@ -178,10 +178,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
   Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia
-  arriva in mano dallo scaffale (`.custodia-presa`) e si apre come un
-  Blu-ray (135 × 171): a sinistra la vaschetta coi dischi, a destra il
-  libretto con le informazioni (`CustodiaAperta`), e il disco fa partire il
-  lettore. I dischi stanno in un pannello piatto sopra il coperchio aperto, non
+  arriva in mano dallo scaffale (`.custodia-presa`) ed è un Blu-ray tenuto
+  in mano, non il contenuto di una finestra: riempie lo schermo
+  (`misureCustodia`, `Modal` con `nudo`: niente riquadro né testata, restano
+  Esc, il focus e il clic fuori), con sotto solo il suggerimento e due
+  pulsanti. Si apre (135 × 171): a sinistra la vaschetta coi dischi, a destra
+  il libretto con le informazioni e il sottogenere (`CustodiaAperta`), e il
+  disco fa partire il lettore. Sul telefono in verticale si apre verso l'alto.
+  Le facce sono disegnate a una larghezza di riferimento e ingrandite con
+  `zoom`, che rifà l'impaginazione e lascia il testo nitido. I dischi stanno in un pannello piatto sopra il coperchio aperto, non
   sulla sua faccia girata in 3D: lì il browser sbagliava il bersaglio del clic; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
   poi la fa tornare indietro (`.custodia-riposta`), senza farla sparire di
   colpo. In un cofanetto il primo clic su un disco lo **sceglie**: accanto
@@ -259,7 +264,7 @@ Due guardie automatiche, oltre ai test veri e propri:
   chiede entrando in sala, al buio (`inSala`): ancora entro i cinque secondi
   dal clic in cui il browser lo concede, e senza che la pagina cambi misura
   mentre ci si gira (chiesto al clic, tutta la sala si ridisegnava a metà del
-  movimento). Il buio parte dal velo della custodia (60%), non da zero, e la
+  movimento). Il buio parte dal velo della custodia (75%), non da zero, e la
   luce in sala torna con un attimo di ritardo, perché il primo fotogramma in
   sala è il più pesante; i viaggi contano il tempo con `orologioViaggio`, che
   rallenta su un fotogramma lento invece di saltare avanti. Il disco gira in
@@ -310,7 +315,8 @@ Due guardie automatiche, oltre ai test veri e propri:
   (`Custodia.durate`) che stanno nel tempo (`maratonaDi`), almeno due. Il
   retro della custodia ha anche il trailer (`getRetroCustodia` chiede i video
   nella stessa richiesta; `scegliTrailer` in `tmdb/raw.ts` è la scelta della
-  scheda del titolo), che si guarda accanto alla custodia. La testata della
+  scheda del titolo), che si guarda lì, al posto del fotogramma: chiesto dal
+  libretto (il disco scelto di un cofanetto), la custodia si richiude e si gira. La testata della
   Cineteca sta su una riga a 1280 pixel (lo controlla un E2E): un pulsante
   nuovo ci entra solo come icona sotto i 1536.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
@@ -455,7 +461,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   Natale (1 dicembre–6 gennaio: le parole chiave natalizie, che il filtro dei
   fatti tiene con `PAROLE_STAGIONI`). L'espositore dei consigliati diventa
   quello della festa, coi titoli amati prima, e i neon prendono i colori
-  della festa; con meno di due titoli adatti niente addobbi.
+  della festa; con meno di due titoli adatti niente addobbi. Si spengono
+  dalle Impostazioni (`AddobbiImpostazioni`, `CHIAVE_ADDOBBI`: una scelta,
+  non una copia ricostruibile).
 - Sul telefono e sul tablet la Cineteca ha la **levetta** (`LevettaNegozio`,
   `levetta.ts`): in su avanti, di lato si gira, spinta fino in fondo si
   corre. I suoi comandi si sommano ai tasti in `useCamminata`

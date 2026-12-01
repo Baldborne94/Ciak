@@ -166,11 +166,11 @@
 
 /* Il passaggio in sala: si fa buio, poi la sala si accende piano. */
 /* Il buio comincia dopo che ci si è già girati verso la porta: prima il gesto, poi il passaggio. */
-/* Il buio parte da dove lascia il velo della custodia (bg-black/60 di Modal):
+/* Il buio parte da dove lascia il velo della custodia (bg-black/75 di Modal):
    partendo da zero, la finestra che spariva faceva un lampo di luce. La luce
    in sala torna con un attimo di ritardo: il primo fotogramma in sala è il più
    pesante (la cineteca si nasconde, lo schermo intero), e deve cadere al buio. */
-@keyframes cinema-buio { from { opacity: 0.6; } to { opacity: 1; } }
+@keyframes cinema-buio { from { opacity: 0.75; } to { opacity: 1; } }
 @keyframes cinema-luce { from { opacity: 1; } to { opacity: 0; } }
 .cinema-buio { animation: cinema-buio 0.9s cubic-bezier(0.45, 0, 0.55, 1) forwards; }
 .cinema-luce { animation: cinema-luce 1s cubic-bezier(0.2, 0, 0.2, 1) 0.25s both; }

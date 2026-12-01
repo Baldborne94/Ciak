@@ -8,12 +8,17 @@ export default function Modal({
   onClose,
   children,
   largo = false,
+  nudo = false,
 }: {
   title: string
   onClose: () => void
   children: ReactNode
   // Per ciò che non sta in una colonna stretta (la custodia aperta del negozio).
   largo?: boolean
+  // Senza riquadro né testata: ciò che c'è dentro è l'oggetto stesso (la
+  // custodia presa dallo scaffale), non il contenuto di una finestra. Restano
+  // il ruolo di dialogo, Esc, la trappola del focus e il clic fuori che chiude.
+  nudo?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   // onClose spesso è una funzione inline (cambia a ogni render del genitore):
@@ -61,22 +66,24 @@ export default function Modal({
     // Una finestra più alta dello schermo scorre: centrata col flex, la parte
     // che sbordava (sopra e sotto) restava fuori, irraggiungibile. Il `m-auto`
     // del pannello la centra quando ci sta, e la lascia scorrere quando no.
-    <div className="fixed inset-0 z-[100] flex overflow-y-auto bg-black/60 p-4" onClick={onClose}>
+    <div className={`fixed inset-0 z-[100] flex overflow-y-auto ${nudo ? 'bg-black/75 p-2' : 'bg-black/60 p-4'}`} onClick={onClose}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`m-auto w-full ${largo ? 'max-w-2xl' : 'max-w-sm'} rounded-2xl border border-theatre-700 bg-theatre-900 p-5 shadow-reel focus:outline-none`}
+        className={nudo ? 'm-auto focus:outline-none' : `m-auto w-full ${largo ? 'max-w-2xl' : 'max-w-sm'} rounded-2xl border border-theatre-700 bg-theatre-900 p-5 shadow-reel focus:outline-none`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-display text-lg tracking-wide text-zinc-100">{title}</h3>
-          <button onClick={onClose} aria-label="Chiudi" className="text-zinc-500 hover:text-zinc-200">
-            ✕
-          </button>
-        </div>
+        {!nudo && (
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="font-display text-lg tracking-wide text-zinc-100">{title}</h3>
+            <button onClick={onClose} aria-label="Chiudi" className="text-zinc-500 hover:text-zinc-200">
+              ✕
+            </button>
+          </div>
+        )}
         {children}
       </div>
     </div>
