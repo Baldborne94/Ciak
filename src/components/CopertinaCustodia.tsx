@@ -6,7 +6,7 @@ import type { Custodia } from '../lib/negozio'
 // mosaico dei film per un cofanetto che un'immagine sua non ce l'ha, o il
 // titolo scritto. Il mosaico c'è perché la locandina del primo film su un
 // cofanetto lo faceva scambiare per quel film da solo.
-export default function CopertinaCustodia({ custodia: c, misura, grande = false }: { custodia: Custodia; misura: 'w185' | 'w342'; grande?: boolean }) {
+export default function CopertinaCustodia({ custodia: c, misura, grande = false }: { custodia: Custodia; misura: 'w185' | 'w342' | 'w500'; grande?: boolean }) {
   const [rotta, setRotta] = useState(false)
   const mosaico = c.mosaico && c.mosaico.length >= 2 ? c.mosaico : null
   // Il logo dello studio, quando i film lo hanno in comune: «Disney · Pixar»,

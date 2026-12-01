@@ -215,21 +215,24 @@ test('la custodia presa si gira: sul retro la trama e i dati del film, come su u
   await expect(retro).toContainText('Una tagline')
   await expect(retro).toContainText('118 min')
   await expect(retro).toContainText('Regia di Ridley Scott')
-  // Dal retro il trailer, accanto alla custodia (YouTube è finto: il test resta ermetico).
+  // Il trailer si guarda sul retro, al posto del fotogramma (YouTube è finto: il test resta ermetico).
   await page.route('https://www.youtube.com/**', (route) => route.fulfill({ body: '<html></html>', contentType: 'text/html' }))
   // Dentro la custodia girata in 3D Playwright non lo trova mai «fermo», ma il
   // clic gli arriva (è lui sotto il puntatore): lo si fa dall'elemento, come
   // per la pianta del negozio.
   await retro.getByRole('button', { name: '▶ Trailer' }).evaluate((b) => (b as HTMLButtonElement).click())
   await expect(custodia.getByTitle('Trailer di Alien')).toHaveAttribute('src', /youtube\.com\/embed\/trailer-alien/)
-  // Girata si ingrandisce per leggerla, ma resta dentro la finestra: crescendo
-  // dal centro copriva il titolo in cima.
+  await expect(retro.getByTitle('Trailer di Alien')).toBeVisible()
+  // La custodia è grande quanto lo schermo, senza finestra intorno, ma ci sta
+  // tutta: coi due pulsanti sotto.
   await page.waitForTimeout(800)
-  const finestra = (await custodia.boundingBox())!
-  const titolo = (await custodia.getByRole('heading', { name: 'Alien' }).boundingBox())!
+  const schermo = page.viewportSize()!
   const dove = (await retro.boundingBox())!
-  expect(dove.y).toBeGreaterThanOrEqual(titolo.y + titolo.height)
-  expect(dove.y + dove.height).toBeLessThanOrEqual(finestra.y + finestra.height)
+  expect(dove.y).toBeGreaterThanOrEqual(0)
+  expect(dove.y + dove.height).toBeLessThanOrEqual(schermo.height)
+  expect(dove.height).toBeGreaterThan(schermo.height * 0.6)
+  const rimetti = (await custodia.getByRole('button', { name: 'Rimetti sullo scaffale' }).boundingBox())!
+  expect(rimetti.y + rimetti.height).toBeLessThanOrEqual(schermo.height)
   // Rigirata, si apre e il disco c'è.
   await custodia.getByRole('button', { name: '↺ Torna alla copertina' }).click()
   await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
@@ -548,6 +551,8 @@ test('per sottogenere: dalle parole chiave del catalogo, e quello scelto a mano 
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Azione')
   await scaffali(page).getByRole('button', { name: 'Aliens (1986)' }).click()
   const custodia = page.getByRole('dialog', { name: 'Aliens' })
+  // Il sottogenere sta nel libretto: si sceglie a custodia aperta.
+  await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
   await custodia.getByRole('button', { name: '✎ Scegli' }).click()
   await custodia.getByRole('button', { name: 'Vendetta' }).click()
   await custodia.getByRole('button', { name: 'Salva' }).click()
@@ -612,6 +617,21 @@ test('ad Halloween la cineteca si addobba: l’espositore all’ingresso ha i ti
   await expect(festa.getByRole('button', { name: 'Aliens (1986)' })).toBeAttached()
   await expect(festa.getByRole('button', { name: /canzone del mare/ })).toHaveCount(0)
   await expect(page.getByRole('region', { name: /I consigliati/ })).toHaveCount(0)
+})
+
+test('gli addobbi di stagione si spengono dalle Impostazioni: torna l’espositore dei consigliati', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-31T20:00:00'))
+  await mockTmdb(page, {
+    detailOf: (tipo, n) =>
+      n === 679 ? { ...DETTAGLI['movie-679'], keywords: { keywords: [{ id: 3335, name: 'halloween' }] } } : DETTAGLI[`${tipo}-${n}`],
+  })
+  await page.goto('/settings')
+  const addobbi = page.getByRole('region', { name: 'Addobbi di stagione' }).getByRole('checkbox')
+  await expect(addobbi).toBeChecked()
+  await addobbi.uncheck()
+  await entra(page)
+  await expect(scaffali(page).getByRole('button', { name: 'Alien (1979)' })).toBeAttached()
+  await expect(page.getByRole('region', { name: '🎃 Notte di Halloween' })).toHaveCount(0)
 })
 
 test('all’ingresso «Continua a guardare» ha ciò che hai lasciato a metà, e la custodia si prende da lì', async ({ page }) => {

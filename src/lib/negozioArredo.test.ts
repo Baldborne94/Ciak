@@ -141,6 +141,19 @@ describe('arredoPer', () => {
     expect(arredoPer({ custodie: festa, titoli, nickname: null, giorno: '2026-06-01' }).stagione).toBeNull()
   })
 
+  it('con gli addobbi spenti nelle Impostazioni, anche in stagione resta l’espositore dei consigliati', () => {
+    const festa = [
+      custodia('Klaus', { chiavi: ['movie-30'], generi: [16], parole: ['christmas'] }),
+      custodia('Mamma ho perso l’aereo', { chiavi: ['movie-20'], generi: [35], parole: ['christmas'] }),
+      custodia('Zombi', { chiavi: ['movie-2'], generi: [27] }),
+    ]
+    const acceso = arredoPer({ custodie: festa, titoli, nickname: null, giorno: '2026-12-01' })
+    expect(acceso.stagione?.id).toBe('natale')
+    const spento = arredoPer({ custodie: festa, titoli, nickname: null, giorno: '2026-12-01', addobbi: false })
+    expect(spento.stagione).toBeNull()
+    expect(spento.consigliati.map((c) => c.titolo)).toEqual(['Zombi'])
+  })
+
   it('il nome e il profilo cinefilo, come nel Profilo', () => {
     expect(arredo.proprietario).toBe('Baldborne')
     expect(arredo.persona?.label).toBe('Anima del Brivido')

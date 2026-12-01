@@ -7,6 +7,8 @@ import type { Custodia, Disco } from '../lib/negozio'
 // con anno, durata e generi. Di un cofanetto, i film che contiene.
 // I dischi di un cofanetto si scelgono anche da qui (`onScegli`): allora il
 // retro è quello del film scelto, con «← Tutti i dischi» (`onIndietro`).
+// Il trailer si guarda qui, al posto del fotogramma: è sul retro che si
+// guarda cosa c'è nel film, non in un riquadro a parte.
 // La trama ha lo spazio che resta, e se è lunga scorre: con un titolo su due
 // righe e i crediti su tre ne restavano due righe, tagliate a metà frase.
 
@@ -15,13 +17,16 @@ export default function RetroCustodia({
   generi,
   retro,
   onTrailer,
+  trailer = null,
   onScegli,
   onIndietro,
 }: {
   custodia: Custodia
   generi: string[]
   retro: StatoRetro
-  onTrailer?: (chiave: string) => void
+  onTrailer?: (chiave: string | null) => void
+  // Il trailer aperto: si guarda qui, al posto del fotogramma.
+  trailer?: string | null
   onScegli?: (d: Disco) => void
   onIndietro?: () => void
 }) {
@@ -40,17 +45,30 @@ export default function RetroCustodia({
         )}
         <p className="line-clamp-2 shrink-0 font-display text-sm leading-none">{c.titolo}</p>
         {pronto?.slogan && <p className="line-clamp-2 shrink-0 text-[8px] italic leading-tight text-sky-200">{pronto.slogan}</p>}
-        {pronto?.immagine && (
-          <img src={backdropUrl(pronto.immagine, 'w300') ?? undefined} alt="" draggable={false} className="aspect-[5/2] w-full shrink-0 rounded-sm object-cover ring-1 ring-sky-900" />
-        )}
-        {pronto?.trailer && onTrailer && (
-          <button
-            type="button"
-            onClick={() => onTrailer(pronto.trailer as string)}
-            className="shrink-0 self-start rounded-sm bg-sky-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white hover:bg-sky-500"
-          >
-            ▶ Trailer
-          </button>
+        {trailer ? (
+          <>
+            <div className="aspect-video w-full shrink-0 overflow-hidden rounded-sm bg-black ring-1 ring-sky-900">
+              <iframe src={`https://www.youtube.com/embed/${trailer}?autoplay=1`} title={`Trailer di ${c.titolo}`} className="h-full w-full" allow="autoplay; encrypted-media; fullscreen" allowFullScreen />
+            </div>
+            <button type="button" onClick={() => onTrailer?.(null)} className="shrink-0 self-start text-[8px] uppercase tracking-wider text-sky-300 hover:text-white">
+              ✕ Chiudi il trailer
+            </button>
+          </>
+        ) : (
+          <>
+            {pronto?.immagine && (
+              <img src={backdropUrl(pronto.immagine, 'w780') ?? undefined} alt="" draggable={false} className="aspect-[5/2] w-full shrink-0 rounded-sm object-cover ring-1 ring-sky-900" />
+            )}
+            {pronto?.trailer && onTrailer && (
+              <button
+                type="button"
+                onClick={() => onTrailer(pronto.trailer as string)}
+                className="shrink-0 self-start rounded-sm bg-sky-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white hover:bg-sky-500"
+              >
+                ▶ Trailer
+              </button>
+            )}
+          </>
         )}
         {cofanetto ? (
           <ol className="min-h-0 flex-1 space-y-0.5 overflow-y-auto text-[9px] leading-tight text-zinc-300">

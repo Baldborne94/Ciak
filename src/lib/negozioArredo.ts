@@ -84,6 +84,7 @@ export function arredoPer({
   titoli,
   nickname,
   giorno = new Date().toISOString().slice(0, 10),
+  addobbi = true,
 }: {
   custodie: Custodia[]
   titoli: UserTitle[]
@@ -91,6 +92,9 @@ export function arredoPer({
   // Il giorno di oggi (AAAA-MM-GG): l'espositore cambia ogni giorno, come nei
   // negozi veri, ma resta lo stesso per tutta la giornata.
   giorno?: string
+  // Gli addobbi di stagione (Halloween, Natale): chi li ha spenti nelle
+  // Impostazioni tiene tutto l'anno l'espositore dei suoi consigliati.
+  addobbi?: boolean
 }): Arredo {
   const pesoPer = new Map<string, number>()
   for (const t of titoli) {
@@ -115,7 +119,7 @@ export function arredoPer({
   const viste = custodie.filter((c) => c.dischi.some((d) => d.stato === 'visto'))
   // In stagione, i titoli della festa: prima quelli che ami, poi gli altri,
   // mescolati col giorno.
-  const festa = stagioneDi(giorno)
+  const festa = addobbi ? stagioneDi(giorno) : null
   const diFesta = festa ? custodie.filter((c) => diStagione(c, festa)) : []
   const stagione = festa && diFesta.length >= MIN_STAGIONE ? festa : null
   const consigliati = (stagione ? ordinate(diFesta).map((x) => x.c) : pesate.length > 0 ? pesate : viste).slice(0, MAX_CONSIGLIATI)

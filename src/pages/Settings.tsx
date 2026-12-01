@@ -21,6 +21,7 @@ import {
 import { leggiErrori, cancellaErrori, type ErroreRegistrato } from '../lib/errorLog'
 import { backfillGenreIds, type EsitoBackfill } from '../lib/userTitles'
 import ProfiloBambiniImpostazioni from '../components/ProfiloBambiniImpostazioni'
+import AddobbiImpostazioni from '../components/AddobbiImpostazioni'
 
 function quando(iso: string): string {
   return new Date(iso).toLocaleString('it-IT', {
@@ -429,6 +430,8 @@ export default function Settings() {
         <GeneriSettings />
 
         <ProfiloBambiniImpostazioni />
+
+        <AddobbiImpostazioni />
 
         <DiagnosticaSettings />
 

@@ -40,3 +40,7 @@ export function diStagione(c: Pick<Custodia, 'generi' | 'parole'>, s: Stagione):
 }
 
 export const MIN_STAGIONE = 2
+
+// Gli addobbi si possono spegnere dalle Impostazioni: è una scelta di chi usa
+// il dispositivo (non una copia ricostruibile), accesa di partenza.
+export const CHIAVE_ADDOBBI = 'ciak:addobbi-stagione'
