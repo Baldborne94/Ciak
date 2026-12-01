@@ -157,7 +157,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   a righe lo scelgono in apertura (`ciak:videoteca-forma`).
 - Più **file dello stesso film** (le parti di Memories, due copie) nell'elenco
   dicono cosa li distingue (`distinguiFile`, `partiFilm.ts`); le parti
-  numerate non sono doppioni nella Salute (`sonoParti`). Jellyfin tiene come
+  numerate non sono doppioni nella Salute (`sonoParti`), e sono **un film
+  solo**: `componiVideoteca` le mette insieme come una saga (`GruppoSaga` con
+  `saga.parti`, chiave `parti-movie-<id>`), in ordine di parte. Nell'elenco è
+  una riga che si apre («Film in 3 parti»), nella Cineteca una custodia sola
+  (`Custodia.parti`: un cofanetto con un disco per parte, `Disco.parte`, che
+  si chiama film, ha la trama sul retro e la durata divisa fra i dischi). In
+  una saga vera le parti restano dischi della saga. Due copie restano due. Jellyfin tiene come
   «versioni» dello stesso film i file di una cartella che si chiamano come lei
   seguiti da « - qualcosa», e nell'elenco ne dà uno solo: Ciak chiede
   `MediaSourceCount` e, per chi ne ha più d'una, le versioni
@@ -186,8 +192,19 @@ Due guardie automatiche, oltre ai test veri e propri:
   il libretto con le informazioni e il sottogenere (`CustodiaAperta`), e il
   disco fa partire il lettore. Sul telefono in verticale si apre verso l'alto.
   Le facce sono disegnate a una larghezza di riferimento e ingrandite con
-  `zoom`, che rifà l'impaginazione e lascia il testo nitido. I dischi stanno in un pannello piatto sopra il coperchio aperto, non
-  sulla sua faccia girata in 3D: lì il browser sbagliava il bersaglio del clic; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
+  `zoom`, che rifà l'impaginazione e lascia il testo nitido. La vaschetta
+  (`VaschettaDischi`) è plastica stampata: un incavo per disco col perno e le
+  tacche per le dita, il disco serigrafato (locandina, titolo, riflesso) e,
+  con più dischi, il nome sotto. È disegnata due volte, uguale: `inerte`
+  sulla faccia interna del coperchio (i dischi ci sono già mentre si apre), e
+  coi pulsanti in un pannello piatto sopra il coperchio aperto, non
+  sulla sua faccia girata in 3D: lì il browser sbagliava il bersaglio del clic
+  (per questo il coperchio si apre di 180° esatti: i due devono combaciare).
+  Le scritte della vaschetta sono decorazione e le scrive il CSS
+  (`data-scritta`, `content: attr()`): nel DOM, doppie, farebbero trovare
+  quattro «Alien» a chi ne cerca uno. «Gira la custodia» da aperta prima
+  chiude il coperchio e solo dopo la gira (`gira`, `CHIUSURA`): insieme, a
+  metà giro le facce si accavallavano; «Rimetti sullo scaffale» (ed Esc) prima la richiude e
   poi la fa tornare indietro (`.custodia-riposta`), senza farla sparire di
   colpo. In un cofanetto il primo clic su un disco lo **sceglie**: accanto
   (`DiscoScelto`) e sul retro ci sono trama, slogan, crediti e trailer di quel

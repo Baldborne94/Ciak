@@ -275,12 +275,70 @@ describe('CustodiaAperta', () => {
     expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
   })
 
-  it('aperta, girandola prima si richiude', async () => {
+  it('aperta, girandola prima si richiude e solo dopo si gira', async () => {
     prendi()
     await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
     expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    // Il coperchio si sta chiudendo: il disco non si prende più, ma la custodia
+    // non è ancora girata. Insieme, a metà giro, le facce si accavallavano.
     expect(screen.getByRole('button', { name: /Guarda «Alien»/ })).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('La custodia si richiude, e si gira…')
+    expect(screen.queryByRole('region', { name: 'Retro della custodia' })).toBeNull()
+    // Nel frattempo non la si riapre né la si gira due volte.
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '↻ Gira la custodia' })).toBeDisabled()
+    // Chiusa, si gira.
+    expect(await screen.findByRole('region', { name: 'Retro della custodia' }, { timeout: 2000 })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '↺ Torna alla copertina' })).toBeEnabled()
+  })
+
+  it('chiusa, si gira subito; e rigirata torna alla copertina', async () => {
+    prendi()
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    expect(screen.getByRole('region', { name: 'Retro della custodia' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '↺ Torna alla copertina' }))
+    expect(screen.queryByRole('region', { name: 'Retro della custodia' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
+  })
+
+  it('rimessa sullo scaffale mentre si richiude per girarsi, non si gira più', async () => {
+    const { onChiudi } = prendi()
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Rimetti sullo scaffale' }))
+    await waitFor(() => expect(onChiudi).toHaveBeenCalledTimes(1), { timeout: 2000 })
+    expect(screen.queryByRole('region', { name: 'Retro della custodia' })).toBeNull()
+  })
+
+  // Le tre parti di Memories: un film solo, con un disco per parte.
+  it('un film in più parti si chiama film, e ogni disco è una parte: si sceglie e si guarda', async () => {
+    const parte = (n: number, nome: string): Disco => ({
+      videoId: `jf-m${n}`, file: `Memories (1995) - 0${n} - ${nome}.mkv`, titoloLettore: `Memories · 0${n} - ${nome}`, titolo: `Memories · 0${n} - ${nome}`,
+      anno: '1995', episodio: null, stato: n === 1 ? 'visto' : 'nuovo', poster: '/m.jpg', chiave: 'movie-42994', parte: `Parte ${n} · ${nome}`,
+    })
+    const dischi = [parte(1, 'Magnetic Rose'), parte(2, 'Stink Bomb'), parte(3, 'Cannon Fodder')]
+    const { onGuarda } = prendi(custodia({ titolo: 'Memories', tipo: 'cofanetto', parti: true, chiavi: ['movie-42994'], dischi, disco: dischi[1] }))
+    expect(screen.getByRole('dialog', { name: 'Memories' })).toHaveTextContent('Film in 3 parti')
+    expect(within(screen.getByRole('list', { name: 'Parti del film' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Parte 1 · Magnetic Rose · ✓ Visto',
+      'Parte 2 · Stink Bomb',
+      'Parte 3 · Cannon Fodder',
+    ])
+    await userEvent.click(screen.getByRole('button', { name: 'Apri la custodia' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Scegli il disco «Memories · 03 - Cannon Fodder»' }))
+    expect(onGuarda).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('region', { name: /^Disco 3/ })).getByRole('button', { name: '▶ Guarda questa parte' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '▶ Guarda «Memories · 03 - Cannon Fodder»' }))
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[2]), { timeout: 2000 })
+  })
+
+  it('il retro di un film in più parti è la sua trama, non un elenco di dischi', async () => {
+    const dischi = [1, 2].map((n): Disco => ({ videoId: `m${n}`, file: `M - 0${n}.mkv`, titoloLettore: `M · 0${n}`, titolo: `M · 0${n}`, anno: null, episodio: null, stato: 'nuovo', poster: null, chiave: 'movie-42994', parte: `Parte ${n}` }))
+    prendi(custodia({ titolo: 'Memories', tipo: 'cofanetto', parti: true, chiavi: ['movie-42994'], dischi, disco: dischi[0] }))
+    await userEvent.click(screen.getByRole('button', { name: '↻ Gira la custodia' }))
+    expect(await screen.findByLabelText('Trama')).toHaveTextContent('Nello spazio nessuno può sentirti urlare.')
+    expect(screen.getByRole('region', { name: 'Retro della custodia' })).toHaveTextContent('2 parti')
   })
 
   it('scelto un disco del cofanetto, accanto c’è di cosa parla quel film, chi l’ha fatto e il suo trailer', async () => {

@@ -23,12 +23,28 @@ export function distinguiFile(nomi: string[]): string[] {
 }
 
 // Il numero della parte all'inizio di ciò che distingue: «01 - …», «Parte 2»,
-// «CD1», «pt. 3», «Disco 2».
-const PARTE = /^(?:(?:parte?|part|pt\.?|cd|dis[ck]o?)\s*)?(\d{1,2})(?!\d)/i
+// «CD1», «pt. 3», «Disco 2». Non «4K» né «8bit»: lì il numero è una qualità,
+// e due copie in qualità diverse non sono due parti.
+const PARTE = /^(?:(?:parte?|part|pt\.?|cd|dis[ck]o?)\s*)?(\d{1,2})(?![\da-z])/i
 
 // Sono parti di un'opera, non copie: ognuna ha un numero, e i numeri sono diversi.
 export function sonoParti(nomi: string[]): boolean {
   const resti = distinguiFile(nomi)
   const numeri = resti.map((r) => PARTE.exec(r)?.[1])
   return nomi.length > 1 && numeri.every((x) => x !== undefined) && new Set(numeri.map(Number)).size === numeri.length
+}
+
+// Il numero di una parte, da ciò che la distingue («02 - Stink Bomb» → 2).
+export function numeroParte(resto: string): number | null {
+  const n = PARTE.exec(resto)?.[1]
+  return n === undefined ? null : Number(n)
+}
+
+// Come si chiama una parte sul suo disco: «Parte 2 · Stink Bomb», o solo
+// «Parte 2» per un «CD2» che un nome non ce l'ha.
+export function nomeParte(resto: string): string {
+  const m = PARTE.exec(resto)
+  if (!m) return resto
+  const nome = pulisci(resto.slice(m[0].length))
+  return `Parte ${Number(m[1])}${nome ? ` · ${nome}` : ''}`
 }

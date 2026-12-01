@@ -13,6 +13,7 @@ export default function SagaVideoteca({
   onCancella,
   cancellando = false,
   azioni,
+  parti = false,
   children,
 }: {
   nome: string
@@ -28,6 +29,8 @@ export default function SagaVideoteca({
   cancellando?: boolean
   // Altri comandi a saga aperta (per quelle fatte a mano: modificarla, la copertina).
   azioni?: ReactNode
+  // Non una saga: un film solo in più file (le parti di Memories).
+  parti?: boolean
   children: ReactNode
 }) {
   const [apertaQui, setApertaQui] = useState(false)
@@ -54,9 +57,9 @@ export default function SagaVideoteca({
             {nome} <span className="text-zinc-500">{aperta ? '▾' : '▸'}</span>
           </span>
           <span className="block truncate text-xs text-zinc-500">
-            Saga · {quanti} film
+            {parti ? `Film in ${quanti} parti` : `Saga · ${quanti} film`}
             {anni && ` · ${anni}`}
-            {visti > 0 && ` · ${visti === quanti ? 'tutti visti' : `${visti} visti`}`}
+            {visti > 0 && ` · ${visti === quanti ? (parti ? 'visto tutto' : 'tutti visti') : parti ? `${visti} viste` : `${visti} visti`}`}
           </span>
         </span>
       </button>
@@ -75,7 +78,7 @@ export default function SagaVideoteca({
               )}
             </div>
           )}
-          <ul aria-label={`Film di ${nome}`} className="divide-y divide-theatre-800 pl-6">
+          <ul aria-label={parti ? `Parti di ${nome}` : `Film di ${nome}`} className="divide-y divide-theatre-800 pl-6">
             {children}
           </ul>
         </div>

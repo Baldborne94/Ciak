@@ -4,7 +4,7 @@ import type { VideoFile } from './fileVideo'
 import type { InfoTitoli } from './useInfoTitoli'
 import type { VoceStreaming } from './streaming'
 import type { Raccolta } from './raccolte'
-import { chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, etichettaDisco, filtraCustodie, loghiCofanetto, schedeNegozio, type Custodia, type Studio } from './negozioCustodie'
+import { chiaviPerLoghi, chiaviTitoli, custodiaDi as custodiaDiTitolo, custodieDaVideoteca, etichettaDisco, filtraCustodie, loghiCofanetto, quantiDischi, schedeNegozio, type Custodia, type Studio } from './negozioCustodie'
 import { custodia } from './negozioProva'
 
 // Le custodie del negozio: una per film, una per serie, un cofanetto per
@@ -241,6 +241,38 @@ describe('custodieDaVideoteca', () => {
     expect(di('Paprika.2006').saga).toBeUndefined()
     // Di una serie, un episodio.
     expect(di('Shōgun').durata).toBe(58)
+  })
+
+  // Dal NAS: le tre parti di Memories erano tre custodie uguali sullo scaffale.
+  it('un film in più parti è una custodia sola, con un disco per parte', () => {
+    const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) => video(`jf-m${i + 1}`, `Memories (1995) - ${p}.mkv`, { categoria: 'ANIME', cartella: 'Memories (1995)' }))
+    const arch = new Map(parti.map((v, i) => [v.id, voce(v.id, { tmdb_id: 42994, media_type: 'movie', titolo: 'Memories', poster_path: '/m.jpg', ...(i === 0 ? { visto_il: '2026-03-01T00:00:00Z' } : {}) })]))
+    const durate = new Map([['movie-42994', { registi: ['Katsuhiro Otomo'], attori: [], durata: 113 }]])
+    const tutte = custodieDaVideoteca(componiVideoteca(parti, arch, { ...info, generi: new Map([['movie-42994', [16]]]) }, []), arch, durate)
+    expect(tutte).toHaveLength(1)
+    const [memories] = tutte
+    expect(memories).toMatchObject({ titolo: 'Memories', tipo: 'cofanetto', parti: true, poster: '/m.jpg', scheda: 'Anime', chiavi: ['movie-42994'], registi: ['Katsuhiro Otomo'] })
+    // La locandina del film, non un mosaico di tre locandine uguali.
+    expect(memories.mosaico).toBeUndefined()
+    expect(memories.dischi.map((d) => [d.parte, d.videoId, d.stato])).toEqual([
+      ['Parte 1 · Magnetic Rose', 'jf-m1', 'visto'],
+      ['Parte 2 · Stink Bomb', 'jf-m2', 'nuovo'],
+      ['Parte 3 · Cannon Fodder', 'jf-m3', 'nuovo'],
+    ])
+    // Si riprende dalla prima parte non vista; il lettore dice quale.
+    expect(memories.disco).toMatchObject({ videoId: 'jf-m2', titoloLettore: 'Memories · 02 - Stink Bomb', chiave: 'movie-42994' })
+    // La durata del film divisa fra i dischi: tre volte 113 minuti non è una serata.
+    expect(memories.durate).toEqual([38, 38, 38])
+    expect(memories.durata).toBe(38)
+    expect(quantiDischi(memories)).toBe('3 parti')
+    // Lo si trova cercando il film.
+    expect(custodiaDiTitolo(tutte, 'movie-42994')).toBe(memories)
+  })
+
+  it('quanti dischi: i film di un cofanetto, le stagioni di una serie, niente per un film solo', () => {
+    expect(quantiDischi(di('Alien'))).toBe('3 film')
+    expect(quantiDischi(di('Blade Runner'))).toBeNull()
+    expect(quantiDischi(di('Shōgun'))).toBeNull()
   })
 
   it('una serie di una stagione sola resta un disco solo', () => {

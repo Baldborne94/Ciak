@@ -31,5 +31,5 @@ export function vocePerGriglia(c: Custodia, { voce, episodi }: { voce?: VoceStre
     const nota = c.disco.stato === 'visto' ? '✓ Vista' : visti > 0 || c.disco.stato === 'riprendi' ? `Continua ${c.disco.episodio ?? ''}`.trim() : `${totale} episodi`
     return { custodia: c, progresso, nota, qualita }
   }
-  return { custodia: c, progresso, nota: c.disco.stato === 'riprendi' ? `Riprendi «${c.disco.titolo}»` : c.disco.stato === 'visto' ? '✓ Visti tutti' : null, qualita }
+  return { custodia: c, progresso, nota: c.disco.stato === 'riprendi' ? `Riprendi «${c.disco.titolo}»` : c.disco.stato === 'visto' ? (c.parti ? '✓ Visto' : '✓ Visti tutti') : null, qualita }
 }

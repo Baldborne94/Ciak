@@ -4,7 +4,7 @@ import type { Disco } from '../lib/negozio'
 // Il disco scelto in un cofanetto, accanto alla custodia: di cosa parla quel
 // film, chi l'ha fatto, il suo trailer. Un cofanetto è più film, e prima se ne
 // leggeva solo l'elenco: per sapere di cosa parlava il terzo bisognava aprirne
-// la scheda altrove.
+// la scheda altrove. Di un film in più parti, la trama è quella del film.
 
 export default function DiscoScelto({
   disco: d,
@@ -39,11 +39,11 @@ export default function DiscoScelto({
     <section aria-label={`Disco ${numero}: ${d.titolo}`} className="space-y-2 rounded-lg border border-theatre-800 bg-theatre-900/60 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-display text-lg leading-tight text-zinc-100">
-          {d.titolo}
-          {d.anno && <span className="text-zinc-500"> · {d.anno.slice(0, 4)}</span>}
+          {d.parte ?? d.titolo}
+          {d.anno && !d.parte && <span className="text-zinc-500"> · {d.anno.slice(0, 4)}</span>}
         </p>
         <button type="button" onClick={onTutti} className="text-xs text-zinc-400 hover:text-projector">
-          ← Tutto il cofanetto
+          {d.parte ? '← Tutte le parti' : '← Tutto il cofanetto'}
         </button>
       </div>
       <p className="text-xs text-zinc-500">
@@ -57,7 +57,7 @@ export default function DiscoScelto({
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onGuarda} className="btn-primary">
-          ▶ {verbo} questo film
+          ▶ {verbo} {d.parte ? 'questa parte' : 'questo film'}
         </button>
         {pronto?.trailer && (
           <button type="button" onClick={() => onTrailer(pronto.trailer as string)} className="btn-ghost">

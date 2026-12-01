@@ -1,5 +1,5 @@
 import CopertinaCustodia from './CopertinaCustodia'
-import type { Custodia } from '../lib/negozio'
+import { quantiDischi, type Custodia } from '../lib/negozio'
 import type { VoceGriglia } from '../lib/grigliaVideoteca'
 
 // La videoteca come una parete di locandine, invece di righe da gestore di
@@ -32,7 +32,7 @@ export function Locandina({
   parteSubito?: boolean
 }) {
   const parte = parteSubito || c.tipo === 'film'
-  const quanti = c.tipo === 'cofanetto' ? `${c.dischi.length} film` : c.tipo === 'serie' && c.dischi.length > 1 ? `${c.dischi.length} stagioni` : null
+  const quanti = quantiDischi(c)
   return (
     <button
       type="button"

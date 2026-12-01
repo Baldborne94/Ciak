@@ -1,7 +1,7 @@
 import { titoloVideo, type VideoFile } from './fileVideo'
 import type { Raccolta } from './raccolte'
 import { raggruppaPerCartella, raggruppaSaghe, unisciSaghe, type GruppoSaga } from './saghe'
-import { distinguiFile } from './partiFilm'
+import { distinguiFile, numeroParte, sonoParti } from './partiFilm'
 import { titoloDaMostrare, type VoceStreaming } from './streaming'
 import { posterUrl } from './tmdb'
 import type { InfoTitoli } from './useInfoTitoli'
@@ -74,9 +74,19 @@ export function componiVideoteca(
     const k = chiaveTitolo(f.riga.id) ?? `nome:${f.riga.nome}`
     stessoFilm.set(k, [...(stessoFilm.get(k) ?? []), f])
   }
-  for (const gruppo of stessoFilm.values()) {
+  // Un film in più file numerati («- 01 - Magnetic Rose», «CD2») è un film
+  // solo: le sue parti stanno insieme, in ordine, sotto il suo nome. Tre righe
+  // nell'elenco, e tre custodie uguali sullo scaffale della Cineteca, lo
+  // facevano sembrare tre film. Due copie dello stesso film no: restano due.
+  const filmInParti: { chiave: string; nome: string; film: FilmDellElenco[] }[] = []
+  for (const [k, gruppo] of stessoFilm) {
     if (gruppo.length < 2) continue
-    const resti = distinguiFile(gruppo.map((f) => f.video.name))
+    const nomi = gruppo.map((f) => f.video.name)
+    const resti = distinguiFile(nomi)
+    if (sonoParti(nomi)) {
+      const inOrdine = gruppo.map((f, i) => ({ f, n: numeroParte(resti[i]) ?? 0 })).sort((a, b) => a.n - b.n)
+      filmInParti.push({ chiave: `parti-${k}`, nome: gruppo[0].riga.nome, film: inOrdine.map((x) => x.f) })
+    }
     gruppo.forEach((f, i) => {
       if (resti[i]) f.riga.nome = `${f.riga.nome} · ${resti[i]}`
     })
@@ -94,8 +104,19 @@ export function componiVideoteca(
       return { id, cartella: f.video.cartella, file: f.video.name }
     }),
   )
-  const gruppiSaga = [...perSaghe.saghe, ...perCartella.saghe]
-  const voci = perCartella.sciolti.map((id) => filmPerId.get(id) as FilmDellElenco)
+  // I film in parti rimasti fuori da una saga (che vince: lì ogni parte è un
+  // disco del cofanetto, come ogni altro film).
+  const rimasti = new Set(perCartella.sciolti)
+  const perParti: GruppoSaga[] = filmInParti
+    .filter((g) => g.film.every((f) => rimasti.has(f.riga.id)))
+    .map((g) => ({
+      chiave: g.chiave,
+      saga: { chiave: g.chiave, name: g.nome, posterPath: g.film.map((f) => archivio.get(f.video.id)?.poster_path).find((p) => !!p) ?? null, parti: true },
+      ids: g.film.map((f) => f.riga.id),
+    }))
+  const nelleParti = new Set(perParti.flatMap((g) => g.ids))
+  const gruppiSaga = [...perSaghe.saghe, ...perCartella.saghe, ...perParti]
+  const voci = perCartella.sciolti.filter((id) => !nelleParti.has(id)).map((id) => filmPerId.get(id) as FilmDellElenco)
   const saghe = new Map<string, GruppoSaga>(gruppiSaga.map((g) => [g.chiave, g]))
   for (const g of gruppiSaga) {
     const suoi = g.ids.map((id) => (filmPerId.get(id) as FilmDellElenco).riga)

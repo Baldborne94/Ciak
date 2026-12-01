@@ -295,7 +295,7 @@ export default function StreamingPage() {
         }
         azioni={
           // Una saga fatta dalla cartella non ha una saga di TMDB da modificare.
-          saga.saga.daCartella ? null : !listaId ? (
+          saga.saga.daCartella || saga.saga.parti ? null : !listaId ? (
             // Una saga di TMDB: modificandola diventa tua, al suo posto.
             <button
               type="button"
@@ -324,6 +324,7 @@ export default function StreamingPage() {
             </>
           )
         }
+        parti={saga.saga.parti}
         quanti={suoi.length}
         visti={suoi.filter((f) => !!archivio.get(f.video.id)?.visto_il).length}
         anni={anni.length === 0 ? null : anni[0] === anni[anni.length - 1] ? anni[0] : `${anni[0]}–${anni[anni.length - 1]}`}

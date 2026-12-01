@@ -24,8 +24,9 @@ const peso = (k: Chiave) => 6_000_000 + Object.keys(VIDEO).indexOf(k) * 1000
 const nome = (k: Chiave) => VIDEO[k].split('/').pop() as string
 const id = (k: Chiave) => idLocale({ name: nome(k), size: peso(k) })
 
-async function mockCartella(page: Page) {
-  const file = (Object.keys(VIDEO) as Chiave[]).map((k) => [VIDEO[k], peso(k)] as const)
+// `altri`: file in più per un test solo, col loro peso.
+async function mockCartella(page: Page, altri: (readonly [string, number])[] = []) {
+  const file = [...(Object.keys(VIDEO) as Chiave[]).map((k) => [VIDEO[k], peso(k)] as const), ...altri]
   await page.addInitScript((file) => {
     ;(window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () => {
       const ciak = await (await navigator.storage.getDirectory()).getDirectoryHandle('Ciak', { create: true })
@@ -448,6 +449,47 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`), { timeout: 10_000 })
 })
 
+test('un film in più parti (Memories) è una custodia sola, con un disco per parte', async ({ page }) => {
+  const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) => ({ nome: `Memories (1995) - ${p}.mp4`, peso: 7_000_000 + i }))
+  const idParte = (i: number) => idLocale({ name: parti[i].nome, size: parti[i].peso })
+  await mockSupabase(page, {
+    user_streaming: [...VOCI(), ...parti.map((p, i) => ({ ...voce('alien', 42994, 'Memories'), id: `s-memories-${i}`, drive_file_id: idParte(i), nome_file: p.nome }))],
+  })
+  await mockCartella(page, parti.map((p) => [`ANIME/Memories (1995)/${p.nome}`, p.peso] as const))
+  await entra(page)
+
+  // Sullo scaffale una custodia, non tre uguali. (Il catalogo di prova lo
+  // chiama «Titolo 42994».)
+  await page.getByLabel('Cerca nella cineteca').fill('42994')
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption({ index: 1 })
+  await expect(scaffali(page).getByRole('button', { name: /42994/ })).toHaveCount(1)
+  await scaffali(page).getByRole('button', { name: 'Titolo 42994 (film in 3 parti)' }).click()
+
+  const custodia = page.getByRole('dialog', { name: 'Titolo 42994' })
+  await expect(custodia.getByText('Film in 3 parti', { exact: false })).toBeVisible()
+  await expect(custodia.getByRole('list', { name: 'Parti del film' }).getByRole('button')).toHaveText(['Parte 1 · Magnetic Rose', 'Parte 2 · Stink Bomb', 'Parte 3 · Cannon Fodder'])
+  await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
+  // Il primo clic sceglie la parte, il secondo la guarda: parte il suo file.
+  await custodia.getByRole('button', { name: /Scegli il disco «.* · 02 - Stink Bomb»/ }).click()
+  await expect(custodia.getByRole('button', { name: '▶ Guarda questa parte' })).toBeVisible()
+  await custodia.getByRole('button', { name: /▶ Guarda «.* · 02 - Stink Bomb»/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/${idParte(1)}$`), { timeout: 10_000 })
+})
+
+test('aperta, la custodia girata prima si richiude e poi si gira: sul retro la trama', async ({ page }) => {
+  await entra(page)
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  await scaffali(page).getByRole('button', { name: 'Alien (1979)' }).click()
+  const custodia = page.getByRole('dialog', { name: 'Alien' })
+  await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
+  await expect(custodia.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeEnabled()
+  await custodia.getByRole('button', { name: '↻ Gira la custodia' }).click()
+  // Il coperchio si chiude (il disco non si prende più), poi si gira.
+  await expect(custodia.getByRole('button', { name: '▶ Guarda «Alien»' })).toBeDisabled()
+  await expect(custodia.getByRole('region', { name: 'Retro della custodia' })).toBeVisible()
+  await expect(custodia.getByRole('button', { name: '↺ Torna alla copertina' })).toBeEnabled()
+})
+
 test('un cofanetto di una saga incompleta mostra il disco che manca, e lo mette in «Da vedere»', async ({ page }) => {
   const saga = { belongs_to_collection: { id: 8091, name: 'Alien Collection', poster_path: '/alien-saga.jpg' } }
   await mockTmdb(page, {
@@ -688,8 +730,13 @@ test('la pianta vista dall’alto dice dove sei, e un reparto toccato porta lì'
 test('a 1280 pixel la testata della cineteca sta su una riga: la sala resta più alta', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await entra(page)
+  // Si misura quando ci sono: di un elemento non ancora a schermo la misura è
+  // nulla, e sotto carico il test cadeva lì invece che sulla testata.
+  const navigazione = page.getByRole('navigation', { name: 'Vista della videoteca' })
+  await expect(navigazione).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Cineteca' })).toBeVisible()
   const titolo = (await page.getByRole('heading', { name: 'Cineteca' }).boundingBox())!
-  const vista = (await page.getByRole('navigation', { name: 'Vista della videoteca' }).boundingBox())!
+  const vista = (await navigazione.boundingBox())!
   // L'ultimo elemento della testata sta sulla stessa riga del primo.
   expect(Math.abs(vista.y + vista.height / 2 - (titolo.y + titolo.height / 2))).toBeLessThan(12)
 })

@@ -41,6 +41,15 @@ describe('SagaVideoteca', () => {
     expect(screen.getByRole('button', { name: /Alien/ })).toHaveTextContent('tutti visti')
   })
 
+  it('un film in più parti non è una saga: dice che è un film, e quante parti ha', async () => {
+    saga({ nome: 'Memories', parti: true, visti: 1, anni: '1995' })
+    const riga = screen.getByRole('button', { name: /Memories/ })
+    expect(riga).toHaveTextContent('Film in 3 parti · 1995 · 1 viste')
+    expect(riga).not.toHaveTextContent('Saga')
+    await userEvent.click(riga)
+    expect(screen.getByRole('list', { name: 'Parti di Memories' })).toBeInTheDocument()
+  })
+
   it('aperta si può cancellare tutta dal disco', async () => {
     const onCancella = vi.fn()
     saga({ onCancella })

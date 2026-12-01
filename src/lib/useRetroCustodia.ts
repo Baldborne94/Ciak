@@ -5,14 +5,15 @@ import type { Custodia } from './negozio'
 
 // Il retro della custodia, chiesto al catalogo la prima volta che la si gira
 // (non per ogni custodia sullo scaffale) e poi tenuto per la visita. Un
-// cofanetto non ne chiede: il suo retro è l'elenco dei film che contiene.
+// cofanetto non ne chiede: il suo retro è l'elenco dei film che contiene (un
+// film in più parti sì: è un film, con la sua trama).
 
 const letti = new Map<string, RetroCustodia>()
 
 export type StatoRetro = { stato: 'niente' } | { stato: 'leggo' } | { stato: 'pronto'; retro: RetroCustodia } | { stato: 'errore' }
 
 export function useRetroCustodia(c: Custodia, girata: boolean): StatoRetro {
-  return useRetroDi(c.tipo === 'cofanetto' ? undefined : c.chiavi[0], girata)
+  return useRetroDi(c.tipo === 'cofanetto' && !c.parti ? undefined : c.chiavi[0], girata)
 }
 
 // Il retro di un titolo qualunque (`movie-348`): anche di un disco scelto

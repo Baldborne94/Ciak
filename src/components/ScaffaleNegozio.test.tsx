@@ -23,6 +23,11 @@ describe('CopertinaSulloScaffale', () => {
     expect(screen.getByRole('button')).toHaveTextContent('4 film')
   })
 
+  it('un film in più parti dice quante parti, e che è un film', () => {
+    render(<CopertinaSulloScaffale custodia={custodia('Memories', { tipo: 'cofanetto', parti: true, dischi: dischi(3) })} onScegli={() => {}} />)
+    expect(screen.getByRole('button', { name: 'Memories (film in 3 parti)' })).toHaveTextContent('3 parti')
+  })
+
   it('puntata o sotto il mouse si alza senza animazione: un’animazione fa ridisegnare lo scaffale, che lampeggia', () => {
     render(<CopertinaSulloScaffale custodia={custodia('Alien')} onScegli={() => {}} />)
     expect(screen.getByRole('button').className).not.toMatch(/\btransition/)

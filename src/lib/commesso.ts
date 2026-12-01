@@ -121,7 +121,7 @@ export function consiglia(
         if (m) perche.push(`Maratona: ${m.film ? m.film.join(', ') : `${m.quanti} episodi${c.disco.episodio ? `, da ${c.disco.episodio}` : ''}`} · ${durataLeggibile(m.minuti)}`)
         if (c.disco.stato === 'riprendi') perche.push(c.disco.episodio ? `Avevi lasciato a metà ${c.disco.episodio}` : 'L’avevi lasciato a metà')
         else if (iniziato && c.disco.episodio) perche.push(`Continui da ${c.disco.episodio}`)
-        if (c.tipo === 'cofanetto') perche.push(`Dal cofanetto, «${c.disco.titolo}»`)
+        if (c.tipo === 'cofanetto') perche.push(c.parti ? (c.disco.parte ?? 'Un film in più parti') : `Dal cofanetto, «${c.disco.titolo}»`)
         const preferito = gusti.find((x) => x.peso > 0 && nomiGeneri.has(x.g))
         if (preferito) perche.push(`Ti piace il genere ${nomiGeneri.get(preferito.g)}`)
         if (c.durata && !m) perche.push(`Dura ${durataLeggibile(c.durata)}${c.tipo === 'serie' ? ' a episodio' : ''}`)
