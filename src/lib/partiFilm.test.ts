@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { distinguiFile, sonoParti } from './partiFilm'
+import { distinguiFile, nomeParte, numeroParte, sonoParti } from './partiFilm'
 
 // Più file dello stesso film: cosa li distingue, e se sono parti o copie.
 
@@ -26,5 +26,20 @@ describe('sonoParti', () => {
     expect(sonoParti(['Dune.2021.1080p.mp4', 'Dune.2021.2160p.mp4'])).toBe(false)
     // Lo stesso numero due volte: copie della stessa parte.
     expect(sonoParti(['Film - 01.mp4', 'Film - 01 .copia.mp4'])).toBe(false)
+    // Un numero che è una qualità: due copie, non due parti.
+    expect(sonoParti(['Dune.2021.4K.mkv', 'Dune.2021.8bit.mkv'])).toBe(false)
+  })
+})
+
+describe('il nome di una parte', () => {
+  it('il suo numero, e come si chiama sul disco', () => {
+    expect(numeroParte('02 - Stink Bomb')).toBe(2)
+    expect(numeroParte('copia')).toBeNull()
+    expect(nomeParte('02 - Stink Bomb')).toBe('Parte 2 · Stink Bomb')
+    // Senza un nome suo, solo il numero.
+    expect(nomeParte('CD1')).toBe('Parte 1')
+    expect(nomeParte('Parte 3')).toBe('Parte 3')
+    // Ciò che non è una parte resta com'è.
+    expect(nomeParte('copia')).toBe('copia')
   })
 })

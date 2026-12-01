@@ -78,13 +78,44 @@ describe('componiVideoteca', () => {
 })
 
 describe('più file dello stesso film', () => {
-  it('le parti di un film a episodi sono righe che dicono quale parte, non tre righe uguali', () => {
-    const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) =>
+  const partiMemories = () =>
+    ['03 - Cannon Fodder', '01 - Magnetic Rose', '02 - Stink Bomb'].map((p, i) =>
       video(`jf-${i}`, `Memories (1995) - ${p}.mkv`, { categoria: 'Anime', cartella: 'Memories (1995)' }),
     )
+
+  // Dal NAS: le tre parti di Memories erano tre righe nell'elenco, e tre
+  // custodie uguali sullo scaffale della Cineteca. È un film solo.
+  it('le parti numerate di un film stanno insieme sotto il suo nome, in ordine, e ognuna dice quale parte è', () => {
+    const parti = partiMemories()
     const arch = new Map(parti.map((v) => [v.id, voce(v.id, { tmdb_id: 42994, media_type: 'movie', titolo: 'Memories', poster_path: '/m.jpg' })]))
-    const nomi = componiVideoteca(parti, arch, VUOTE, []).voci.map((v) => v.riga.nome)
-    expect(nomi).toEqual(['Memories · 01 - Magnetic Rose', 'Memories · 02 - Stink Bomb', 'Memories · 03 - Cannon Fodder'])
+    const composta = componiVideoteca(parti, arch, VUOTE, [])
+    expect(composta.voci.map((v) => v.riga.nome)).toEqual(['Memories'])
+    const gruppo = composta.saghe.get('parti-movie-42994')
+    expect(gruppo?.saga).toMatchObject({ name: 'Memories', posterPath: '/m.jpg', parti: true })
+    // In ordine di parte, non di arrivo.
+    expect(gruppo?.ids.map((id) => composta.filmPerId.get(id)?.riga.nome)).toEqual(['Memories · 01 - Magnetic Rose', 'Memories · 02 - Stink Bomb', 'Memories · 03 - Cannon Fodder'])
+    // Si trova anche cercando una parte.
+    expect(composta.voci[0].riga.file).toContain('Stink Bomb')
+  })
+
+  it('anche non riconosciuto, col nome della cartella', () => {
+    const composta = componiVideoteca(partiMemories(), new Map(), VUOTE, [])
+    expect(composta.voci.map((v) => v.riga.nome)).toEqual(['Memories (1995)'])
+    expect([...composta.saghe.values()][0].saga.parti).toBe(true)
+  })
+
+  it('in una saga le parti restano dischi della saga: non un cofanetto dentro l’altro', () => {
+    const parti = partiMemories()
+    const altro = video('jf-x', 'Akira.1988.mkv', { categoria: 'Anime' })
+    const arch = new Map([
+      ...parti.map((v) => [v.id, voce(v.id, { tmdb_id: 42994, media_type: 'movie', titolo: 'Memories' })] as const),
+      [altro.id, voce(altro.id, { tmdb_id: 149, media_type: 'movie', titolo: 'Akira' })] as const,
+    ])
+    const saga = { id: 7, name: 'Otomo', posterPath: null }
+    const info = { ...VUOTE, saghe: new Map([['movie-42994', saga], ['movie-149', saga]]) }
+    const composta = componiVideoteca([...parti, altro], arch, info, [])
+    expect([...composta.saghe.keys()]).toEqual(['saga-7'])
+    expect(composta.saghe.get('saga-7')?.ids).toHaveLength(4)
   })
 
   it('anche non riconosciuti: due file nella stessa cartella, che ne prendono il nome, non si confondono', () => {

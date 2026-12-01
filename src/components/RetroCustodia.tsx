@@ -1,6 +1,6 @@
 import { backdropUrl } from '../lib/tmdb'
 import type { StatoRetro } from '../lib/useRetroCustodia'
-import type { Custodia, Disco } from '../lib/negozio'
+import { quantiDischi, type Custodia, type Disco } from '../lib/negozio'
 
 // Il retro della custodia, come quello di un Blu-ray: la fascia blu in alto,
 // titolo e slogan, un fotogramma, la trama, e in fondo i crediti in piccolo
@@ -30,10 +30,11 @@ export default function RetroCustodia({
   onScegli?: (d: Disco) => void
   onIndietro?: () => void
 }) {
-  const cofanetto = c.tipo === 'cofanetto'
+  // Un film in più parti è un film: sul retro la sua trama, non un elenco.
+  const cofanetto = c.tipo === 'cofanetto' && !c.parti
   const pronto = retro.stato === 'pronto' ? retro.retro : null
   const durata = pronto?.durata ? `${pronto.durata} min${c.tipo === 'serie' ? ' a episodio' : ''}` : null
-  const quanti = cofanetto ? `${c.dischi.length} film` : c.tipo === 'serie' && c.dischi.length > 1 ? `${c.dischi.length} stagioni` : null
+  const quanti = quantiDischi(c)
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-md border border-sky-900 bg-gradient-to-b from-sky-950 via-zinc-950 to-zinc-950 text-left text-zinc-100">
       <p className="shrink-0 truncate bg-gradient-to-r from-sky-700 to-sky-500 px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.2em] text-white">Cineteca · HD</p>

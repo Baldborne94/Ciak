@@ -1,5 +1,5 @@
 import { memo, type FocusEvent } from 'react'
-import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, type Blocco, type Custodia, type Modulo } from '../lib/negozio'
+import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, quantiDischi, type Blocco, type Custodia, type Modulo } from '../lib/negozio'
 import CopertinaCustodia from './CopertinaCustodia'
 import { FERMO_NEL_DISEGNO, NITIDEZZA, SPORGENZA, piano, u } from './salaNegozio'
 
@@ -160,7 +160,7 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
   return (
     <button
       type="button"
-      aria-label={cofanetto ? `${c.titolo} (cofanetto, ${c.dischi.length} film)` : `${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
+      aria-label={c.parti ? `${c.titolo} (film in ${c.dischi.length} parti)` : cofanetto ? `${c.titolo} (cofanetto, ${c.dischi.length} film)` : `${c.titolo}${c.anno ? ` (${c.anno.slice(0, 4)})` : ''}`}
       title={c.titolo}
       // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
       data-custodia=""
@@ -184,7 +184,7 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
           fascia che copre il titolo. «Serie» non si scrive: lo dice già la
           corsia, e una serie di una stagione sola non ha niente da dire. */}
       {c.tipo === 'serie' && c.dischi.length > 1 && <span className={BOLLINO + ' bg-curtain/90 text-white'}>{c.dischi.length} stagioni</span>}
-      {cofanetto && <span className={BOLLINO + ' bg-projector/90 text-black'}>{c.dischi.length} film</span>}
+      {cofanetto && <span className={BOLLINO + ' bg-projector/90 text-black'}>{quantiDischi(c)}</span>}
       {c.disco.stato === 'visto' && <span className="absolute bottom-1 right-1 rounded-full bg-black/70 px-1 text-sm text-emerald-300">✓</span>}
     </button>
   )

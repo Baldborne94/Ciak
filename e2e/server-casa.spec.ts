@@ -255,7 +255,7 @@ test('se un altro dispositivo si è ricollegato, l’accesso vecchio si cambia d
   expect(JSON.parse((await page.evaluate(() => localStorage.getItem('ciak:jellyfin'))) ?? '{}')).toMatchObject({ token: 'TOKEN-NUOVO' })
 })
 
-test('un film a episodi che Jellyfin tiene come versioni (Memories) compare con tutte le sue parti', async ({ page }) => {
+test('un film a episodi che Jellyfin tiene come versioni (Memories) è un film solo, con tutte le sue parti', async ({ page }) => {
   // Le tre parti di Memories: per Jellyfin un film solo con tre versioni.
   const MEMORIES = 'c'.repeat(32)
   const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((nome, i) => ({ id: String(i + 1).repeat(32), nome }))
@@ -280,8 +280,11 @@ test('un film a episodi che Jellyfin tiene come versioni (Memories) compare con 
   })
   await collega(page)
 
-  // Tre righe, ognuna con la sua parte: non tre «Memories» uguali.
-  // (Il titolo lo dà il catalogo, quello di prova lo chiama «Titolo 42994».)
+  // Un film solo, in tre parti: una riga che si apre, non tre «Memories» uguali
+  // (né tre custodie uguali sullo scaffale della Cineteca). Dentro, ogni parte
+  // dice quale è. (Il titolo lo dà il catalogo, quello di prova lo chiama
+  // «Titolo 42994».)
+  await page.getByRole('button', { name: /Film in 3 parti/ }).click()
   for (const p of parti) await expect(page.getByRole('button', { name: new RegExp(` · ${p.nome}`) })).toBeVisible()
   expect(campi[0]).toContain('MediaSourceCount')
   // Ogni parte apre la sua versione.

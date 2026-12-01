@@ -11,7 +11,7 @@ import { useFilmMancantiSaga } from '../lib/sagaMancanti'
 import { logFailure } from '../lib/logFailure'
 import type { MediaItem, TitleStatus } from '../lib/types'
 import SottogenereCustodia from './SottogenereCustodia'
-import { posterUrl } from '../lib/tmdb'
+import VaschettaDischi, { type PostoDisco } from './VaschettaDischi'
 import { misureCustodia, PROPORZIONE } from '../lib/misureCustodia'
 import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
 
@@ -22,7 +22,8 @@ import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/
 // parla e il trailer (vedi RetroCustodia). Un cofanetto ha un
 // disco per film: il primo clic su un disco lo sceglie (accanto, e sul retro,
 // di cosa parla e il trailer), il secondo lo fa partire. Il disco gira un attimo prima di partire, come nel lettore;
-// chi ha chiesto meno animazioni parte subito.
+// chi ha chiesto meno animazioni parte subito. Un film in più parti (Memories)
+// è un cofanetto con un disco per parte, che si chiama film.
 
 // Le facce sono disegnate per una larghezza di riferimento e ingrandite con
 // `zoom` (che rifà l'impaginazione, non stira l'immagine): il testo resta
@@ -30,6 +31,9 @@ import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/
 const BASE_RETRO = 243
 const BASE_LIBRETTO = 340
 const PLASTICA = 'linear-gradient(135deg, #1e40af 0%, #1d4ed8 35%, #1e3a8a 70%, #172554 100%)'
+// Quanto ci mette il coperchio a chiudersi (la `duration-700` qui sotto):
+// girandola da aperta, il giro aspetta tanto.
+const CHIUSURA = 700
 const ATTESA_DISCO = 650
 // Lo spessore della custodia: il retro sta dietro la copertina di tanto.
 const SPESSORE = 14
@@ -91,8 +95,12 @@ export default function CustodiaAperta({
   // Rimessa a posto: prima si richiude, poi vola via.
   const [riponi, setRiponi] = useState<'no' | 'chiude' | 'vola'>('no')
   const timerRiponi = useRef<number[]>([])
+  // Girata da aperta: si sta richiudendo, e poi si gira.
+  const [siGira, setSiGira] = useState(false)
+  const timerGiro = useRef<number | null>(null)
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current)
+    if (timerGiro.current !== null) window.clearTimeout(timerGiro.current)
     timerRiponi.current.forEach((t) => window.clearTimeout(t))
   }, [])
   const disco = useRef<HTMLButtonElement>(null)
@@ -134,6 +142,9 @@ export default function CustodiaAperta({
       return
     }
     const daRichiudere = aperta || girata
+    if (timerGiro.current !== null) window.clearTimeout(timerGiro.current)
+    timerGiro.current = null
+    setSiGira(false)
     setAperta(false)
     setGirata(false)
     setTrailer(null)
@@ -154,16 +165,66 @@ export default function CustodiaAperta({
   const stato = cofanetto || stagioni ? null : statoDi(c.disco)
   const anni = c.dischi.map((d) => d.anno?.slice(0, 4)).filter((a): a is string => !!a)
   const periodo = cofanetto && anni.length > 1 && anni[0] !== anni[anni.length - 1] ? `${anni[0]}–${anni[anni.length - 1]}` : c.anno?.slice(0, 4)
-  // I dischi più piccoli quando sono tanti: nella vaschetta ne stanno due per fila.
-  const quantiDischi = c.dischi.length + vuoti.length
-  const misura = Math.round(L * (quantiDischi === 1 ? 0.72 : quantiDischi <= 6 ? 0.4 : 0.28))
+  // La vaschetta: un posto per disco, e uno vuoto per ogni film che manca.
+  const posti: PostoDisco[] = [
+    ...c.dischi.map((d, i): PostoDisco => {
+      const daScegliere = piuDischi && scelto?.videoId !== d.videoId
+      const nome = d.parte ?? (cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : c.titolo)
+      return {
+        chiave: d.videoId,
+        ordine: ordine.get(d.videoId) ?? i,
+        sopra: piuDischi ? `Disco ${i + 1}` : 'Cineteca · HD',
+        scritta: nome,
+        sotto: d.episodio,
+        poster: d.poster ?? c.poster,
+        etichetta: daScegliere ? `Scegli il disco «${cofanetto ? d.titolo : nomeStagione(d.stagione)}»` : etichettaDisco(d),
+        suggerimento: cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : 'Metti il disco nel lettore',
+        onClick: () => (daScegliere ? scegli(d) : avvia(d)),
+        scelto: scelto?.videoId === d.videoId,
+        segnato: stagioni && !scelto && d.videoId === c.disco.videoId,
+        daVedere: stagioni && d.videoId === c.disco.videoId,
+        visto: piuDischi && d.stato === 'visto',
+        parte: parte === d.videoId,
+      }
+    }),
+    ...vuoti.map(
+      (f, i): PostoDisco => ({
+        chiave: `manca-${f.id}`,
+        ordine: ordine.get(`manca-${f.id}`) ?? c.dischi.length + i,
+        sopra: '',
+        scritta: f.title,
+        sotto: null,
+        poster: null,
+        manca: true,
+        etichetta: `Manca: ${f.title}`,
+        suggerimento: `${f.title}: nella videoteca non c’è`,
+      }),
+    ),
+  ]
+  // Girarla: il retro è dietro la copertina, quindi da aperta prima si chiude
+  // il coperchio e solo dopo si gira, come si fa con una custodia vera. Le due
+  // cose insieme, a metà giro, erano un groviglio di facce una dentro l'altra.
+  function gira(sulRetro: boolean) {
+    if (siGira || parte || riponi !== 'no') return
+    setRetroVisto(true)
+    if (!sulRetro || !aperta || menoMovimento()) {
+      setAperta(false)
+      setGirata(sulRetro)
+      return
+    }
+    setAperta(false)
+    setSiGira(true)
+    timerGiro.current = window.setTimeout(() => {
+      timerGiro.current = null
+      setSiGira(false)
+      setGirata(true)
+    }, CHIUSURA)
+  }
   // Il trailer sta sul retro, come la trama: chiesto da dentro (il disco scelto
   // di un cofanetto), la custodia si richiude e si gira.
   const mostraTrailer = (chiave: string) => {
     setTrailer(chiave)
-    setAperta(false)
-    setRetroVisto(true)
-    setGirata(true)
+    gira(true)
   }
 
   // Il libretto, a destra a custodia aperta: cosa c'è dentro, chi l'ha fatto,
@@ -173,7 +234,7 @@ export default function CustodiaAperta({
       <div>
         <p className="font-display text-lg leading-tight text-zinc-100">{c.titolo}</p>
         <p className="text-zinc-400">
-          {[stagioni ? `Serie · ${c.dischi.length} stagioni` : c.tipo === 'serie' ? 'Serie' : cofanetto ? `Cofanetto · ${c.dischi.length} film` : 'Film', periodo, ...generi].filter(Boolean).join(' · ')}
+          {[stagioni ? `Serie · ${c.dischi.length} stagioni` : c.tipo === 'serie' ? 'Serie' : c.parti ? `Film in ${c.dischi.length} parti` : cofanetto ? `Cofanetto · ${c.dischi.length} film` : 'Film', periodo, ...generi].filter(Boolean).join(' · ')}
         </p>
       </div>
       {c.registi.length > 0 && (
@@ -195,12 +256,12 @@ export default function CustodiaAperta({
         />
       )}
       {cofanetto && !scelto && (
-        <ol aria-label="Dischi del cofanetto" className="space-y-0.5 text-zinc-300">
+        <ol aria-label={c.parti ? 'Parti del film' : 'Dischi del cofanetto'} className="space-y-0.5 text-zinc-300">
           {c.dischi.map((d) => (
             <li key={d.videoId}>
               <button type="button" onClick={() => scegli(d)} className="text-left hover:text-projector" title="Di cosa parla, e il trailer">
-                {d.titolo}
-                {d.anno && <span className="text-zinc-500"> · {d.anno.slice(0, 4)}</span>}
+                {d.parte ?? d.titolo}
+                {d.anno && !d.parte && <span className="text-zinc-500"> · {d.anno.slice(0, 4)}</span>}
                 {statoDi(d) && <span className="text-zinc-500"> · {statoDi(d)}</span>}
               </button>
             </li>
@@ -364,12 +425,12 @@ export default function CustodiaAperta({
                   cardine (a sinistra; in alto sul telefono in verticale). */}
               <div
                 className="absolute inset-0 transition-transform duration-700 ease-in-out motion-reduce:transition-none"
-                style={{ transformStyle: 'preserve-3d', transformOrigin: verticale ? 'center top' : 'left center', transform: `${ruota}(${aperta ? (verticale ? 178 : -178) : 0}deg)` }}
+                style={{ transformStyle: 'preserve-3d', transformOrigin: verticale ? 'center top' : 'left center', transform: `${ruota}(${aperta ? (verticale ? 180 : -180) : 0}deg)` }}
               >
                 <button
                   type="button"
                   aria-label="Apri la custodia"
-                  disabled={aperta || girata}
+                  disabled={aperta || girata || siGira}
                   onClick={() => setAperta(true)}
                   className="absolute inset-0 flex flex-col overflow-hidden rounded-[10px] p-[2.2%] shadow-2xl outline-none ring-projector focus-visible:ring-4"
                   style={faccia}
@@ -382,81 +443,26 @@ export default function CustodiaAperta({
                   {/* La plastica lucida sopra la copertina. */}
                   <span className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-transparent via-white/15 to-transparent" />
                 </button>
-                {/* L'interno del coperchio: la vaschetta vuota, col perno al centro.
-                    I dischi veri stanno in un pannello piatto sopra di lei (sotto):
-                    su una faccia girata in 3D il browser sbagliava a capire cosa si
-                    clicca, e il clic finiva sul coperchio invece che sul disco. */}
-                <div aria-hidden="true" className="absolute inset-0 rounded-[10px] p-[3%] shadow-2xl" style={{ ...faccia, transform: `${ruota}(180deg)` }}>
-                  <div className="flex h-full w-full items-center justify-center rounded-md border border-black/50 bg-gradient-to-br from-blue-950 via-[#0b1535] to-black shadow-inner">
-                    {quantiDischi === 1 && <span className="h-[14%] w-[18%] rounded-full border-4 border-blue-900 bg-blue-950" />}
-                  </div>
+                {/* L'interno del coperchio: la vaschetta coi dischi già al loro
+                    posto, solo disegnati. Quelli che si premono stanno in un
+                    pannello piatto sopra di lei (sotto): su una faccia girata in
+                    3D il browser sbagliava a capire cosa si clicca, e il clic
+                    finiva sul coperchio invece che sul disco. Aperto fino in
+                    fondo (180°) il coperchio è piatto, e i due combaciano. */}
+                <div className="absolute inset-0 rounded-[10px] shadow-2xl" style={{ backfaceVisibility: 'hidden', transform: `${ruota}(180deg)` }}>
+                  <VaschettaDischi L={L} posti={posti} inerte />
                 </div>
               </div>
             </div>
           </div>
-          {/* La vaschetta coi dischi (a sinistra, o in alto): compare quando il
-              coperchio arriva giù, e se ne va prima che si richiuda. */}
+          {/* I dischi da premere (a sinistra, o in alto): lo stesso disegno,
+              sopra quello del coperchio quando è arrivato giù; se ne va prima
+              che si richiuda. */}
           <div
-            className={`absolute left-0 top-0 transition-opacity duration-300 motion-reduce:transition-none ${aperta && !girata && riponi === 'no' ? 'opacity-100 delay-500' : 'pointer-events-none opacity-0'}`}
+            className={`absolute left-0 top-0 transition-opacity duration-200 motion-reduce:transition-none ${aperta && !girata && riponi === 'no' ? 'opacity-100 delay-700' : 'pointer-events-none opacity-0'}`}
             style={{ width: L, height: A }}
           >
-            <div className={`flex h-full w-full ${quantiDischi === 1 ? 'items-center justify-center' : 'flex-wrap content-center justify-center overflow-y-auto p-[6%]'}`} style={{ gap: L * 0.04 }}>
-              {c.dischi.map((d) => (
-                    <button
-                      key={d.videoId}
-                      ref={d.videoId === c.disco.videoId ? disco : undefined}
-                      type="button"
-                      aria-label={piuDischi && scelto?.videoId !== d.videoId ? `Scegli il disco «${cofanetto ? d.titolo : nomeStagione(d.stagione)}»` : etichettaDisco(d)}
-                      title={cofanetto ? d.titolo : stagioni ? nomeStagione(d.stagione) : 'Metti il disco nel lettore'}
-                      data-da-vedere={stagioni && d.videoId === c.disco.videoId ? '' : undefined}
-                      disabled={!aperta}
-                      onClick={() => (piuDischi && scelto?.videoId !== d.videoId ? scegli(d) : avvia(d))}
-                      className={`relative shrink-0 rounded-full outline-none ring-projector ring-offset-2 ring-offset-black transition duration-500 focus-visible:ring-4 motion-reduce:transition-none ${
-                        parte === d.videoId ? 'z-10 -translate-y-6 scale-110' : scelto?.videoId === d.videoId ? '-translate-y-1 scale-105' : 'hover:scale-105'
-                      } ${scelto?.videoId === d.videoId ? 'ring-4' : stagioni && d.videoId === c.disco.videoId ? 'ring-2' : ''}`}
-                      style={{
-                        width: misura,
-                        height: misura,
-                        boxShadow: '0 6px 18px rgba(0,0,0,0.7)',
-                        order: ordine.get(d.videoId),
-                      }}
-                    >
-                      {/* Il disco vero e proprio, che gira: in un involucro suo,
-                          perché la rotazione (una `transform`) sul pulsante si
-                          mangiava il sollevamento, e il disco girava fermo e poi
-                          spariva di colpo. */}
-                      <span
-                        className={`absolute inset-0 rounded-full ${parte === d.videoId ? 'animate-spin' : ''}`}
-                        style={{ background: `conic-gradient(from 30deg, #d4d4d8, #a5b4fc, #f9a8d4, #fde68a, #a7f3d0, #d4d4d8)`, animationDuration: '0.6s' }}
-                      >
-                        {/* La serigrafia del disco: la locandina, col buco in mezzo. */}
-                        <span className="absolute inset-[6%] overflow-hidden rounded-full opacity-90">
-                          {cofanetto ? <Immagine url={posterUrl(d.poster, 'w185')} titolo={d.titolo} /> : copertina}
-                        </span>
-                        <span className="absolute inset-[6%] rounded-full bg-[radial-gradient(circle,transparent_30%,rgba(0,0,0,0.25)_31%,transparent_60%)]" />
-                        <span className="absolute left-1/2 top-1/2 h-1/4 w-1/4 -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-zinc-300/80 bg-zinc-900" />
-                      </span>
-                      {d.episodio && <span className="absolute inset-x-0 bottom-5 text-center text-xs font-bold text-white drop-shadow-[0_1px_2px_black]">{d.episodio}</span>}
-                      {(cofanetto || stagioni) && d.stato === 'visto' && <span className="absolute bottom-0 right-0 rounded-full bg-black/80 px-1 text-xs text-emerald-300">✓</span>}
-                      {/* Il disco scelto: il prossimo clic lo guarda. */}
-                      {scelto?.videoId === d.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
-                      {stagioni && !scelto && d.videoId === c.disco.videoId && <span className="absolute left-0 top-0 rounded-full bg-projector px-1 text-xs font-bold text-black">▶</span>}
-                    </button>
-                  ))}
-                  {/* Il posto vuoto del film che manca: si vede, ma non c'è niente da far partire. */}
-                  {vuoti.map((f) => (
-                    <span
-                      key={f.id}
-                      role="img"
-                      aria-label={`Manca: ${f.title}`}
-                      title={`${f.title}: nella videoteca non c’è`}
-                      className="flex shrink-0 items-center justify-center rounded-full border-2 border-dashed border-zinc-600 p-2 text-center text-[9px] leading-tight text-zinc-500"
-                      style={{ width: misura, height: misura, order: ordine.get(`manca-${f.id}`) }}
-                    >
-                      {f.title}
-                    </span>
-                  ))}
-            </div>
+            <VaschettaDischi L={L} posti={posti} attiva={aperta} fuoco={{ chiave: c.disco.videoId, ref: disco }} />
           </div>
         </div>
 
@@ -465,6 +471,8 @@ export default function CustodiaAperta({
               ? 'Il disco va in sala…'
               : riponi !== 'no'
                 ? 'La custodia torna sullo scaffale…'
+              : siGira
+                ? 'La custodia si richiude, e si gira…'
               : girata
                 ? 'Sul retro: di cosa parla.'
                 : !aperta
@@ -472,7 +480,9 @@ export default function CustodiaAperta({
                 : cofanetto
                   ? scelto
                     ? 'Clicca di nuovo il disco per guardarlo, o scegline un altro.'
-                    : 'Clicca un disco per sapere di cosa parla, di nuovo per guardarlo.'
+                    : c.parti
+                      ? 'Un film in più parti: clicca un disco per sceglierlo, di nuovo per guardarlo.'
+                      : 'Clicca un disco per sapere di cosa parla, di nuovo per guardarlo.'
                   : stagioni
                     ? scelto
                       ? 'Clicca di nuovo il disco per guardarla, o scegline un’altra.'
@@ -484,12 +494,10 @@ export default function CustodiaAperta({
           <button
             type="button"
             aria-pressed={girata}
-            disabled={parte !== null}
+            disabled={parte !== null || siGira}
             onClick={() => {
-              setAperta(false)
-              setRetroVisto(true)
               setTrailer(null)
-              setGirata((g) => !g)
+              gira(!girata)
             }}
             className={pillola}
           >
@@ -501,18 +509,5 @@ export default function CustodiaAperta({
         </div>
       </div>
     </Modal>
-  )
-}
-
-// Una locandina, o il titolo scritto dove manca.
-function Immagine({ url, titolo, grande = false }: { url: string | null; titolo: string; grande?: boolean }) {
-  return url ? (
-    <img src={url} alt="" draggable={false} className="h-full w-full object-cover" />
-  ) : (
-    <span
-      className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-curtain-dark p-2 text-center font-display text-zinc-100 ${grande ? 'text-2xl' : 'text-[10px] leading-tight'}`}
-    >
-      {titolo}
-    </span>
   )
 }

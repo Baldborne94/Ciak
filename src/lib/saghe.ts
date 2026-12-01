@@ -25,6 +25,9 @@ export interface SagaVideoteca {
   // Una saga fatta dalla cartella dei file (vedi raggruppaPerCartella): non
   // c'è una saga di TMDB da modificare.
   daCartella?: true
+  // Non una saga: un film solo in più file numerati (le tre parti di
+  // Memories). Sta insieme come una saga, ma è un film (vedi componiVideoteca).
+  parti?: true
 }
 
 export function daCollezione(c: Collection): SagaVideoteca {

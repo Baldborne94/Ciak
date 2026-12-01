@@ -1,5 +1,6 @@
 import type { VideotecaComposta } from './elencoVideoteca'
 import { nomeCategoria } from './fileVideo'
+import { distinguiFile, nomeParte } from './partiFilm'
 import { copertinaUrl } from './raccolte'
 import { corrispondeRicerca } from './ricercaLista'
 import type { VoceStreaming } from './streaming'
@@ -30,6 +31,8 @@ export interface Disco {
   chiave?: string
   registi?: string[]
   attori?: string[]
+  // Di un film in più file, quale parte c'è sul disco: «Parte 2 · Stink Bomb».
+  parte?: string
 }
 
 export interface Custodia {
@@ -44,6 +47,9 @@ export interface Custodia {
   // sulla locandina.
   copertina?: string | null
   tipo: 'film' | 'serie' | 'cofanetto'
+  // Un cofanetto che è un film solo in più dischi (le tre parti di Memories):
+  // si apre come un cofanetto, ma si chiama film, e il suo retro è la trama.
+  parti?: true
   // Quando è arrivata nella videoteca (ISO): il video più recente, per una
   // serie o un cofanetto. Fa gli «Ultimi arrivi» all'ingresso.
   aggiunto?: string | null
@@ -219,7 +225,15 @@ export function custodieDaVideoteca(
     const anni = suoi.map((c) => c.anno).filter((a): a is string => !!a).sort()
     // Si propone il primo film non ancora visto: chi ha visto i primi due
     // riprende dal terzo.
-    const disco = suoi.find((c) => c.disco.stato !== 'visto')?.disco ?? primo.disco
+    // Di un film in parti ogni disco dice la sua parte, e la durata del film
+    // (l'unica che il catalogo sa) si divide fra i dischi: tre volte la durata
+    // intera, e il commesso lo scartava per una serata corta.
+    const parti = g.saga.parti === true
+    const nomiParti = parti ? distinguiFile(suoi.map((c) => c.disco.file)).map(nomeParte) : []
+    const dischi = parti ? suoi.map((c, i) => ({ ...c.disco, parte: nomiParti[i] })) : suoi.map((c) => c.disco)
+    const durate = suoi.map((c) => (parti && c.durata ? Math.round(c.durata / suoi.length) : (c.durata ?? null)))
+    const quale = Math.max(0, suoi.findIndex((c) => c.disco.stato !== 'visto'))
+    const disco = dischi[quale]
     return [
       {
         id: g.chiave,
@@ -237,6 +251,7 @@ export function custodieDaVideoteca(
         aggiunto: suoi.map((c) => c.aggiunto ?? '').sort().pop() || null,
         loghi: g.saga.daCartella ? loghiCofanetto(g.saga.name, suoi.map((c) => persone.get(c.chiavi[0] ?? '')?.studi)) : undefined,
         tipo: 'cofanetto',
+        ...(parti ? { parti } : {}),
         scheda: primo.scheda,
         registi: unici(suoi.flatMap((c) => c.registi)),
         attori: unici(suoi.flatMap((c) => c.attori)),
@@ -244,9 +259,9 @@ export function custodieDaVideoteca(
         // Cercando un film del cofanetto si trova il cofanetto.
         titoli: unici(suoi.flatMap((c) => [c.titolo, ...c.titoli])),
         disco: { ...disco, stato: suoi.every((c) => c.disco.stato === 'visto') ? 'visto' : disco.stato },
-        dischi: suoi.map((c) => c.disco),
-        durata: suoi.find((c) => c.disco === disco)?.durata ?? null,
-        durate: suoi.map((c) => c.durata ?? null),
+        dischi,
+        durata: durate[quale],
+        durate,
         // Una saga di TMDB (`saga-8091`): quelle fatte a mano o dalla cartella non hanno un elenco da confrontare.
         ...(/^saga-(\d+)$/.test(g.saga.chiave) && !g.saga.listaId && !g.saga.daCartella ? { saga: { id: Number(g.saga.chiave.slice(5)), nome: g.saga.name } } : {}),
         // Un film del cofanetto lasciato a metà: il cofanetto è in corso.
@@ -346,6 +361,13 @@ export function chiaviPerLoghi(composta: Partial<Pick<VideotecaComposta, 'saghe'
       return v?.tmdb_id && v.media_type ? [`${v.media_type}-${v.tmdb_id}`] : []
     }))
     .sort()
+}
+
+// Quanti dischi, e di cosa: «3 film», «3 parti», «2 stagioni». Niente per un
+// film solo o una serie di una stagione.
+export function quantiDischi(c: Custodia): string | null {
+  if (c.tipo === 'cofanetto') return `${c.dischi.length} ${c.parti ? 'parti' : 'film'}`
+  return c.tipo === 'serie' && c.dischi.length > 1 ? `${c.dischi.length} stagioni` : null
 }
 
 // Il nome di una stagione sul disco e nell'elenco della custodia.
