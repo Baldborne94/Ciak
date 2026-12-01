@@ -46,6 +46,16 @@ describe('VaschettaDischi', () => {
     expect(container.querySelectorAll('button')).toHaveLength(0)
   })
 
+  // Dal NAS: con le sette stagioni di Veep la prima fila finiva tagliata in alto.
+  it('sette dischi stanno su tre colonne', () => {
+    render(<VaschettaDischi L={560} posti={[1, 2, 3, 4, 5, 6, 7].map((n) => posto(n))} />)
+    const disco = screen.getByRole('button', { name: 'Scegli il disco «Film 1»' })
+    const griglia = disco.parentElement?.parentElement?.parentElement as HTMLElement
+    const larghezza = parseFloat(griglia.style.width)
+    const incavo = parseFloat((disco.parentElement?.parentElement as HTMLElement).style.width)
+    expect(Math.floor((larghezza + 1) / incavo)).toBe(3)
+  })
+
   it('i segni del disco scelto e di quello visto', () => {
     render(<VaschettaDischi L={400} posti={[posto(1, { scelto: true }), posto(2, { visto: true })]} />)
     expect(screen.getByRole('button', { name: 'Scegli il disco «Film 1»' })).toHaveTextContent('▶')

@@ -13,6 +13,8 @@ import type { MediaItem, TitleStatus } from '../lib/types'
 import SottogenereCustodia from './SottogenereCustodia'
 import VaschettaDischi, { type PostoDisco } from './VaschettaDischi'
 import { misureCustodia, PROPORZIONE } from '../lib/misureCustodia'
+import { useVoloScaffale, variabiliVolo } from '../lib/useVoloScaffale'
+import type { Volo } from '../lib/postoSulloScaffale'
 import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
 
 // La custodia presa dallo scaffale, come un Blu-ray tenuto in mano: niente
@@ -38,9 +40,10 @@ const ATTESA_DISCO = 650
 // Lo spessore della custodia: il retro sta dietro la copertina di tanto.
 const SPESSORE = 14
 // Rimessa sullo scaffale: prima si richiude (il coperchio, o la si rigira
-// sul davanti), poi vola via come era arrivata (.custodia-riposta).
-const RICHIUDI = 450
-const VOLA_VIA = 500
+// sul davanti), poi torna al suo posto (.custodia-sullo-scaffale; o, se il
+// posto non si vede, vola via: .custodia-riposta).
+const RICHIUDI = CHIUSURA
+const VOLA_VIA = 650
 
 function menoMovimento(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -74,6 +77,10 @@ export default function CustodiaAperta({
 }) {
   const [{ L, verticale }] = useState(() => misureCustodia(typeof window !== 'undefined' ? window.innerWidth : 1024, typeof window !== 'undefined' ? window.innerHeight : 768))
   const A = Math.round(L * PROPORZIONE)
+  // Dal suo posto sullo scaffale alla mano, e ritorno.
+  const scatola = useRef<HTMLDivElement>(null)
+  const { andata, ritorno } = useVoloScaffale(c.id, scatola, L, A, verticale)
+  const [volo, setVolo] = useState<Volo | null>(null)
   const [aperta, setAperta] = useState(false)
   const [girata, setGirata] = useState(false)
   // Il retro si scrive la prima volta che lo si gira, e poi resta (rigirando
@@ -150,7 +157,13 @@ export default function CustodiaAperta({
     setTrailer(null)
     setRiponi('chiude')
     const vola = daRichiudere ? RICHIUDI : 0
-    timerRiponi.current = [window.setTimeout(() => setRiponi('vola'), vola), window.setTimeout(onChiudi, vola + VOLA_VIA)]
+    timerRiponi.current = [
+      window.setTimeout(() => {
+        setVolo(ritorno())
+        setRiponi('vola')
+      }, vola),
+      window.setTimeout(onChiudi, vola + VOLA_VIA),
+    ]
   }
 
   function avvia(d: Disco) {
@@ -357,15 +370,21 @@ export default function CustodiaAperta({
   const pillola = 'rounded-full border border-white/15 bg-black/60 px-4 py-2 text-sm text-zinc-100 transition hover:bg-white/15 disabled:opacity-40'
 
   return (
-    <Modal title={c.titolo} onClose={rimetti} nudo>
+    // Tornando sullo scaffale il velo si alza: la si vede posarsi al suo posto.
+    <Modal title={c.titolo} onClose={rimetti} nudo velo={riponi !== 'vola'}>
       <div className="flex flex-col items-center gap-3">
         <div
+          ref={scatola}
           className="relative shrink-0 transition-[height] duration-700 ease-in-out motion-reduce:transition-none"
           style={{ width: verticale ? L : 2 * L, height: verticale && aperta ? 2 * A : A, perspective: 2400 }}
         >
-          {/* Arriva in mano dallo scaffale, e ci torna (vedi .custodia-presa e
-              .custodia-riposta in index.css). */}
-          <div className={riponi === 'vola' ? 'custodia-riposta' : 'custodia-presa'}>
+          {/* Arriva in mano dal suo posto sullo scaffale, e ci torna (vedi
+              useVoloScaffale e le animazioni in index.css). Se il posto non si
+              vede, arriva e se ne va come prima. */}
+          <div
+            className={riponi === 'vola' ? (volo ? 'custodia-sullo-scaffale' : 'custodia-riposta') : andata ? 'custodia-dallo-scaffale' : 'custodia-presa'}
+            style={variabiliVolo(riponi === 'vola' ? volo : andata)}
+          >
             <div
               className="relative transition-transform duration-700 ease-in-out motion-reduce:transition-none"
               style={{
@@ -466,7 +485,7 @@ export default function CustodiaAperta({
           </div>
         </div>
 
-        <p role="status" className="max-w-md px-4 text-center text-sm text-zinc-300 drop-shadow">
+        <p role="status" className={`max-w-md px-4 text-center text-sm text-zinc-300 drop-shadow transition-opacity duration-300 ${riponi === 'vola' ? 'opacity-0' : ''}`}>
           {parte
               ? 'Il disco va in sala…'
               : riponi !== 'no'
@@ -489,7 +508,13 @@ export default function CustodiaAperta({
                       : 'Clicca il disco di una stagione per vederne gli episodi, di nuovo per guardarla.'
                     : 'Clicca il disco per guardarlo.'}
         </p>
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className={`flex flex-wrap justify-center gap-2 transition-opacity duration-300 ${riponi === 'vola' ? 'opacity-0' : ''}`}>
+          {/* Aperta, la si può anche solo richiudere, come una custodia vera. */}
+          {aperta && !girata && (
+            <button type="button" onClick={() => setAperta(false)} disabled={parte !== null || riponi !== 'no'} className={pillola}>
+              ▭ Chiudi la custodia
+            </button>
+          )}
           {/* Aperta, prima si richiude: il retro è dietro la copertina. */}
           <button
             type="button"

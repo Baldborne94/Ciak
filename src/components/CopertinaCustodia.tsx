@@ -54,6 +54,18 @@ export default function CopertinaCustodia({ custodia: c, misura, grande = false 
   const url = c.copertina ?? posterUrl(c.poster, misura)
   // Una locandina che non arriva (tolta da TMDB, rete giù) lasciava sullo
   // scaffale un buco scuro, come se la custodia mancasse: meglio il titolo.
+  // In mano la custodia ha le proporzioni di un Blu-ray, più larga di una
+  // locandina: riempita, la locandina perdeva il titolo in fondo. Lì si vede
+  // intera, e ai lati la stessa locandina sfocata fa da sfondo, come una
+  // copertina stampata fino al bordo. Sullo scaffale le proporzioni sono
+  // quasi quelle della locandina, e riempire va bene.
+  if (url && !rotta && grande)
+    return (
+      <span className="relative block h-full w-full overflow-hidden bg-black">
+        <img src={url} alt="" aria-hidden="true" draggable={false} className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-xl" />
+        <img src={url} alt="" draggable={false} onError={() => setRotta(true)} data-intera="" className="relative h-full w-full object-contain drop-shadow-[0_0_12px_rgba(0,0,0,0.6)]" />
+      </span>
+    )
   if (url && !rotta) return <img src={url} alt="" draggable={false} onError={() => setRotta(true)} className="h-full w-full object-cover" />
   return (
     <span

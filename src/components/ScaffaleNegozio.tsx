@@ -1,4 +1,5 @@
 import { memo, type FocusEvent } from 'react'
+import { ATTRIBUTO_POSTO } from '../lib/postoSulloScaffale'
 import { ALTEZZA_MODULO, LARGHEZZA_MODULO, MISURE, quantiDischi, type Blocco, type Custodia, type Modulo } from '../lib/negozio'
 import CopertinaCustodia from './CopertinaCustodia'
 import { FERMO_NEL_DISEGNO, NITIDEZZA, SPORGENZA, piano, u } from './salaNegozio'
@@ -164,6 +165,8 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
       title={c.titolo}
       // Ciò che il mirino cerca al centro dello schermo (vedi useCamminata).
       data-custodia=""
+      // Il suo posto: la custodia presa vola da qui, e ci torna (vedi useVoloScaffale).
+      {...{ [ATTRIBUTO_POSTO]: c.id }}
       onClick={() => onScegli(c)}
       // Si alza di colpo, senza `transition`: durante un'animazione il browser
       // porta la custodia su un livello grafico suo e alla fine la rimette

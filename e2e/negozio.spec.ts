@@ -476,6 +476,23 @@ test('un film in più parti (Memories) è una custodia sola, con un disco per pa
   await expect(page).toHaveURL(new RegExp(`/streaming/${idParte(1)}$`), { timeout: 10_000 })
 })
 
+test('presa dallo scaffale ne lascia vuoto il posto, e rimessa a posto ci torna', async ({ page }) => {
+  await entra(page)
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  const sulloScaffale = scaffali(page).getByRole('button', { name: 'Alien (1979)' })
+  await sulloScaffale.click()
+  const custodia = page.getByRole('dialog', { name: 'Alien' })
+  // In mano: sullo scaffale il suo posto è vuoto.
+  await expect(sulloScaffale).toBeHidden()
+  await custodia.getByRole('button', { name: 'Apri la custodia' }).click()
+  await custodia.getByRole('button', { name: '▭ Chiudi la custodia' }).click()
+  await expect(custodia.getByRole('button', { name: 'Apri la custodia' })).toBeEnabled()
+  await custodia.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+  // Posata al suo posto: la custodia in mano non c'è più, quella sullo scaffale sì.
+  await expect(custodia).toHaveCount(0)
+  await expect(sulloScaffale).toBeVisible()
+})
+
 test('aperta, la custodia girata prima si richiude e poi si gira: sul retro la trama', async ({ page }) => {
   await entra(page)
   await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')

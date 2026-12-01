@@ -9,6 +9,7 @@ export default function Modal({
   children,
   largo = false,
   nudo = false,
+  velo = true,
 }: {
   title: string
   onClose: () => void
@@ -19,6 +20,9 @@ export default function Modal({
   // custodia presa dallo scaffale), non il contenuto di una finestra. Restano
   // il ruolo di dialogo, Esc, la trappola del focus e il clic fuori che chiude.
   nudo?: boolean
+  // Senza il velo scuro (solo `nudo`): la custodia che torna sullo scaffale si
+  // vede posare al suo posto, non in una stanza buia.
+  velo?: boolean
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   // onClose spesso è una funzione inline (cambia a ogni render del genitore):
@@ -66,7 +70,7 @@ export default function Modal({
     // Una finestra più alta dello schermo scorre: centrata col flex, la parte
     // che sbordava (sopra e sotto) restava fuori, irraggiungibile. Il `m-auto`
     // del pannello la centra quando ci sta, e la lascia scorrere quando no.
-    <div className={`fixed inset-0 z-[100] flex overflow-y-auto ${nudo ? 'bg-black/75 p-2' : 'bg-black/60 p-4'}`} onClick={onClose}>
+    <div className={`fixed inset-0 z-[100] flex overflow-y-auto ${nudo ? `${velo ? 'bg-black/75' : 'bg-black/0'} p-2 transition-colors duration-500` : 'bg-black/60 p-4'}`} onClick={onClose}>
       <div
         ref={panelRef}
         role="dialog"

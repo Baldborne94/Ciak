@@ -161,6 +161,17 @@ describe('CopertinaCustodia', () => {
     expect(copertina.querySelectorAll('img[alt=""]')).toHaveLength(3)
   })
 
+  // Dal NAS: in mano, la locandina di The Bear perdeva il titolo in fondo.
+  it('in mano la locandina si vede intera, con la stessa sfocata ai lati; sullo scaffale la riempie', () => {
+    const { container, rerender } = render(<CopertinaCustodia custodia={custodia('The Bear', { poster: '/bear.jpg' })} misura="w500" grande />)
+    const intera = container.querySelector('img[data-intera]')
+    expect(intera?.className).toContain('object-contain')
+    expect(container.querySelectorAll('img')).toHaveLength(2)
+    rerender(<CopertinaCustodia custodia={custodia('The Bear', { poster: '/bear.jpg' })} misura="w185" />)
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    expect(container.querySelector('img')?.className).toContain('object-cover')
+  })
+
   it('una locandina che non si carica lascia il posto al titolo, non a un buco', () => {
     const { container } = render(<CopertinaCustodia custodia={custodia('Andrej Rublëv', { poster: '/sparita.jpg' })} misura="w185" />)
     fireEvent.error(container.querySelector('img')!)

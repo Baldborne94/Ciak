@@ -184,7 +184,13 @@ Due guardie automatiche, oltre ai test veri e propri:
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
   Si sceglie una scheda sola e si cerca per titolo o per nome; la custodia
-  arriva in mano dallo scaffale (`.custodia-presa`) ed è un Blu-ray tenuto
+  arriva in mano dal suo posto sullo scaffale e ci torna in volo
+  (`useVoloScaffale`, `postoSulloScaffale.ts`: la copertina porta
+  `data-custodia-id`, si sceglie quella visibile più al centro, e intanto
+  resta nascosta; `.custodia-dallo-scaffale` / `.custodia-sullo-scaffale` con
+  le misure in `--dx --dy --s`; tornando, il velo del `Modal` si alza
+  (`velo`) perché la si veda posare; se il posto non si vede, `.custodia-presa`
+  e `.custodia-riposta` come prima) ed è un Blu-ray tenuto
   in mano, non il contenuto di una finestra: riempie lo schermo
   (`misureCustodia`, `Modal` con `nudo`: niente riquadro né testata, restano
   Esc, il focus e il clic fuori), con sotto solo il suggerimento e due
@@ -192,10 +198,17 @@ Due guardie automatiche, oltre ai test veri e propri:
   il libretto con le informazioni e il sottogenere (`CustodiaAperta`), e il
   disco fa partire il lettore. Sul telefono in verticale si apre verso l'alto.
   Le facce sono disegnate a una larghezza di riferimento e ingrandite con
-  `zoom`, che rifà l'impaginazione e lascia il testo nitido. La vaschetta
+  `zoom`, che rifà l'impaginazione e lascia il testo nitido. In mano la
+  locandina si vede intera (`CopertinaCustodia` con `grande`: contenuta, con
+  la stessa sfocata ai lati): la custodia è più larga di una locandina, e
+  riempita ne tagliava il titolo. Aperta, la si può anche solo richiudere
+  («▭ Chiudi la custodia»). La vaschetta
   (`VaschettaDischi`) è plastica stampata: un incavo per disco col perno e le
   tacche per le dita, il disco serigrafato (locandina, titolo, riflesso) e,
-  con più dischi, il nome sotto. È disegnata due volte, uguale: `inerte`
+  con più dischi, il nome sotto. Quante colonne e quanto grandi lo decide
+  `disposizioneDischi`, perché ci stiano tutti senza scorrere (solo oltre una
+  dozzina c'è una misura minima, e allora si scorre col centraggio «safe»,
+  che non taglia la prima fila in alto). È disegnata due volte, uguale: `inerte`
   sulla faccia interna del coperchio (i dischi ci sono già mentre si apre), e
   coi pulsanti in un pannello piatto sopra il coperchio aperto, non
   sulla sua faccia girata in 3D: lì il browser sbagliava il bersaglio del clic
