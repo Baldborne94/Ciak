@@ -248,8 +248,25 @@ describe('riempiModuli', () => {
     expect(forma(riempiModuli([scaffale('Azione', 18), scaffale('Horror', 12)]))).toEqual(['Azione×3', 'Horror×2'])
   })
 
-  it('uno scaffale più lungo di un modulo continua nel successivo, e lì il nome si ripete', () => {
-    expect(forma(riempiModuli([scaffale('Commedia', 6), scaffale('Dramma', 40)]))).toEqual(['Commedia×1 + Dramma×3', 'Dramma…×4'])
+  // Dal NAS: «Dramma #-D» da solo sull'ultimo ripiano di un modulo, e il resto altrove.
+  it('uno scaffale più lungo di un modulo comincia su un modulo nuovo e continua nel successivo, dove il nome si ripete', () => {
+    expect(forma(riempiModuli([scaffale('Commedia', 6), scaffale('Dramma', 40)]))).toEqual(['Commedia×1', 'Dramma×4', 'Dramma…×3'])
+  })
+
+  // Dal NAS: il Dramma cominciava in fondo a un lato e continuava dall'altra
+  // parte della corsia, e non si trovava.
+  it('con i lati, un reparto che ci sta in un lato non si spezza: lo spazio in fondo lo prendono i piccoli che vengono dopo', () => {
+    // Lati da due moduli. Azione ne prende uno; Dramma due: non sta nel resto
+    // del primo lato, e lì va Horror, piccolo, che viene dopo.
+    const moduli = riempiModuli([scaffale('Azione', 24), scaffale('Dramma', 48), scaffale('Horror', 12), scaffale('Western', 6)], 2)
+    expect(forma(moduli)).toEqual(['Azione×4', 'Horror×2 + Western×1', 'Dramma×4', 'Dramma…×4'])
+    // Senza niente che ci stia, il resto del lato resta vuoto.
+    expect(forma(riempiModuli([scaffale('Azione', 24), scaffale('Dramma', 48)], 2))).toEqual(['Azione×4', '', 'Dramma×4', 'Dramma…×4'])
+  })
+
+  it('un reparto più lungo di un lato comincia all’inizio di un lato', () => {
+    const moduli = riempiModuli([scaffale('Azione', 6), scaffale('Dramma', 72)], 2)
+    expect(forma(moduli)).toEqual(['Azione×1', '', 'Dramma×4', 'Dramma…×4', 'Dramma…×4'])
   })
 
   it('un genere su più moduli dice su ognuno le sue lettere; su uno solo non serve', () => {
