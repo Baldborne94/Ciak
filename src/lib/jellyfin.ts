@@ -238,6 +238,8 @@ export interface ElementoGrezzo {
   // Quanti file ha: più di uno quando Jellyfin li tiene come versioni dello
   // stesso film (vedi espandiVersioni).
   MediaSourceCount?: number
+  // Quanto dura, in tick da 100 ns (c'è sempre, senza chiederlo nei Fields).
+  RunTimeTicks?: number
 }
 
 // Jellyfin tiene come «versioni» dello stesso film i file di una cartella che
@@ -292,6 +294,9 @@ export function videoDaJellyfin(elementi: ElementoGrezzo[], librerie: LibreriaGr
       serie: cartella && stagioneDaCartella(cartella) !== null ? sopra : null,
       categoria,
       aggiunto: e.DateCreated ?? null,
+      // La durata: il peso Jellyfin non lo dice, e senza un promo di dieci
+      // secondi passava per un film (vedi senzaExtra).
+      ...(e.RunTimeTicks ? { durata: Math.round(e.RunTimeTicks / 1e7) } : {}),
     })
   }
   return video

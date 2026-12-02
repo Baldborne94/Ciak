@@ -130,6 +130,23 @@ describe('senzaExtra', () => {
     expect(visibili.map((x) => x.name)).toEqual(['Deathly.Hallows.Part.1.2010.1080p.BluRay.x264.DTS-ETRG.mp4', 'Sampled.Lives.2019.mp4', 'Corto.mp4'])
     expect(extra).toBe(2)
   })
+
+  // Dal NAS: «RARBG.com.mp4» accanto a Mad Max 2, dal server di casa (che il
+  // peso non lo dice), diventava un secondo Mad Max 2, e la Salute un doppione.
+  it('il promo che si chiama come un sito, o dura meno di un minuto, non è un titolo anche senza peso', () => {
+    const daCasa = (name: string, durata?: number) => ({ ...v(name, 'Mad.Max.2.The.Road.Warrior.1981.1080p'), ...(durata !== undefined ? { durata } : {}) })
+    const { visibili, extra } = senzaExtra([
+      daCasa('RARBG.com.mp4'),
+      daCasa('www.YTS.MX.mp4'),
+      daCasa('Promo.mp4', 9),
+      daCasa('Mad.Max.2.The.Road.Warrior.1981.1080p.BluRay.H264.AAC-RARBG.mp4', 5730),
+      // Un corto vero dura più di un minuto; e senza durata nota resta.
+      daCasa('Corto.animato.mp4', 240),
+      daCasa('Senza.durata.mp4'),
+    ])
+    expect(visibili.map((x) => x.name)).toEqual(['Mad.Max.2.The.Road.Warrior.1981.1080p.BluRay.H264.AAC-RARBG.mp4', 'Corto.animato.mp4', 'Senza.durata.mp4'])
+    expect(extra).toBe(3)
+  })
 })
 
 describe('soloRiproducibili', () => {

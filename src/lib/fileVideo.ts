@@ -27,6 +27,9 @@ export interface VideoFile {
   sopra?: string | null
   // Quando è arrivato nella cartella (ISO), per «Aggiunti di recente».
   aggiunto?: string | null
+  // Quanto dura, in secondi, quando chi lo elenca lo sa (il server di casa;
+  // la cartella no, servirebbe aprire ogni file).
+  durata?: number | null
 }
 
 // Il lettore di Ciak mostra solo i video che il browser sa riprodurre: MP4 (e
@@ -54,14 +57,22 @@ const CARTELLA_EXTRA =
   /^\s*(?:featurettes?|trailers?|interviews?|interviste|behind[ ._-]?the[ ._-]?scenes|dietro le quinte|deleted[ ._-]?scenes|scene tagliate|making[ ._-]?of|samples?)\s*$/i
 
 // Gli scarti delle release, accanto al film: l'anteprima («….Sample.mp4») e il
-// promo di pochi MB del gruppo che l'ha fatta («ETRG.mp4»). Nessun film né
-// episodio sta sotto i 5 MB; senza misura nota il file resta.
+// promo di pochi MB del gruppo che l'ha fatta («ETRG.mp4», «RARBG.com.mp4»).
+// Nessun film né episodio sta sotto i 5 MB, né dura meno di un minuto; senza
+// misura nota il file resta. Il server di casa il peso non lo dice: da lì
+// «RARBG.com.mp4», accanto a Mad Max 2, diventava un secondo Mad Max 2 (la
+// videoteca prende il titolo dalla cartella) e la Salute lo dava per doppione.
+// Per lui la durata, e il nome: un file che si chiama come un sito non è un film.
 const ANTEPRIMA = /(?:^|[._ -])sample(?:$|[._ -])/i
 const MINIMO_BYTE = 5 * 1024 * 1024
+const MINIMO_SECONDI = 60
+const SITO = /^(?:www\.)?[a-z0-9-]+\.(?:com|net|org|to|mx|am|lt|ag|ws|se|io|me|info|tv|cc|nu|unblockit)$/i
 
-function scarto(v: Pick<VideoFile, 'cartella' | 'name' | 'size'>): boolean {
+function scarto(v: Pick<VideoFile, 'cartella' | 'name' | 'size' | 'durata'>): boolean {
   if (v.cartella && CARTELLA_EXTRA.test(v.cartella)) return true
-  if (ANTEPRIMA.test(v.name.replace(/\.[a-z0-9]{2,4}$/i, ''))) return true
+  const nome = v.name.replace(/\.[a-z0-9]{2,4}$/i, '')
+  if (ANTEPRIMA.test(nome) || SITO.test(nome.trim())) return true
+  if (v.durata != null && v.durata > 0 && v.durata < MINIMO_SECONDI) return true
   return v.size !== null && v.size < MINIMO_BYTE
 }
 
@@ -74,7 +85,7 @@ function scarto(v: Pick<VideoFile, 'cartella' | 'name' | 'size'>): boolean {
 // speciali delle serie, coi nomi lunghi delle release («DVD Extras Special
 // Features») compresi.
 
-type DaVagliare = Pick<VideoFile, 'cartella' | 'name' | 'size'> & Partial<Pick<VideoFile, 'categoria' | 'serie' | 'sopra'>>
+type DaVagliare = Pick<VideoFile, 'cartella' | 'name' | 'size'> & Partial<Pick<VideoFile, 'categoria' | 'serie' | 'sopra' | 'durata'>>
 
 function contenutiDiFilm(video: DaVagliare[]): (v: DaVagliare) => boolean {
   const dove = (categoria: string | null | undefined, cartella: string) => `${categoria ?? ''}/${cartella}`
