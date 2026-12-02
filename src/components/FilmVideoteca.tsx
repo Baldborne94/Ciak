@@ -4,6 +4,7 @@ import type { VideoFile } from '../lib/fileVideo'
 import type { VoceStreaming } from '../lib/streaming'
 import { bollinoQualita, qualitaDaNome } from '../lib/qualitaVideo'
 import { durataLeggibile } from '../lib/commesso'
+import { problemaFilm } from '../lib/videoteca'
 
 // «video/x-matroska» → «MKV»: il sottotipo MIME è poco leggibile.
 function formato(mime: string): string {
@@ -59,6 +60,7 @@ export default function FilmVideoteca({
             <span className="truncate">{[anno, durata ? durataLeggibile(durata) : null, genere, voce?.visto_il ? '✓ Visto' : null, scaricato ? 'Offline' : null].filter(Boolean).join(' · ')}</span>
             {qualita && <span className="shrink-0 rounded border border-zinc-600 px-1 text-[10px] font-semibold leading-4 text-zinc-300">{qualita}</span>}
           </span>
+          {problemaFilm(voce) && <span className="block truncate text-xs text-amber-400">⚠ {problemaFilm(voce)}</span>}
           {daRiprendere && (
             <span className="mt-1 block h-1 overflow-hidden rounded bg-theatre-800" aria-hidden="true">
               <span className="block h-full bg-projector" style={{ width: `${Math.round(avanzamento * 100)}%` }} />

@@ -48,7 +48,21 @@ export function filtraVideoteca(
 // Una serie da sistemare: non riconosciuta, senza copertina, o con episodi
 // che non si sa dove mettere («Altri episodi»: né stagione né numero).
 export function serieDaSistemare(g: Pick<GruppoSerie, 'tmdb' | 'posterPath' | 'episodi'>): boolean {
-  return !g.tmdb || !g.posterPath || g.episodi.some((e) => e.stagione === null)
+  return problemaSerie({ riconosciuta: !!g.tmdb, poster: g.posterPath, episodi: g.episodi }) !== null
+}
+
+// Cosa non va in un titolo «da sistemare», detto accanto a lui: il filtro li
+// metteva insieme senza dire perché, e non si sapeva cosa fare. Null se va bene.
+export function problemaFilm(voce: { tmdb_id: number | null; poster_path: string | null } | undefined): string | null {
+  if (!voce?.tmdb_id) return 'Non riconosciuto: premi ✎ e digli qual è'
+  return voce.poster_path ? null : 'Senza copertina: premi ✎ e scegline un’altra'
+}
+
+export function problemaSerie({ riconosciuta, poster, episodi }: { riconosciuta: boolean; poster: string | null; episodi: Pick<EpisodioVideoteca, 'stagione'>[] }): string | null {
+  if (!riconosciuta) return 'Serie non riconosciuta: aprila per sceglierne il titolo'
+  const senzaNumero = episodi.filter((e) => e.stagione === null).length
+  if (senzaNumero > 0) return `${senzaNumero === 1 ? '1 file' : `${senzaNumero} file`} senza numero di episodio: stanno negli «Altri episodi»`
+  return poster ? null : 'Senza copertina: aprila per sceglierne il titolo'
 }
 
 // «S1E2» prima di «S1E10»: il confronto numerico tiene gli episodi in ordine.

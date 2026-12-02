@@ -233,10 +233,12 @@ export interface Blocco {
   guide?: Record<string, string>
 }
 
-// Da quanti titoli uno scaffale merita le guide delle lettere: più di un
-// modulo pieno. Su uno scaffale più corto si legge tutto a colpo d'occhio, e
-// una guida per quasi ogni titolo (A, D, F, I, J…) era solo disordine.
-export const GUIDE_DA = 25
+// Da quanti titoli uno scaffale in ordine di titolo ha le guide delle lettere:
+// tutti, tranne quello di un titolo solo. Prima solo i reparti più lunghi di
+// un modulo, e il Dramma era l'unico con le lettere: o a tutti o a nessuno.
+// Perché su un reparto corto non diventino disordine, le guide sono piccole
+// e color carta, come il cartellino (vedi Ripiano).
+export const GUIDE_DA = 2
 
 // Le lettere di un pezzo di scaffale: «A–F», o «M» se è una sola. I film
 // vengono prima delle serie, che ricominciano dalla A: quelle si dicono a parte.

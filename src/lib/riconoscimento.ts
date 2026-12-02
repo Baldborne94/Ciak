@@ -72,7 +72,10 @@ function segnaControllato(fileId: string): void {
 // file già provati restavano senza titolo.
 // v17: le parti di un film nella sua cartella («Memories (1995)/Memories
 // (1995) - 02 - Stink Bomb.mkv»), che finivano sotto una serie omonima.
-export const VERSIONE_RICONOSCIMENTO = 17
+// v18: le cartelle di extra col gruppo della release in coda («Extras.Sujaidr»
+// accanto a The Fall), che erano quattro film a sé; e così si riprovano anche
+// i film rimasti senza titolo.
+export const VERSIONE_RICONOSCIMENTO = 18
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {

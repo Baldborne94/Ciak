@@ -40,7 +40,7 @@ const CAMPIONE: [string, string | null, string | null][] = [
   ['Memories (1995) - 02 - Stink Bomb.mkv', 'Memories (1995)', null],
 ]
 
-const CARTELLE = ['Season 03', 'S01', 'OADs', 'Speicals', 'Special Forces', 'DVD Extras Special Features', 'Shorts & Specials', 'Extra Ordinary (2019)', 'Serie TV', 'Se7en (1995)']
+const CARTELLE = ['Season 03', 'S01', 'OADs', 'Speicals', 'Special Forces', 'DVD Extras Special Features', 'Shorts & Specials', 'Extra Ordinary (2019)', 'Serie TV', 'Se7en (1995)', 'Extras.Sujaidr', 'Extra.Ordinary']
 
 // Un hash corto e stabile (FNV-1a): basta a dire «è cambiato qualcosa».
 function impronta(testo: string): string {
@@ -61,6 +61,6 @@ describe('versione del riconoscimento', () => {
     expect(
       { versione: VERSIONE_RICONOSCIMENTO, impronta: impronta(letture) },
       'Le regole di lettura dei nomi sono cambiate: alza VERSIONE_RICONOSCIMENTO in src/lib/riconoscimento.ts (col suo commento), poi copia qui la nuova versione e la nuova impronta.',
-    ).toEqual({ versione: 17, impronta: 'a78fd736' })
+    ).toEqual({ versione: 18, impronta: 'd5b4ed4f' })
   })
 })

@@ -295,8 +295,19 @@ export function stagioneDaCartella(nome: string | null | undefined): number | nu
 const PAROLE_EXTRA = new Set(['extra', 'extras', 'special', 'specials', 'speciali', 'feature', 'features', 'featurette', 'featurettes', 'bonus', 'short', 'shorts', 'contenuti'])
 const PAROLE_DI_CONTORNO = new Set(['dvd', 'bd', 'bluray', 'blu', 'ray', 'and', 'e', 'the'])
 
+// In coda al nome può esserci il gruppo della release, attaccato con un punto
+// o un trattino: «Extras.Sujaidr», accanto a The Fall, erano quattro film a sé.
+// Solo dopo una parola d'extra al plurale («Extra.Ordinary» resta un titolo).
+const GRUPPO_IN_CODA = /^(.*[a-z])[.-][A-Za-z0-9]+$/
+
 export function cartellaDiExtra(nome: string | null | undefined): boolean {
   if (!nome) return false
+  const gruppo = GRUPPO_IN_CODA.exec(nome.trim())
+  if (gruppo && soloParoleDiExtra(gruppo[1]) && !['short', 'special', 'feature', 'extra'].includes(gruppo[1].toLowerCase())) return true
+  return soloParoleDiExtra(nome)
+}
+
+function soloParoleDiExtra(nome: string): boolean {
   const parole = nome.toLowerCase().split(/[\s._&+,-]+/).filter(Boolean)
   if (parole.length === 0 || !parole.some((p) => PAROLE_EXTRA.has(p))) return false
   // «The Specials» è una band, e «The Shorts» un titolo: l'articolo vale solo in mezzo.
