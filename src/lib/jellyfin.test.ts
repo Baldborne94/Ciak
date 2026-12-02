@@ -44,6 +44,11 @@ const ID = '06006283103f8493628d6b5b9a95da9d'
 const ID2 = '27a641bb7cf83b9b409f4d868d9562d8'
 
 describe('videoDaJellyfin', () => {
+  it('la durata del file, quando Jellyfin la dà: il peso no (vedi senzaExtra)', () => {
+    const [v] = videoDaJellyfin([{ Id: ID, Type: 'Video', Path: 'E:\\Ciak\\FILM\\Mad Max 2\\RARBG.com.mp4', RunTimeTicks: 90_000_000 }], [{ Name: 'Film', Locations: ['E:\\Ciak\\FILM'] }])
+    expect(v).toMatchObject({ name: 'RARBG.com.mp4', size: null, durata: 9 })
+  })
+
   it('una libreria per categoria: la categoria è la sua cartella, poi film, serie e stagione', () => {
     const librerie = [
       { Name: 'Film', Locations: ['E:\\Ciak\\FILM'] },

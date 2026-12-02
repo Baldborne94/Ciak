@@ -378,7 +378,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   dell'elenco), doppioni dello stesso film o episodio (chiave composta),
   video senza sottotitoli italiani (accanto con le regole del lettore,
   dentro il file per Jellyfin, o salvati in Ciak: «non si sa» non conta),
-  episodi mancanti e **spazio da liberare** (`fareSpazio.ts`: ciò che si è
+  episodi mancanti (i promo delle release non sono titoli: sotto i 5 MB,
+  sotto un minuto o col nome di un sito, «RARBG.com.mp4», `senzaExtra`; dal
+  server di casa, che il peso non lo dice, conta la durata) e **spazio da liberare** (`fareSpazio.ts`: ciò che si è
   finito da più di 3/6/12/24 mesi, mai i preferiti, i voti da 4 in su, i «da
   rivedere», ciò che è a metà; una serie solo finita, e intera; dal più
   pesante, cancellabile uno per uno con la conferma). In cima un riepilogo
