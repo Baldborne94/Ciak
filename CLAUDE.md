@@ -246,7 +246,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   non con un canvas né una libreria: le custodie restano pulsanti veri, che
   si cliccano, si raggiungono con Tab e i test trovano per nome. Le custodie
   stanno in `negozioCustodie.ts`; corsie, scaffali (`riempiModuli`: gli
-  scaffali piccoli dividono un modulo, ognuno col suo cartellino), pianta e
+  scaffali piccoli dividono un modulo, ognuno col suo cartellino; un reparto
+  lungo comincia su un modulo nuovo e, se ci sta in un lato, non si spezza
+  fra i due lati della corsia: il resto del lato lo prendono i reparti
+  piccoli dopo, o resta vuoto. Il Dramma era in tre posti), pianta e
   camminata in `negozio.ts`, tutto logica pura. Come ci si muove (tasti con
   inerzia, sguardo col mouse a puntatore catturato e mirino al centro,
   trascinamento dove non si cattura) sta in `useCamminata.ts`, con la posa in

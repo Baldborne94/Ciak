@@ -101,8 +101,9 @@ export default function PiantaDallAlto({ pianta, qui, onVai }: { pianta: Pianta;
               />
             ) : null,
           )}
-          {/* Il numero del modulo, dalla parte della corsia. */}
-          {moduli.map((m) => (
+          {/* Il numero del modulo, dalla parte della corsia. Un modulo vuoto
+              (il resto di un lato, vedi riempiModuli) non porta da nessuna parte. */}
+          {moduli.filter((m) => m.reparti.length > 0).map((m) => (
             <button
               key={m.chiave}
               type="button"

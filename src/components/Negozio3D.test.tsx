@@ -71,12 +71,16 @@ describe('Negozio3D', () => {
     expect(screen.getByRole('button', { name: 'A film 0 (1979)' }).parentElement?.parentElement?.querySelector('[data-guida]')?.textContent).toBe('A')
   })
 
-  it('dove il reparto ha il cartellino, la sua prima guida non ci finisce sotto', () => {
+  it('un reparto lungo comincia su un modulo suo, col nome nel cartello grande: tutte le sue guide si vedono', () => {
+    // Dal NAS: un reparto lungo cominciava in fondo al modulo di un altro, e
+    // la sua prima guida finiva sotto il cartellino.
     const horror = Array.from({ length: 25 }, (_, i) => custodia(`${String.fromCharCode(65 + Math.floor(i / 3))} horror ${i}`))
     const pianta = disponiNegozio([{ nome: 'Film', scaffali: [{ nome: 'Azione', custodie: [custodia('Heat')] }, { nome: 'Horror', custodie: horror, perLettera: true }] }])
     const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
-    // La A sta sotto il cartellino; sul modulo dopo, dove il reparto è solo, la G si vede.
-    expect([...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)).toEqual(['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'])
+    // Lati da due moduli: Horror non si spezza fra i due lati, e accanto ad
+    // Azione resta un modulo vuoto.
+    expect(pianta.moduli.map((m) => m.blocchi.map((b) => b.reparto))).toEqual([['Azione'], [], ['Horror'], ['Horror']])
+    expect([...container.querySelectorAll('[data-guida]')].map((g) => g.textContent)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'])
   })
 
   it('un cofanetto dice quanti film ha', () => {

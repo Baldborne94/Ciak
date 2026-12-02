@@ -333,15 +333,29 @@ export interface PostoQuadro {
 // Le custodie di una sezione nei moduli, ripiano per ripiano. Ogni reparto
 // comincia su un ripiano nuovo; se non ci sta in quello che resta del modulo
 // ma ci starebbe in uno intero, comincia sul modulo dopo, invece di spezzarsi
-// in due per poche custodie. Un reparto più lungo di un modulo continua sul
-// successivo.
-export function riempiModuli(scaffali: Scaffale[]): Blocco[][] {
+// in due per poche custodie. Un reparto più lungo di un modulo comincia su un
+// modulo nuovo (prima ne lasciava un ripiano in fondo a quello di prima:
+// «Dramma #-D» da solo, e il resto altrove) e continua sui successivi.
+//
+// Con `perLato` (quanti moduli ha un lato di una corsia, vedi disponiNegozio)
+// un reparto che sta in un lato intero non si spezza fra due lati: il Dramma
+// cominciava in fondo a un lato e continuava dall'altra parte della corsia, e
+// non si trovava. Lo spazio che resta in fondo al lato lo prendono i reparti
+// piccoli che vengono dopo; se nessuno ci sta, resta vuoto. Un reparto più
+// lungo di un lato comincia all'inizio di un lato.
+export function riempiModuli(scaffali: Scaffale[], perLato = Infinity): Blocco[][] {
   const R = MISURE.ripiani
   const moduli: Blocco[][] = []
+  // I ripiani usati nell'ultimo modulo: R vuol dire «il prossimo ne apre uno».
   let usati: number = R
-  for (const s of scaffali) {
-    const righe = Array.from({ length: Math.max(1, Math.ceil(s.custodie.length / MISURE.colonne)) }, (_, i) => s.custodie.slice(i * MISURE.colonne, (i + 1) * MISURE.colonne))
-    if (righe.length <= R && R - usati < righe.length) usati = R
+  const righeDi = (s: Scaffale) =>
+    Array.from({ length: Math.max(1, Math.ceil(s.custodie.length / MISURE.colonne)) }, (_, i) => s.custodie.slice(i * MISURE.colonne, (i + 1) * MISURE.colonne))
+  const moduliDi = (righe: number) => Math.ceil(righe / R)
+  const fineLato = (i: number) => (Number.isFinite(perLato) ? (Math.floor(i / perLato) + 1) * perLato : Infinity)
+
+  function metti(s: Scaffale) {
+    const righe = righeDi(s)
+    if (righe.length <= R ? R - usati < righe.length : usati > 0) usati = R
     let primo = true
     for (const riga of righe) {
       if (usati === R) {
@@ -357,6 +371,34 @@ export function riempiModuli(scaffali: Scaffale[]): Blocco[][] {
       }
       usati++
     }
+  }
+
+  // Dove finirebbe, messo adesso: l'indice dell'ultimo modulo che prenderebbe.
+  function finirebbe(s: Scaffale): number {
+    const righe = righeDi(s).length
+    if (righe <= R && moduli.length > 0 && R - usati >= righe) return moduli.length - 1
+    return moduli.length + moduliDi(righe) - 1
+  }
+
+  const daMettere = [...scaffali]
+  while (daMettere.length > 0) {
+    const s = daMettere.shift() as Scaffale
+    const righe = righeDi(s).length
+    const inizio = moduli.length // dove comincerebbe un reparto lungo
+    const fine = fineLato(inizio === 0 ? 0 : inizio - 1)
+    const lungo = righe > R
+    // Al confine di un lato: comincia proprio lì, o non si spezza.
+    const spezzato = lungo && Number.isFinite(perLato) && inizio % perLato !== 0 && (moduliDi(righe) > perLato || inizio + moduliDi(righe) > fine)
+    if (spezzato) {
+      // Prima, nello spazio che resta del lato, i reparti dopo che ci stanno.
+      for (let i = 0; i < daMettere.length; ) {
+        if (finirebbe(daMettere[i]) < fine) metti(daMettere.splice(i, 1)[0])
+        else i++
+      }
+      while (moduli.length < fine) moduli.push([])
+      usati = R
+    }
+    metti(s)
   }
   // Le lettere e le guide, dove lo scaffale è in ordine di titolo.
   for (const s of scaffali) {
@@ -383,8 +425,11 @@ export function riempiModuli(scaffali: Scaffale[]): Blocco[][] {
 // sia una corsia piena accanto a una vuota.
 export function disponiNegozio(sezioni: Sezione[]): Pianta {
   const M = MISURE
-  const perSezione = sezioni.map((s) => ({ nome: s.nome, moduli: riempiModuli(s.scaffali) })).filter((s) => s.moduli.length > 0)
-  const perLato = Math.min(M.moduliPerLato, Math.max(1, ...perSezione.map((s) => Math.ceil(s.moduli.length / 2))))
+  // Prima senza lati, per sapere quanto sono lunghe le gondole; poi di nuovo,
+  // coi lati, perché nessun reparto si spezzi fra un lato e l'altro.
+  const prima = sezioni.map((s) => riempiModuli(s.scaffali).length)
+  const perLato = Math.min(M.moduliPerLato, Math.max(1, ...prima.map((n) => Math.ceil(n / 2))))
+  const perSezione = sezioni.map((s) => ({ nome: s.nome, moduli: riempiModuli(s.scaffali, perLato) })).filter((s) => s.moduli.length > 0)
   const lunghezza = perLato * LARGHEZZA_MODULO + (perLato - 1) * M.stacco
   // Le corsie, sezione dopo sezione: ognuna tiene due lati di moduli.
   const corsieDi = perSezione.flatMap((s) =>
