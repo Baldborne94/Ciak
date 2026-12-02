@@ -103,6 +103,20 @@ describe('senzaExtra', () => {
   })
 
   
+  it('gli extra col gruppo della release in coda accanto a un film non sono film', () => {
+    // Dal NAS: «The Fall (2006)/Extras.Sujaidr/Breaking the Rules.mkv» e altri
+    // tre comparivano come film «Extras.Sujaidr · …», da sistemare.
+    const cartella = 'The Fall (2006) (1080p BluRay x265 HEVC 10bit AAC 5.1 Tigole)'
+    const film = (name: string, c: string, sopra: string | null = null) => ({ ...v(name, c), categoria: 'FILM', sopra })
+    const { visibili, extra } = senzaExtra([
+      film(`${cartella}.mkv`, cartella),
+      film('Breaking.the.Rules.Sujaidr.mkv', 'Extras.Sujaidr', cartella),
+      film('Deleted.Scenes.Sujaidr.mkv', 'Extras.Sujaidr', cartella),
+    ])
+    expect(visibili.map((x) => x.name)).toEqual([`${cartella}.mkv`])
+    expect(extra).toBe(2)
+  })
+
   it('gli «Extras» di una serie restano: sono la sua stagione 0', () => {
     const ep = (name: string, cartella: string, sopra: string) => ({ ...v(name, cartella), categoria: 'SERIE TV', sopra })
     const tutti = [

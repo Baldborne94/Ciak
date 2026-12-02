@@ -286,11 +286,13 @@ describe('riempiModuli', () => {
     expect(lettereDi(film.slice(0, 2))).toBe('A')
     expect(lettereDi([...film, ...serie])).toBe('A–C, serie A–D')
     expect(guideDi([...film, ...serie])).toEqual({ Alien: 'A', Blade: 'B', Cube: 'C', Atlanta: 'A', Dark: 'D' })
-    // Le guide solo dove servono: su uno scaffale più lungo di un modulo.
+    // Le guide su ogni scaffale in ordine di titolo, lungo o corto (dal NAS: il
+    // Dramma era l'unico con le lettere); non su quello di un titolo solo.
     const molti: Scaffale = { nome: 'Horror', custodie: Array.from({ length: 5 }, (_, i) => film.map((c) => ({ ...c, id: `${c.id}${i}` }))).flat(), perLettera: true }
-    expect(molti.custodie.length).toBeGreaterThanOrEqual(GUIDE_DA)
     expect(riempiModuli([molti])[0][0].guide).toMatchObject({ Alien0: 'A' })
-    expect(riempiModuli([{ ...molti, custodie: film }])[0][0].guide).toBeUndefined()
+    expect(riempiModuli([{ ...molti, custodie: film }])[0][0].guide).toEqual({ Alien: 'A', Blade: 'B', Cube: 'C' })
+    expect(film.length).toBeGreaterThanOrEqual(GUIDE_DA)
+    expect(riempiModuli([{ ...molti, custodie: film.slice(0, 1) }])[0][0].guide).toBeUndefined()
   })
 
   it('nessuna custodia persa né doppia, e mai più ripiani di quelli del modulo', () => {

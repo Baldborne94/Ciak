@@ -162,7 +162,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   (`MenuAltro`, che tiene montato il contenuto: il selettore di «Apri un
   film» deve sopravvivere alla tendina chiusa). Nelle righe anno, durata,
   genere e il bollino di qualità (`qualitaVideo.ts`, dal nome del file);
-  formato, peso e nome del file nel suggerimento (`title`). Negli E2E le
+  formato, peso e nome del file nel suggerimento (`title`). Un titolo «da
+  sistemare» dice accanto cosa non va (`problemaFilm`, `problemaSerie`:
+  non riconosciuto, senza copertina, file senza numero): il filtro li
+  metteva insieme senza dire perché. Negli E2E le
   righe si trovano per nome del file con `getByTitle`, e i test dell'elenco
   a righe lo scelgono in apertura (`ciak:videoteca-forma`).
 - Più **file dello stesso film** (le parti di Memories, due copie) nell'elenco
@@ -292,8 +295,11 @@ Due guardie automatiche, oltre ai test veri e propri:
   un titolo animato sta in «Animazione», qualunque sia l'ordine di TMDB; «Da riconoscere» (mai trovato su TMDB) è diverso da «Senza
   genere» (trovato, ma TMDB non gliene dà). Come in un negozio vero: un
   reparto in ordine di titolo che prende più moduli dice su ognuno le sue
-  lettere («Horror A–F») e ha le guide delle lettere sui ripiani
-  (`lettereDi`, `guideDi` in `riempiModuli`); all'ingresso gli «Ultimi
+  lettere («Horror A–F»), e ogni reparto in ordine di titolo (di almeno due,
+  `GUIDE_DA`) ha le guide delle lettere sui ripiani, piccole e color carta
+  come il cartellino (`lettereDi`, `guideDi` in `riempiModuli`: prima solo i
+  reparti più lunghi di un modulo, e il Dramma era l'unico con le lettere,
+  grandi e rosse); all'ingresso gli «Ultimi
   arrivi» (dal campo `aggiunto`, e solo dopo il primo giorno della
   videoteca: una cartella copiata in blocco non ha niente di nuovo) e la
   pianta del negozio (`TabelloneNegozio`), le cui voci portano al reparto.

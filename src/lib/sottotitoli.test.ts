@@ -598,6 +598,15 @@ describe('stagioneDaCartella', () => {
     expect(stagioneDaCartella('Short Circuit')).toBeNull()
   })
 
+  // Dal NAS: «The Fall (2006)/Extras.Sujaidr/…»: quattro extra presi per film.
+  it('anche col gruppo della release attaccato in coda', () => {
+    expect(stagioneDaCartella('Extras.Sujaidr')).toBe(0)
+    expect(stagioneDaCartella('Featurettes-RARBG')).toBe(0)
+    // Una parola d'extra al singolare col punto resta un titolo.
+    expect(stagioneDaCartella('Extra.Ordinary')).toBeNull()
+    expect(stagioneDaCartella('Special.Forces')).toBeNull()
+  })
+
   it('non scambia per stagioni le cartelle dei film o delle categorie', () => {
     expect(stagioneDaCartella('Serie TV')).toBeNull()
     expect(stagioneDaCartella('Supernatural')).toBeNull()

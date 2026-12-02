@@ -13,6 +13,8 @@ import {
   sigla,
   type EpisodioVideoteca,
   type RigaVideoteca,
+  problemaFilm,
+  problemaSerie,
 } from './videoteca'
 
 function riga(over: Partial<RigaVideoteca>): RigaVideoteca {
@@ -505,5 +507,22 @@ describe('raggruppaSerie', () => {
     ])
     expect(serie.map((s) => [s.chiave, s.titolo, s.tmdb])).toEqual([['cartella-serie ignota', 'Serie Ignota', '']])
     expect(sciolti).toEqual(['film', 'b99'])
+  })
+})
+
+// Dal NAS: «Da sistemare 6» senza dire cosa non andava in ognuno.
+describe('cosa non va in un titolo da sistemare', () => {
+  it('un film: non riconosciuto, o senza copertina; a posto, niente', () => {
+    expect(problemaFilm(undefined)).toMatch(/^Non riconosciuto/)
+    expect(problemaFilm({ tmdb_id: null, poster_path: null })).toMatch(/^Non riconosciuto/)
+    expect(problemaFilm({ tmdb_id: 1, poster_path: null })).toMatch(/^Senza copertina/)
+    expect(problemaFilm({ tmdb_id: 1, poster_path: '/p.jpg' })).toBeNull()
+  })
+
+  it('una serie: non riconosciuta, file senza numero, senza copertina', () => {
+    expect(problemaSerie({ riconosciuta: false, poster: null, episodi: [] })).toMatch(/^Serie non riconosciuta/)
+    expect(problemaSerie({ riconosciuta: true, poster: '/p.jpg', episodi: [{ stagione: 1 }, { stagione: null }, { stagione: null }] })).toBe('2 file senza numero di episodio: stanno negli «Altri episodi»')
+    expect(problemaSerie({ riconosciuta: true, poster: null, episodi: [{ stagione: 1 }] })).toMatch(/^Senza copertina/)
+    expect(problemaSerie({ riconosciuta: true, poster: '/p.jpg', episodi: [{ stagione: 1 }] })).toBeNull()
   })
 })

@@ -4,6 +4,7 @@ import { descriviMancanti, episodiMancanti, leggiStagioniInCache, stagioniSerie,
 import {
   episodioIniziato,
   perStagione,
+  problemaSerie,
   prossimoDaGuardare,
   sigla,
   type EpisodioVideoteca,
@@ -102,6 +103,8 @@ export default function SerieVideoteca({
   const visti = episodi.filter((e) => e.visto).length
   const prossimo = prossimoDaGuardare(episodi)
   const stagioni = perStagione(episodi)
+  // Cosa non va, se va sistemata (vedi problemaSerie).
+  const problema = problemaSerie({ riconosciuta, poster, episodi })
   const etichettaProssimo = prossimo
     ? `▶ ${episodioIniziato(prossimo) ? 'Riprendi' : visti > 0 ? 'Continua' : 'Inizia'}${sigla(prossimo) ? ` ${sigla(prossimo)}` : ''}`
     : null
@@ -136,6 +139,7 @@ export default function SerieVideoteca({
               {mancanti > 0 && ` · ${mancanti} non nella cartella`}
               {inCiak?.tenuta && ' · 📱 in Ciak'}
             </span>
+            {problema && <span className="block truncate text-xs text-amber-400">⚠ {problema}</span>}
             {visti > 0 && visti < episodi.length && (
               <span className="mt-1 block h-1 overflow-hidden rounded bg-theatre-800" aria-hidden="true">
                 <span className="block h-full bg-projector" style={{ width: `${Math.round((visti / episodi.length) * 100)}%` }} />

@@ -132,8 +132,8 @@ export function Ripiano({ fila, guide, onScegli }: { fila: Custodia[]; guide?: R
               <span
                 aria-hidden="true"
                 data-guida={guide[c.id]}
-                className="absolute flex items-center justify-center rounded-t-md bg-projector font-display text-black"
-                style={{ left: -u(MISURE.passo - MISURE.custodiaL) / 2 - u(10), bottom: u(MISURE.custodiaA) - u(4), width: u(20), height: u(20), fontSize: u(15), lineHeight: 1 }}
+                className="absolute flex items-center justify-center rounded-t-sm bg-[#f4efdc]/90 font-semibold text-zinc-700 shadow"
+                style={{ left: -u(MISURE.passo - MISURE.custodiaL) / 2 - u(5.5), bottom: u(MISURE.custodiaA) - u(3), width: u(11), height: u(11), fontSize: u(8), lineHeight: 1 }}
               >
                 {guide[c.id]}
               </span>
