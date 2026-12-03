@@ -75,7 +75,9 @@ function segnaControllato(fileId: string): void {
 // v18: le cartelle di extra col gruppo della release in coda («Extras.Sujaidr»
 // accanto a The Fall), che erano quattro film a sé; e così si riprovano anche
 // i film rimasti senza titolo.
-export const VERSIONE_RICONOSCIMENTO = 18
+// v19: le raccolte di corti numerati («Looney Tunes Bugs Bunny E01 Elmer's
+// Candid Camera (1940)»): si cerca il nome del corto, senza la serie davanti.
+export const VERSIONE_RICONOSCIMENTO = 19
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {
@@ -340,7 +342,11 @@ export async function riconosciNuovi(
     }
   })
   // Una volta col totale, non a ogni file.
-  if (falliti > 0) logFailure('Riconoscimento dei film della videoteca')(new Error(`${falliti} file su ${daFare.length} non riconosciuti per errore`))
+  // Il totale è di tutti i passaggi (riconoscere, verificare il titolo,
+  // spuntare): «356 file su 0» contava i fallimenti di tutti e solo i file del
+  // primo, e non si capiva cosa fosse andato storto.
+  const guardati = daFare.length + daCorreggere.length + daSpuntare.length
+  if (falliti > 0) logFailure('Riconoscimento dei film della videoteca')(new Error(`${falliti} passaggi su ${guardati} non riusciti per errore (ricerca, verifica del titolo o spunta)`))
   return esito
 }
 

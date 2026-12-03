@@ -4,8 +4,7 @@ import type { MediaItem, Person } from './types'
 // I filtri della scheda Titoli di Cerca, come logica pura: la pagina li tiene
 // nello stato, qui si decide cosa passa e in che ordine.
 
-// Le schede di Cerca. Gli strumenti AI (Canzone, Foto) vivono nell'hub "/ai":
-// qui si cerca solo nel catalogo.
+// Le schede di Cerca: si cerca solo nel catalogo.
 export type Mode = 'titles' | 'people' | 'studios' | 'collections'
 
 // "Tipo" dentro Titoli: i tipi veri più i cataloghi derivati dell'animazione

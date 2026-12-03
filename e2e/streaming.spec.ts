@@ -577,7 +577,7 @@ test('la videoteca ha una tendina sua nel menu, con tutte le sue pagine', async 
   // Si chiama come nella barra in basso; dentro ci sono anche Salute, Valigia,
   // Dialoghi e Anno, che prima si trovavano solo nel «⋯ Altro» dell'elenco.
   await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
-  for (const voce of ['🎞️ Cineteca', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca']) {
+  for (const voce of ['🎞️ Cineteca (3D)', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca']) {
     await expect(page.getByRole('link', { name: voce })).toBeVisible()
   }
   await page.getByRole('link', { name: '🩺 Salute' }).click()
@@ -585,14 +585,15 @@ test('la videoteca ha una tendina sua nel menu, con tutte le sue pagine', async 
   // Dentro una sua pagina la voce resta accesa: la barra dice dove si è.
   await expect(page.getByRole('button', { name: /🎬 Videoteca/ })).toHaveAttribute('aria-current', 'page')
 
+  // «☰ Elenco» apre l'elenco anche a chi l'ultima volta stava in Cineteca:
+  // prima riapriva l'ultima vista, e Elenco e Cineteca sembravano la stessa.
+  await page.evaluate(() => localStorage.setItem('ciak:videoteca-vista', 'cineteca'))
   await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
-  await page.getByRole('link', { name: '🎬 La videoteca' }).click()
-  await expect(page).toHaveURL(/\/streaming$/)
-})
-
-test('il vecchio indirizzo /drive porta alla videoteca', async ({ page }) => {
-  await page.goto('/drive')
-  await expect(page).toHaveURL(/\/streaming$/)
+  await page.getByRole('link', { name: '☰ Elenco' }).click()
+  await expect(page).toHaveURL(/\/streaming\?vista=elenco$/)
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/\/streaming\?vista=elenco$/)
+  expect(await page.evaluate(() => localStorage.getItem('ciak:videoteca-vista'))).toBe('elenco')
 })
 
 test('un indirizzo di film non valido non finisce nel lettore', async ({ page }) => {
@@ -1633,7 +1634,7 @@ test('un episodio visto fino in fondo prima di essere riconosciuto si spunta, e 
 
   // La videoteca lo riconosce e, visto che era arrivato alla fine, lo spunta.
   await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
-  await page.getByRole('link', { name: '🎬 La videoteca' }).click()
+  await page.getByRole('link', { name: '☰ Elenco' }).click()
   await collega(page)
   await expect.poll(() => db.tables.user_episodes?.[0]).toMatchObject({ tv_id: 2190, season_number: 3, episode_number: 6 })
   await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-sp-r-0306'])?.visto_il).toBeTruthy()

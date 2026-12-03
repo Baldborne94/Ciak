@@ -330,6 +330,17 @@ describe('nomi alla IMDb', () => {
 })
 
 describe('filmDaCercare', () => {
+  it('nella raccolta di corti numerati vale il titolo del corto, senza la serie e il numero davanti', () => {
+    // «Looney Tunes Bugs Bunny E01 Elmer's Candid Camera (1940)»: su TMDB ogni
+    // corto è un film col suo nome; cercato col prefisso non si trovava, e i 60
+    // corti della raccolta restavano tutti «non riconosciuti».
+    const raccolta = 'Looney Tunes Bugs Bunny 80th Anniversary Collection (1930-2020)'
+    expect(filmDaCercare("Looney Tunes Bugs Bunny E01 Elmer's Candid Camera (1940).mkv", raccolta)).toEqual({ titolo: "Elmer's Candid Camera", anno: 1940 })
+    expect(filmDaCercare('Looney Tunes Bugs Bunny E04 Bugs Bunny Gets the Boid (1942).mkv', raccolta)).toEqual({ titolo: 'Bugs Bunny Gets the Boid', anno: 1942 })
+    // Senza anno non è un corto datato: resta com'era.
+    expect(filmDaCercare('Looney Tunes E01 Pilota.mkv', raccolta).titolo).toBe('Looney Tunes E01 Pilota')
+  })
+
   it('se il file non dice l’anno lo prende dalla cartella del film', () => {
     expect(filmDaCercare('movie.mkv', 'Song of the Sea (2014) [1080p]')).toEqual({
       titolo: 'Song of the Sea',

@@ -173,3 +173,16 @@ test('«Serie TV» non mescola anime e cartoni, che sulle card si chiamano col l
   await expect(page.getByText(/^Anime · /)).toBeVisible()
   await expect(page.getByText(/^Serie TV · /)).toBeVisible()
 })
+
+test('sul telefono le locandine stanno tre per riga, non due', async ({ page }) => {
+  // Con due per riga la pagina arrivava a oltre quattromila pixel.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockTmdb(page, { discover: () => [movie(201, 'Uno'), movie(202, 'Due'), movie(203, 'Tre'), movie(204, 'Quattro')] })
+  await mockSupabase(page, { user_titles: [] })
+  await page.goto('/da-recuperare')
+  const y = async (t: string) => (await page.getByRole('link', { name: new RegExp(t) }).first().boundingBox())!.y
+  await expect(page.getByRole('link', { name: /Quattro/ }).first()).toBeVisible()
+  // Sotto carico la griglia si ridispone ancora mentre si misura: si aspetta
+  // che la prima riga sia ferma, con tre locandine.
+  await expect.poll(async () => (await y('Tre')) === (await y('Uno')) && (await y('Quattro')) > (await y('Uno'))).toBe(true)
+})

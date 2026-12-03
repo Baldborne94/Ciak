@@ -134,7 +134,6 @@ export const PAGINE: Pagina[] = [
   { titolo: 'Da recuperare', icona: '🏆', href: '/da-recuperare', parole: ['classici', 'classifica'] },
   { titolo: 'Saghe', icona: '📚', href: '/saghe', parole: ['collezioni', 'cofanetti'] },
   { titolo: 'Premi', icona: '🏅', href: '/premi', parole: ['oscar', 'palma', 'leone', 'festival'] },
-  { titolo: 'AI: stasera cosa guardo', icona: '✨', href: '/ai', parole: ['stasera', 'consigli', 'intelligenza artificiale'] },
 ]
 
 export const PAGINE_MOSTRATE = 4

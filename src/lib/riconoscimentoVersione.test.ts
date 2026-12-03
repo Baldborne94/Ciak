@@ -38,6 +38,7 @@ const CAMPIONE: [string, string | null, string | null][] = [
   ['Harry.Potter.and.the.Deathly.Hallows.Part.1.2010.1080p.mkv', 'Harry Potter and the Deathly Hallows', null],
   ['Star.Wars.Episode.4.A.New.Hope.1977.1080p.mkv', null, null],
   ['Memories (1995) - 02 - Stink Bomb.mkv', 'Memories (1995)', null],
+  ["Looney Tunes Bugs Bunny E01 Elmer's Candid Camera (1940).mkv", 'Looney Tunes Bugs Bunny 80th Anniversary Collection (1930-2020)', null],
 ]
 
 const CARTELLE = ['Season 03', 'S01', 'OADs', 'Speicals', 'Special Forces', 'DVD Extras Special Features', 'Shorts & Specials', 'Extra Ordinary (2019)', 'Serie TV', 'Se7en (1995)', 'Extras.Sujaidr', 'Extra.Ordinary']
@@ -61,6 +62,6 @@ describe('versione del riconoscimento', () => {
     expect(
       { versione: VERSIONE_RICONOSCIMENTO, impronta: impronta(letture) },
       'Le regole di lettura dei nomi sono cambiate: alza VERSIONE_RICONOSCIMENTO in src/lib/riconoscimento.ts (col suo commento), poi copia qui la nuova versione e la nuova impronta.',
-    ).toEqual({ versione: 18, impronta: 'd5b4ed4f' })
+    ).toEqual({ versione: 19, impronta: '17463fe5' })
   })
 })

@@ -23,7 +23,6 @@ const ROTTE = [
   '/profilo',
   '/genre/movie/27',
   '/title/movie/550',
-  '/ai?tab=tonight',
   // La tendina delle categorie dei premi («Miglior film d'animazione») era più
   // larga del telefono.
   '/premi',

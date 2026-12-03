@@ -194,7 +194,7 @@ Due guardie automatiche, oltre ai test veri e propri:
   vale solo per i file nuovi, e sembra non funzionare.
   `riconoscimentoVersione.test.ts` fallisce se le letture di un campione di
   nomi veri cambiano e la versione no.
-- Il **negozio** (`/streaming/negozio`, `NegozioPage`) è la stessa videoteca
+- Il **negozio** (`NegozioPage`, oggi `/streaming/cineteca`) è la stessa videoteca
   come un videonoleggio in cui si cammina: una corsia per scheda (Film, Serie
   TV, Anime…), e dentro gli scaffali per genere, anno, lettera, regista o
   attore; i film di una saga stanno in un cofanetto, con un disco per film.
@@ -295,13 +295,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   non hanno quasi tutti nella sua corsia (fra i cartoni l'animazione non
   divide niente); dove l'animazione non ce l'hanno tutti (i film, le serie)
   un titolo animato sta in «Animazione», qualunque sia l'ordine di TMDB; «Da riconoscere» (mai trovato su TMDB) è diverso da «Senza
-  genere» (trovato, ma TMDB non gliene dà). Come in un negozio vero: un
-  reparto in ordine di titolo che prende più moduli dice su ognuno le sue
-  lettere («Horror A–F»), e ogni reparto in ordine di titolo (di almeno due,
-  `GUIDE_DA`) ha le guide delle lettere sui ripiani, piccole e color carta
-  come il cartellino (`lettereDi`, `guideDi` in `riempiModuli`: prima solo i
-  reparti più lunghi di un modulo, e il Dramma era l'unico con le lettere,
-  grandi e rosse); all'ingresso gli «Ultimi
+  genere» (trovato, ma TMDB non gliene dà). Niente lettere sugli scaffali:
+  né accanto al nome del reparto («Azione A–T») né fra i titoli (le guide
+  A, B, C), tolte perché erano disordine; all'ingresso gli «Ultimi
   arrivi» (dal campo `aggiunto`, e solo dopo il primo giorno della
   videoteca: una cartella copiata in blocco non ha niente di nuovo) e la
   pianta del negozio (`TabelloneNegozio`), le cui voci portano al reparto.
@@ -310,8 +306,7 @@ Due guardie automatiche, oltre ai test veri e propri:
   con le coppie di `subgenres.ts`, dentro il genere principale
   (`sottogeneri.ts`); quello scelto a mano nella custodia aperta sta in
   `user_sottogeneri` (`sottogeneriSalvati.ts`) e vince. Per l'utente si
-  chiama **Cineteca** (`/streaming/cineteca`; il vecchio `/streaming/negozio`
-  ci porta): dietro la parete di fondo c'è la **sala cinema**
+  chiama **Cineteca** (`/streaming/cineteca`): dietro la parete di fondo c'è la **sala cinema**
   (`salaCinema.ts`: pianta, porta, poltrone, posto; `SalaCinema.tsx`), dove
   si entra a piedi dalla porta. Il disco preso da una custodia non apre
   subito il lettore: segue il copione (`COPIONE`, `useProiezione`: ci si gira
@@ -389,10 +384,23 @@ Due guardie automatiche, oltre ai test veri e propri:
 - La **barra in alto** (`Navbar`) ha poche voci: Sala, Cerca, tre tendine
   (`MenuATendina`: «🎬 Videoteca ▾» con tutte le pagine della videoteca,
   «Le mie liste ▾», «Scopri ▾» con In arrivo, Da recuperare, Saghe e Premi),
-  AI e Statistiche; la Guida è il ❓ accanto alle Impostazioni. Il menu del
+  e Statistiche; la Guida è il ❓ accanto alle Impostazioni. Il menu del
   telefono ha gli stessi gruppi. Col mouse la tendina si apre passandoci
   sopra, e il clic che segue non deve richiuderla (`puntatore`). Una pagina
-  nuova della videoteca va anche in `videoteca` di `Navbar.tsx`.
+  nuova della videoteca va anche in `videoteca` di `Navbar.tsx`. Le due viste
+  sono «☰ Elenco» (`/streaming?vista=elenco`, che apre sempre l'elenco: senza,
+  `/streaming` riapriva l'ultima vista e dalla Cineteca ci si tornava) e
+  «🎞️ Cineteca (3D)».
+- **Tolto, per alleggerire** (non rimetterlo per inerzia): la pagina AI
+  (Stasera, Canzone, Foto: `/ai`, `api/tonight`, `api/song-films`,
+  `api/identify`), «Scegli per me» e il riquadro «Stasera» nella Sala, le
+  «Preferenze AI» segnaposto delle Impostazioni, i doppioni delle
+  Statistiche nel Profilo (che tiene identità cinefila e titoli più votati)
+  e i vecchi indirizzi di reindirizzamento (`/anime`, `/cartoons`, `/drive`,
+  `/stasera`, `/recommendations`, `/lists/watched`, `/streaming/negozio`).
+  L'AI resta solo dove sta dentro un'altra funzione: «Nelle puntate
+  precedenti» e l'ordine di trama delle saghe. Le griglie di locandine
+  (`MediaGrid`) sul telefono sono a tre colonne.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
   «🩺 Salute» dell'elenco) dice cosa non va nei file e cosa fare, invece di
   scoprirlo un film alla volta: file rotti (della cartella si leggono i primi

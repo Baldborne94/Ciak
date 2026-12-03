@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { mockTmdb, mockSupabase, signIn, E2E_USER } from './support/mocks'
-import { movieDetail } from './support/fixtures'
 
-// Il Profilo di gusto: «Cosa guardi» separa anime e cartoni dalle serie, e
-// «I tuoi titoli col voto più alto» non si ferma ai primi dieci.
+// Il Profilo di gusto: l'identità cinefila e «I tuoi titoli col voto più
+// alto», che non si ferma ai primi dieci. I numeri stanno nelle Statistiche.
 
 function riga(n: number, over: Record<string, unknown> = {}) {
   return {
@@ -18,31 +17,20 @@ test.beforeEach(async ({ page }) => {
   await signIn(page)
 })
 
-test('«Cosa guardi» conta anime e cartoni a parte, anche se salvati come serie', async ({ page }) => {
-  // Konosuba e Gumball arrivano dal catalogo come «tv»: la lingua originale
-  // (da TMDB) dice quale dei due sono.
-  await mockTmdb(page, {
-    detailOf: (tipo, id) =>
-      tipo === 'tv' && id === 65844 ? movieDetail(id, 'Konosuba', { original_language: 'ja' })
-        : tipo === 'tv' && id === 37606 ? movieDetail(id, 'Gumball', { original_language: 'en' })
-        : undefined,
-  })
-  await mockSupabase(page, {
-    user_titles: [
-      riga(550),
-      riga(65844, { media_type: 'tv', title: 'Konosuba', genre_ids: [16, 35] }),
-      riga(37606, { media_type: 'tv', title: 'Lo straordinario mondo di Gumball', genre_ids: [16, 35] }),
-      riga(1396, { media_type: 'tv', title: 'Breaking Bad', genre_ids: [18] }),
-    ],
-  })
+test('il profilo non ripete le Statistiche: tiene l’identità e i titoli amati, i numeri stanno là', async ({ page }) => {
+  // Visti, votati, voto medio, generi, «Cosa guardi» e «Come voti» c'erano
+  // qui e nelle Statistiche, uguali.
+  await mockTmdb(page)
+  await mockSupabase(page, { user_titles: [riga(550), riga(551)] })
 
   await page.goto('/profilo')
-
-  const sezione = page.locator('section', { has: page.getByRole('heading', { name: /Cosa guardi/ }) })
-  await expect(sezione.getByText('Anime', { exact: true })).toBeVisible()
-  await expect(sezione.getByText('Cartoni', { exact: true })).toBeVisible()
-  await expect(sezione.getByText('Serie TV', { exact: true })).toBeVisible()
-  await expect(sezione.getByText('Film', { exact: true })).toBeVisible()
+  await expect(page.getByText('La tua identità cinefila', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /voto più alto/ })).toBeVisible()
+  for (const doppione of [/Cosa guardi/, /Come voti/, /Generi preferiti/]) {
+    await expect(page.getByRole('heading', { name: doppione })).toHaveCount(0)
+  }
+  await page.getByRole('link', { name: '📊 Statistiche' }).last().click()
+  await expect(page).toHaveURL(/\/statistiche$/)
 })
 
 test('i titoli col voto più alto non si fermano ai primi dieci', async ({ page }) => {

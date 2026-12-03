@@ -123,36 +123,6 @@ const SLIDES: Slide[] = [
     ],
   },
   {
-    heading: '✨ Intelligenza artificiale',
-    intro: 'Strumenti AI con un tetto di usi giornaliero.',
-    tools: [
-      {
-        icon: '🌙',
-        title: 'Stasera',
-        body: 'Non sai cosa vedere? Dimmi umore e tempo a disposizione e scelgo io, tenendo conto di preferiti e visti.',
-        to: '/ai?tab=tonight',
-        cta: 'Apri «Stasera»',
-      },
-      {
-        icon: '🎵',
-        title: 'Canzone → film',
-        body: 'Cerca i film che usano una certa canzone: l’AI cerca anche sul web.',
-        to: '/ai',
-        cta: 'Strumenti AI',
-      },
-      {
-        icon: '📷',
-        title: 'Foto → titoli',
-        body: 'Carica un’immagine e l’AI riconosce titoli e persone: locandine, fotogrammi, volti.',
-      },
-      {
-        icon: '🎬',
-        title: 'Ordine delle saghe',
-        body: 'Sulle collezioni scegli l’ordine: 📅 di uscita oppure 🤖 secondo la storia (ricostruito dall’AI).',
-      },
-    ],
-  },
-  {
     heading: '🎭 Profilo & extra',
     intro: 'Personalizza la tua esperienza.',
     tools: [

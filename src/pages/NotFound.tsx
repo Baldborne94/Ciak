@@ -12,7 +12,7 @@ export default function NotFound() {
         sala?
       </p>
       <Link to="/" className="btn-primary">
-        ← Torna alla Dashboard
+        ← Torna alla Sala
       </Link>
     </div>
   )
