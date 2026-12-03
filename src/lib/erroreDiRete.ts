@@ -19,7 +19,7 @@ export function spiegaErroreDiRete(messaggio: string, dove: { suNas: boolean; in
 }
 
 // Dove si è ora: sul NAS la configurazione la scrive il suo server nella
-// pagina (vedi configurazione.ts), su Vercel no.
+// pagina (vedi configurazione.ts); in sviluppo no.
 export function spiegaQui(messaggio: string): string {
   return spiegaErroreDiRete(messaggio, {
     suNas: typeof window !== 'undefined' && !!window.__CIAK__,

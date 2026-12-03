@@ -12,14 +12,13 @@ Tailscale: lo stesso indirizzo di Jellyfin, con `:8443` in fondo.
 
 | Container | Cosa fa |
 | --- | --- |
-| `ciak` | L'app, le funzioni che stavano su Vercel, la porta verso il database |
+| `ciak` | L'app, le sue funzioni (AI, catalogo, avvisi), la porta verso il database |
 | `ciak-db` | Il database (PostgreSQL di Supabase) |
 | `ciak-auth` | Il login, con email e password di sempre |
 | `ciak-rest` | Le tabelle, con le stesse regole di accesso di prima |
 | `ciak-studio`, `ciak-meta` | Il pannello di Supabase, per i file SQL (`:8444`) |
 | `ciak-backup` | Una copia del database ogni notte alle 4, in `dati/backup` |
 | `ciak-prepara` | A ogni avvio, le password interne del database; poi resta in attesa |
-| `ciak-migra` | La copia dei dati dal Supabase di prima, una volta sola; poi resta in attesa |
 | `ciak-aggiorna` | Scarica le versioni nuove di Ciak da sola, ogni ora |
 
 Su un DXP2800 con 8 GB tutto insieme usa circa 700 MB di memoria (il pannello da solo la metà).
@@ -42,12 +41,8 @@ Apri `chiavi.html` con un doppio clic (si apre nel browser, lavora senza
 internet: niente lascia il PC) e compila i campi:
 
 - **Indirizzo di Ciak**: quello Tailscale del NAS, con `:8443` in fondo.
-- **Le chiavi dei servizi**: su Vercel non si rileggono, quindi si prendono
-  dai servizi stessi (la pagina dice dove). Quella di Anthropic va creata
-  nuova. Le chiavi delle notifiche lasciale vuote: le crea la pagina.
-- **La copia dei tuoi dati**: su supabase.com → progetto → «Connect» →
-  «Session pooler» → l'indirizzo `postgresql://…`, con la password del
-  database al posto di `[YOUR-PASSWORD]`.
+- **Le chiavi dei servizi**: si prendono dai servizi stessi (la pagina dice
+  dove). Le chiavi delle notifiche lasciale vuote: le crea la pagina.
 
 Premi «Crea il file», poi «Scarica»: arriva `env.txt`. Mettilo nella cartella
 `docker/ciak` del NAS e rinominalo **`.env`** (col punto davanti, senza
@@ -89,45 +84,16 @@ Nell'app Docker del NAS: «Progetto» → «Crea» → come percorso la cartella
 
 La prima volta scarica circa 2 GB di immagini: qualche minuto.
 
-### 5. La copia dei dati
+### 5. Entra
 
-Apri il registro del container `ciak-migra`. Alla fine deve dire:
+Apri `https://<nome del NAS>.<tua rete>.ts.net:8443`. Le iscrizioni da fuori
+sono chiuse: per creare il tuo account la prima volta aggiungi al `.env`
+`DISABLE_SIGNUP=false`, riavvia il progetto, iscriviti dalla pagina di Ciak,
+poi togli la riga e riavvia di nuovo.
 
-```
-[migrazione] Fatto: tutto copiato. Ora togli SUPABASE_CLOUD_DB_URL da .env.
-```
-
-con l'elenco delle tabelle e, per ognuna, quante righe c'erano prima e quante
-ci sono ora. Se una non torna lo dice, e il dettaglio sta in
-`dati/migrazione/ripristino.log`.
-
-Fatto questo, togli il valore di `SUPABASE_CLOUD_DB_URL` dal `.env` (contiene
-la password del Supabase di prima e non serve più).
-
-### 6. Entra
-
-Apri `https://<nome del NAS>.<tua rete>.ts.net:8443` ed entra con la tua email
-e la password di sempre: gli utenti sono copiati con le loro password.
-
-Su ogni dispositivo:
-
-- **installa di nuovo l'app** dal nuovo indirizzo (quella vecchia era legata a
-  Vercel);
-- **ricollega il server di casa** (Videoteca → «Collega il server di casa»), e
-  sul PC la cartella;
-- **riattiva le notifiche** (Impostazioni), se le usavi;
-- **i film salvati in Ciak vanno salvati di nuovo**: le copie stanno nel
-  browser, legate all'indirizzo da cui le hai salvate.
-
-Da qui in avanti usa solo l'indirizzo del NAS: i dati scritti su quello
-vecchio (Vercel) finirebbero nel Supabase di prima, non qui.
-
-### 7. Spegnere Vercel e Supabase
-
-Dopo qualche giorno senza problemi:
-
-- su supabase.com metti in pausa il progetto (o eliminalo);
-- su vercel.com elimina il progetto Ciak.
+Su ogni dispositivo: installa l'app dalla pagina, collega il server di casa
+(Videoteca → «Collega il server di casa», una volta per account), sul PC la
+cartella, e le notifiche dalle Impostazioni se le vuoi.
 
 ## Ogni giorno
 
@@ -165,9 +131,6 @@ email, una «password per le app»). Senza, tutto il resto funziona lo stesso.
 - **«Il database di Ciak non risponde»**, o `ciak-auth` e `ciak-rest` che si
   riavviano in continuazione: guarda il registro di `ciak-prepara`, poi di
   `ciak-db` e `ciak-auth`.
-- **La copia dice «password authentication failed for user postgres»**: è la
-  password del Supabase di prima, in `SUPABASE_CLOUD_DB_URL`. Rimettila (sole
-  lettere e numeri: i simboli rompono l'indirizzo) e riavvia `ciak-migra`.
 - **Le funzioni AI, i sottotitoli o il catalogo non vanno**: manca la chiave
   nel `.env`. Dopo averla aggiunta, riavvia il progetto.
 - Dalla rete di casa Ciak si apre anche da `http://<IP del NAS>:8900`, ma senza

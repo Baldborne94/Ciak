@@ -98,8 +98,7 @@ services:
     environment:
       PGPASSWORD: ${POSTGRES_PASSWORD}
 
-  # Il login (email e password, come prima). Le password restano le stesse:
-  # la migrazione copia gli utenti così come sono.
+  # Il login, con email e password.
   auth:
     image: supabase/gotrue:v2.198.0
     container_name: ciak-auth
@@ -120,7 +119,8 @@ services:
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres
       GOTRUE_SITE_URL: ${INDIRIZZO_PUBBLICO}
       GOTRUE_URI_ALLOW_LIST: ${INDIRIZZO_PUBBLICO}/**
-      # Nessuno si iscrive da fuori: l'account è quello copiato dalla migrazione.
+      # Nessuno si iscrive da fuori: l'account si crea una volta, con
+      # DISABLE_SIGNUP=false nel .env (vedi nas/LEGGIMI.md).
       GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP:-true}
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
@@ -208,28 +208,6 @@ services:
       PG_META_DB_USER: postgres
       PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
       CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
-
-  # Una volta sola: copia utenti e dati dal Supabase di prima. Parte a ogni
-  # avvio, ma lavora solo se SUPABASE_CLOUD_DB_URL è scritto in .env e il
-  # database qui è ancora vuoto. Il resoconto sta nel suo registro.
-  migra:
-    image: supabase/postgres:17.6.1.136
-    container_name: ciak-migra
-    # L'immagine porta il controllo di salute del database, che qui non gira.
-    healthcheck:
-      disable: true
-    # Finito, resta acceso in attesa (vedi script/migra.sh).
-    restart: unless-stopped
-    depends_on:
-      auth:
-        condition: service_healthy
-    entrypoint: ["bash", "/script/migra.sh"]
-    volumes:
-      - ./script:/script:ro
-      - ./dati/migrazione:/lavoro
-    environment:
-      CLOUD: ${SUPABASE_CLOUD_DB_URL:-}
-      LOCALE: postgres://supabase_admin:${POSTGRES_PASSWORD}@db:5432/postgres
 
   # Ogni notte alle 4 una copia del database in dati/backup, tenute 30 giorni.
   backup:

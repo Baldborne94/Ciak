@@ -1,7 +1,8 @@
 # Ciak — istruzioni per lavorare su questo progetto
 
 Archivio personale di cinema: React + TypeScript, Supabase (dati e login),
-TMDB (catalogo), Claude (funzioni AI), deploy su Vercel.
+TMDB (catalogo), Claude (funzioni AI). Gira **solo sul NAS** di casa
+(vedi «Ciak sul NAS»): niente Vercel né Supabase nel cloud.
 
 ## Regola principale: le modifiche viaggiano coi test
 
@@ -599,8 +600,10 @@ Due guardie automatiche, oltre ai test veri e propri:
 
 ## Ciak sul NAS
 
-Ciak gira anche sul NAS di casa, senza Vercel né Supabase nel cloud
-(`nas/LEGGIMI.md` per l'utente). Un container solo, `ciak` (`Dockerfile`,
+Ciak gira solo sul NAS di casa (`nas/LEGGIMI.md` per l'utente). Vercel e il
+Supabase nel cloud sono stati tolti: un deploy rimasto acceso scriveva ancora
+nel database vecchio. Le `VITE_SUPABASE_…` della build valgono solo in
+sviluppo (`leggiConfigurazione`): non rimetterle in produzione. Un container solo, `ciak` (`Dockerfile`,
 `server/`), serve l'app, esegue le funzioni di `api/` con la forma di
 richiesta e risposta di Vercel, e inoltra `/auth/v1` e `/rest/v1` al login e
 alle tabelle di un Supabase ridotto (`nas/docker-compose.yaml`: database,
@@ -629,7 +632,7 @@ src/pages/       una per schermata (code-split)
 src/components/  componenti condivisi
 src/lib/         accesso ai dati, logica pura (+ test unitari)
 src/lib/tmdb/    il catalogo, diviso per responsabilità
-api/             funzioni serverless Vercel (AI, proxy TMDB, cron avvisi)
+api/             funzioni lato server (AI, proxy TMDB, cron avvisi), eseguite da server/
 server/          il server del NAS: app, funzioni di api/, porta verso Supabase
 nas/             Ciak sul NAS: docker-compose, generatore del .env, migrazione, backup
 e2e/             test end-to-end + mock

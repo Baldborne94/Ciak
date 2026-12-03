@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Le password con cui il login (supabase_auth_admin), le tabelle
-# (authenticator), il pannello e la migrazione entrano nel database: tutte
+# (authenticator), il pannello e i backup entrano nel database: tutte
 # uguali a POSTGRES_PASSWORD, rimesse a ogni avvio prima che gli altri partano.
 #
 # Prima lo faceva un file .sql letto dal database alla sua prima accensione.

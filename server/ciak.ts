@@ -268,8 +268,8 @@ export function creaServer(opzioni: OpzioniServer): Server {
     } catch {
       /* non c'è: si ricade sull'app */
     }
-    // Una pagina dell'app («/film/123») è index.html, come la riscrittura di
-    // vercel.json: è il router del browser a sapere cosa mostrare.
+    // Una pagina dell'app («/film/123») è index.html: è il router del browser
+    // a sapere cosa mostrare.
     if (!trovato) assoluto = resolve(cartella, 'index.html')
     const estensione = extname(assoluto)
     const html = estensione === '.html'

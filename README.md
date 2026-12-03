@@ -10,9 +10,9 @@ Estetica da sala cinematografica: tema scuro, oro proiettore, rosso sipario, cia
 |---|---|
 | Frontend | React + Vite + TypeScript + Tailwind |
 | Catalogo | [TMDB API](https://developer.themoviedb.org) (dati live) |
-| Dati personali | [Supabase](https://supabase.com) (Postgres + Auth + RLS) |
+| Dati personali | [Supabase](https://supabase.com) sul NAS (Postgres + Auth + RLS) |
 | Raccomandazioni AI | [Anthropic API](https://www.anthropic.com) (lato server) |
-| Deploy | [Vercel](https://vercel.com) |
+| Dove gira | Sul NAS di casa, in Docker ([`nas/LEGGIMI.md`](./nas/LEGGIMI.md)) |
 
 ## Funzionalità
 
@@ -119,6 +119,6 @@ L'accesso usa **Supabase Auth**, solo con email e password. Tutte le query a `us
 6. ✅ Raccomandazioni AI collegate ai dati utente
 7. Preferenze utente (`user_preferences`) e filtri avanzati (anime/cartoni, anno, genere, lingua)
 
-## Deploy su Vercel
+## Dove gira
 
-Importa il repo, imposta le variabili d'ambiente (incluse le `VITE_*` e `ANTHROPIC_API_KEY`), e Vercel userà [`vercel.json`](./vercel.json) per le rewrite SPA e la function in `/api`.
+Solo sul NAS di casa: GitHub costruisce l'immagine a ogni merge e il NAS la scarica da solo. Database, login, funzioni di `api/` e backup stanno lì; istruzioni in [`nas/LEGGIMI.md`](./nas/LEGGIMI.md). Niente Vercel né Supabase nel cloud: una build di produzione legge le chiavi solo dalla pagina che il server del NAS le scrive.
