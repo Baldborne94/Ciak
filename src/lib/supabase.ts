@@ -3,7 +3,7 @@ import { PostgrestClient } from '@supabase/postgrest-js'
 import { configurazione } from './configurazione'
 import { scriviFacendoPosto } from './spazioLocale'
 
-// Dalla build (Vercel) o dalla pagina scritta dal server del NAS.
+// Dalla pagina scritta dal server del NAS (in sviluppo, dalla build).
 const url = configurazione.supabaseUrl
 const anonKey = configurazione.supabaseAnonKey
 

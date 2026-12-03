@@ -22,8 +22,8 @@ export default function Login() {
   if (!configured) {
     return (
       <ErrorState
-        title="Supabase non configurato"
-        message="Imposta VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY nel file .env per abilitare l'accesso e le liste personali."
+        title="Ciak si apre dal NAS"
+        message="L'accesso e le tue liste stanno sul NAS di casa: apri Ciak dal suo indirizzo (https://<nome del NAS>.<tua rete>.ts.net:8443). Se sei già lì, nel .env del NAS manca ANON_KEY."
         icon="🔌"
       />
     )

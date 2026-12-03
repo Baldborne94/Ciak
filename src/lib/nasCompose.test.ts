@@ -37,7 +37,7 @@ describe('docker-compose del NAS', () => {
     // Nell'app Docker di UGREEN un progetto con un container fermo è «Errore»,
     // anche se si è fermato perché aveva finito: un «Errore» fisso nasconde
     // quelli veri.
-    for (const nome of ['prepara', 'migra']) expect(servizio(nome)).toContain('restart: unless-stopped')
+    for (const nome of ['prepara', 'backup']) expect(servizio(nome)).toContain('restart: unless-stopped')
     expect(compose).not.toMatch(/restart: "no"/)
   })
 })

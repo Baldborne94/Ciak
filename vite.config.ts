@@ -2,10 +2,10 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tmdbHandler from './api/tmdb'
 
-// In produzione /api/tmdb è una funzione serverless di Vercel; il dev server di
-// Vite non le esegue. Senza questo ponte `npm run dev` avrebbe il catalogo
-// muto, e l'unico modo di lavorare sarebbe `vercel dev`. Monta lo stesso
-// handler del deploy, così ciò che si prova in locale è ciò che va online.
+// In produzione /api/tmdb la esegue il server del NAS (server/funzioni.ts); il
+// dev server di Vite non lo fa. Senza questo ponte `npm run dev` avrebbe il
+// catalogo muto. Monta lo stesso handler, così ciò che si prova in locale è
+// ciò che gira sul NAS.
 function tmdbDev(env: Record<string, string>): Plugin {
   return {
     name: 'ciak-tmdb-dev',
@@ -38,14 +38,14 @@ function tmdbDev(env: Record<string, string>): Plugin {
   }
 }
 
-// L'identità di questa build: il commit (su Vercel, o passato all'immagine del
-// NAS come VERSIONE_APP), altrimenti l'ora del build.
+// L'identità di questa build: il commit (passato all'immagine del NAS come
+// VERSIONE_APP), altrimenti l'ora del build.
 // Finisce nel codice (VITE_VERSIONE_APP) e in /versione.json: l'app aperta
 // rilegge il file e, se non è più la sua, propone di aggiornare. Senza, una
 // scheda aperta da ieri continuava a usare il codice vecchio, e le correzioni
 // appena pubblicate «non funzionavano».
 function versioneApp(): Plugin {
-  const versione = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERSIONE_APP || '').slice(0, 12) || new Date().toISOString()
+  const versione = (process.env.VERSIONE_APP || '').slice(0, 12) || new Date().toISOString()
   return {
     name: 'ciak-versione',
     config(_, { command }) {

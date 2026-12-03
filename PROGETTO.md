@@ -2,7 +2,7 @@
 
 Il tuo archivio personale di cinema: traccia **film, serie TV, anime e cartoni**, gestisci liste e preferiti, ricevi **raccomandazioni AI** e sblocca **trofei** mentre guardi. Estetica da sala cinematografica: sala buia, oro proiettore, rosso sipario, ciak come logo.
 
-> App live: <https://ciak.vercel.app>
+> Gira sul NAS di casa: vedi [`nas/LEGGIMI.md`](./nas/LEGGIMI.md).
 
 ---
 
@@ -12,8 +12,8 @@ Il tuo archivio personale di cinema: traccia **film, serie TV, anime e cartoni**
 2. [Funzionalità](#-funzionalità)
 3. [Architettura e struttura](#-architettura-e-struttura)
 4. [Database (Supabase)](#-database-supabase)
-5. [Variabili d'ambiente](#-variabili-dambiente)
-6. [Setup passo-passo](#-setup-passo-passo)
+5. [Variabili d'ambiente e installazione](#-variabili-dambiente-e-installazione)
+6. [Sviluppo](#-sviluppo)
 7. [Sistema trofei e temi](#-sistema-trofei-e-temi)
 8. [Tassonomia anime / cartoni / film](#-tassonomia-anime--cartoni--film)
 9. [Cronologia del lavoro](#-cronologia-del-lavoro)
@@ -27,9 +27,9 @@ Il tuo archivio personale di cinema: traccia **film, serie TV, anime e cartoni**
 |---|---|
 | Frontend | React + Vite + TypeScript + Tailwind CSS |
 | Catalogo | [TMDB API](https://developer.themoviedb.org) (dati live, nessuna copia locale) |
-| Dati personali | [Supabase](https://supabase.com) (Postgres + Auth + Row Level Security) |
-| Raccomandazioni AI | [Anthropic API](https://www.anthropic.com) (serverless, lato server) |
-| Deploy | [Vercel](https://vercel.com) |
+| Dati personali | [Supabase](https://supabase.com) sul NAS (Postgres + Auth + Row Level Security) |
+| Raccomandazioni AI | [Anthropic API](https://www.anthropic.com) (lato server) |
+| Dove gira | Sul NAS di casa, in Docker (`Dockerfile`, `server/`, `nas/`) |
 | Routing | React Router v6 |
 
 ---
@@ -121,7 +121,7 @@ La riga **"🤖 Usi AI rimasti oggi: X/3"** (`AiCreditsNote`) compare in modo co
 api/                        Serverless Anthropic (lato server, chiave protetta)
                             NB: la guardia AI (auth JWT + tetto giornaliero) è
                             INLINE in ogni endpoint, non in un modulo condiviso:
-                            così finisce sempre nel bundle della funzione Vercel.
+                            così ogni funzione resta indipendente dalle altre.
   tonight.ts                "Non so cosa vedere stasera" (umore + tempo a disposizione)
   saga-order.ts             Ordine-trama di una saga
   song-films.ts             Film che usano una canzone (con ricerca web)
@@ -238,37 +238,19 @@ src/
 
 ---
 
-## 🔑 Variabili d'ambiente
+## 🔑 Variabili d'ambiente e installazione
 
-| Variabile | Dove | Note |
-|---|---|---|
-| `TMDB_API_KEY` | TMDB → Settings → API | chiave v3, **solo server** (il browser passa da `/api/tmdb`) |
-| `VITE_SUPABASE_URL` | Supabase → Project Settings → API | Project URL |
-| `VITE_SUPABASE_ANON_KEY` | Supabase → API → **Legacy anon key** (`eyJ…`) | client browser |
-| `ANTHROPIC_API_KEY` | [console.anthropic.com](https://console.anthropic.com) | **senza** prefisso `VITE_` — solo server |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → API → service_role | **solo server**: cron push + limite usi AI |
-| `AI_DAILY_LIMIT` | (opzionale, default 3) | usi AI per utente al giorno, enforce lato server |
+Sul NAS le chiavi stanno nel `.env` accanto a `nas/docker-compose.yaml`, e
+`nas/chiavi.html` lo prepara: istruzioni complete in
+[`nas/LEGGIMI.md`](./nas/LEGGIMI.md). I file `supabase/schema_vN_*.sql` si
+lanciano dal pannello del NAS (`:8444`, SQL Editor).
 
-> 🔒 `ANTHROPIC_API_KEY` non deve **mai** avere il prefisso `VITE_`: resta lato server nella serverless function, mai esposta al browser.
+> 🔒 `ANTHROPIC_API_KEY` e `TMDB_API_KEY` non devono **mai** avere il prefisso `VITE_`: restano lato server, mai esposte al browser.
 
 ---
 
-## 🚀 Setup passo-passo
+## 🚀 Sviluppo
 
-### 1. Supabase
-1. Crea un progetto (piano free = 2 progetti per account).
-2. SQL Editor → esegui **in ordine, tutti**: `schema.sql`, `schema_v2_achievements.sql`, `schema_v3_entities.sql`, `schema_v4_lists_diary.sql`, `schema_v5_episodes.sql`, `schema_v6_alerts.sql`, `schema_v7_push.sql`, `schema_v8_song_cache.sql`, `schema_v9_ai_usage.sql`, `schema_v10_half_star_ratings.sql`, `schema_v11_identity.sql`, `schema_v12_public_lists.sql`, `schema_v13_public_watchlist.sql`, `schema_v14_rewatch.sql`.
-   > ⚠️ Saltare uno script causa errori **404** sulle tabelle mancanti (es. `user_song_cache`, `ai_usage`). Eseguili tutti.
-3. Project Settings → API → copia **Project URL** e **Legacy anon key**.
-5. (Opzionale) Authentication → URL Configuration → **Site URL** = `https://ciak.vercel.app` e Additional Redirect URLs = `https://ciak.vercel.app/**`.
-6. (Opzionale) Google OAuth: Authentication → Providers → Google (richiede Client ID/Secret da Google Cloud Console).
-
-### 2. Vercel
-1. Importa il repo `Baldborne94/Ciak`.
-2. Aggiungi le 4 variabili d'ambiente (vedi tabella sopra).
-3. Deploy. `vercel.json` gestisce le rewrite SPA e la function in `/api`.
-
-### 3. Locale
 ```bash
 npm install
 cp .env.example .env   # inserisci le chiavi
