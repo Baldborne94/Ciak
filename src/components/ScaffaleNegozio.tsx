@@ -22,7 +22,7 @@ export const ModuloScaffale = memo(function ModuloScaffale({
   // Con più reparti il cartello li elenca tutti (al più quattro, uno per
   // ripiano), rimpicciolito quanto serve: col primo e l'ultimo soli
   // («Fantascienza – Thriller») sembravano due generi.
-  const elenco = m.blocchi.map((b) => (b.lettere ? `${b.reparto} ${b.lettere}` : b.reparto)).join(' · ')
+  const elenco = m.blocchi.map((b) => b.reparto).join(' · ')
   const corpo = solo ? 34 : Math.max(14, Math.min(26, 560 / Math.max(elenco.length, 1)))
   const vuoti = MISURE.ripiani - m.blocchi.reduce((n, b) => n + b.righe.length, 0)
   // Un soffio davanti alla faccia della gondola, per non contendersi lo stesso piano.
@@ -48,18 +48,10 @@ export const ModuloScaffale = memo(function ModuloScaffale({
         {solo?.primo ? (
           <div className="truncate px-4">
             <h2 className="inline">{solo.reparto}</h2>
-            {solo.lettere && <Lettere lettere={solo.lettere} />}
           </div>
         ) : (
           <span aria-hidden="true" className="truncate px-4 opacity-80">
-            {solo ? (
-              <>
-                {solo.reparto}
-                {solo.lettere && <Lettere lettere={solo.lettere} />}
-              </>
-            ) : (
-              elenco
-            )}
+            {solo ? solo.reparto : elenco}
           </span>
         )}
       </div>
@@ -77,13 +69,10 @@ export const ModuloScaffale = memo(function ModuloScaffale({
 // Un reparto sul modulo: i suoi ripiani, e, se il modulo è condiviso, il
 // cartellino col nome sul primo, come i divisori dei negozi.
 function PezzoDiScaffale({ blocco: b, cartellino, onScegli }: { blocco: Blocco; cartellino: boolean; onScegli: (c: Custodia) => void }) {
-  // Dove c'è il cartellino, la prima guida starebbe sotto: le lettere le dice già lui.
-  const prima = b.righe[0]?.[0]?.id
-  const guide = cartellino && b.guide && prima ? Object.fromEntries(Object.entries(b.guide).filter(([id]) => id !== prima)) : b.guide
   return (
     <section aria-label={`Reparto ${b.reparto}`} className="relative shrink-0" style={{ transformStyle: 'preserve-3d' }}>
       {b.righe.map((fila, r) => (
-        <Ripiano key={r} fila={fila} guide={guide} onScegli={onScegli} />
+        <Ripiano key={r} fila={fila} onScegli={onScegli} />
       ))}
       {cartellino && (
         <div
@@ -91,25 +80,13 @@ function PezzoDiScaffale({ blocco: b, cartellino, onScegli }: { blocco: Blocco; 
           style={{ fontSize: u(13), lineHeight: `${u(16)}px`, letterSpacing: '0.06em', transform: `translateZ(${u(SPORGENZA) + 1}px)`, backfaceVisibility: 'hidden' }}
         >
           {b.primo ? <h2 className="inline">{b.reparto}</h2> : <span aria-hidden="true">{b.reparto}</span>}
-          {b.lettere && <Lettere lettere={b.lettere} />}
         </div>
       )}
     </section>
   )
 }
 
-// Le lettere di un pezzo di reparto che continua su più moduli, accanto al
-// nome: «Horror A–F». Si leggono anche col lettore di schermo.
-function Lettere({ lettere }: { lettere: string }) {
-  return (
-    <>
-      {' '}
-      <span className="text-zinc-100">{lettere}</span>
-    </>
-  )
-}
-
-export function Ripiano({ fila, guide, onScegli }: { fila: Custodia[]; guide?: Record<string, string>; onScegli: (c: Custodia) => void }) {
+export function Ripiano({ fila, onScegli }: { fila: Custodia[]; onScegli: (c: Custodia) => void }) {
   return (
     <div className="relative shrink-0" style={{ height: u(MISURE.ripiano), transformStyle: 'preserve-3d' }}>
       {/* Le custodie, appoggiate sul bordo del ripiano. */}
@@ -124,25 +101,9 @@ export function Ripiano({ fila, guide, onScegli }: { fila: Custodia[]; guide?: R
           padding: `0 ${u(MISURE.bordo + (MISURE.passo - MISURE.custodiaL) / 2)}px ${u(1)}px`,
         }}
       >
-        {fila.map((c) =>
-          guide?.[c.id] ? (
-            // La guida della lettera, come le schede di plastica fra le
-            // custodie: spunta sopra, nello spazio fra una e l'altra.
-            <span key={c.id} className="relative shrink-0" style={{ transformStyle: 'preserve-3d' }}>
-              <span
-                aria-hidden="true"
-                data-guida={guide[c.id]}
-                className="absolute flex items-center justify-center rounded-t-sm bg-[#f4efdc]/90 font-semibold text-zinc-700 shadow"
-                style={{ left: -u(MISURE.passo - MISURE.custodiaL) / 2 - u(5.5), bottom: u(MISURE.custodiaA) - u(3), width: u(11), height: u(11), fontSize: u(8), lineHeight: 1 }}
-              >
-                {guide[c.id]}
-              </span>
-              <CopertinaSulloScaffale custodia={c} onScegli={onScegli} />
-            </span>
-          ) : (
-            <CopertinaSulloScaffale key={c.id} custodia={c} onScegli={onScegli} />
-          ),
-        )}
+        {fila.map((c) => (
+          <CopertinaSulloScaffale key={c.id} custodia={c} onScegli={onScegli} />
+        ))}
       </div>
       {/* Il ripiano che sporge. */}
       <div

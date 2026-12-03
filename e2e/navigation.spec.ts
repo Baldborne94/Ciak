@@ -76,31 +76,16 @@ test('un utente autenticato vede la sua watchlist, non il login', async ({ page 
   await expect(page.getByText('Fight Club')).toBeVisible()
 })
 
-test('i vecchi indirizzi continuano a funzionare (redirect)', async ({ page }) => {
-  // Cinque navigazioni in un test solo: in sviluppo ogni rotta nuova fa
-  // compilare a Vite il suo chunk, quindi serve più del budget predefinito.
-  test.slow()
+test('i vecchi indirizzi delle versioni passate non ci sono più: «Scena non trovata»', async ({ page }) => {
+  // /anime, /cartoons, /lists/watched, /stasera, /recommendations e /drive
+  // reindirizzavano a pagine che nel frattempo si erano spostate: servivano
+  // solo a vecchi segnalibri, e sono stati tolti con la pagina AI.
   await mockTmdb(page)
-  // Autenticati: /diario e /ai sono pagine personali, e da ospite il redirect
-  // verrebbe seguito da un secondo salto al login — qui ci interessa verificare
-  // dove puntano i vecchi indirizzi, non il controllo d'accesso (già coperto).
   await signIn(page)
-
-  // Anime/Cartoni sono confluiti in Cerca…
-  await page.goto('/anime')
-  await expect(page).toHaveURL(/\/search\?mode=anime$/)
-  await page.goto('/cartoons')
-  await expect(page).toHaveURL(/\/search\?mode=cartoons$/)
-
-  // …"Visti" nel Diario…
-  await page.goto('/lists/watched')
-  await expect(page).toHaveURL(/\/diario$/)
-
-  // …e gli strumenti AI nell'hub unico.
-  await page.goto('/recommendations')
-  await expect(page).toHaveURL(/\/ai\?tab=tonight$/)
-  await page.goto('/stasera')
-  await expect(page).toHaveURL(/\/ai\?tab=tonight$/)
+  for (const indirizzo of ['/anime', '/stasera', '/drive']) {
+    await page.goto(indirizzo)
+    await expect(page.getByRole('heading', { name: 'Scena non trovata' })).toBeVisible()
+  }
 })
 
 test('/explore è un alias di Cerca', async ({ page }) => {

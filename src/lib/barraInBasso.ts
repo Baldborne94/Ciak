@@ -26,7 +26,7 @@ export const VOCI_BARRA: VoceBarra[] = [
 // Dove la barra non c'è: il lettore (lo schermo è del film) e la Cineteca,
 // che sta a tutto schermo e ha i suoi comandi.
 export function barraNascosta(percorso: string): boolean {
-  if (inizia(percorso, '/streaming/cineteca', '/streaming/negozio')) return true
+  if (inizia(percorso, '/streaming/cineteca')) return true
   const m = /^\/streaming\/([^/]+)$/.exec(percorso)
   return !!m && !['salute', 'valigia', 'anno', 'dialoghi'].includes(m[1])
 }

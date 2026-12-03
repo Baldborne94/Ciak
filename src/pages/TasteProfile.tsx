@@ -7,8 +7,7 @@ import { EmptyState, ErrorState, Loader } from '../components/States'
 import { useAuth } from '../lib/auth'
 import { backfillGenreIds, getIdentity, listAll, saveIdentity } from '../lib/userTitles'
 import { listDiary } from '../lib/diary'
-import { getGenres, getTitleDetails, posterUrl } from '../lib/tmdb'
-import { contaPerTipo, serieDaRiconoscere } from '../lib/tipiGusti'
+import { getGenres, posterUrl } from '../lib/tmdb'
 import { useIdentityCtx } from '../lib/identityCtx'
 import { analyzeTaste, buildIdentity, personaById, type TasteInput } from '../lib/cinephileIdentity'
 import type { DiaryEntry, MediaType, UserTitle } from '../lib/types'
@@ -18,21 +17,6 @@ import type { DiaryEntry, MediaType, UserTitle } from '../lib/types'
 // nascondevano quasi tutto.
 const MIGLIORI_PRIMA = 24
 const MIGLIORI_IN_PIU = 48
-
-function Bar({ label, value, max, suffix }: { label: string; value: number; max: number; suffix?: string }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0
-  return (
-    <div className="flex items-center gap-3">
-      <span className="w-28 shrink-0 truncate text-sm text-zinc-300" title={label}>{label}</span>
-      <div className="h-3 flex-1 overflow-hidden rounded-full bg-theatre-800">
-        <div className="h-full rounded-full bg-projector" style={{ width: `${pct}%` }} />
-      </div>
-      <span className="w-10 shrink-0 text-right text-sm font-semibold text-projector">
-        {value}{suffix ?? ''}
-      </span>
-    </div>
-  )
-}
 
 // Identità Cinefila: card in cima al profilo. Analizza i gusti, propone
 // persona/tema/avatar/nickname e lascia all'utente «Applica» o «Rigenera».
@@ -279,29 +263,9 @@ export default function TasteProfile() {
     }
   }, [user])
 
-  // La lingua originale delle serie animate, per dire Anime o Cartoni (vedi
-  // tipiGusti): non è nella scheda salvata, arriva da TMDB e resta in cache.
-  const [lingue, setLingue] = useState<Map<string, string | null>>(new Map())
-  useEffect(() => {
-    const refs = serieDaRiconoscere(rows.filter((r) => r.status === 'watched' || r.is_favorite))
-    if (refs.length === 0) return
-    let vivo = true
-    getTitleDetails(refs)
-      .then(({ dettagli, falliti }) => {
-        if (falliti > 0) logFailure(`Profilo, anime e cartoni: ${falliti} serie su ${refs.length} senza lingua`)(null)
-        if (vivo) setLingue(new Map([...dettagli].map(([k, d]) => [k, d.lingua])))
-      })
-      .catch(logFailure('Profilo, lingua delle serie animate'))
-    return () => {
-      vivo = false
-    }
-  }, [rows])
   const [migliori, setMigliori] = useState(MIGLIORI_PRIMA)
 
   const stats = useMemo(() => {
-    const watched = rows.filter((r) => r.status === 'watched')
-    const favs = rows.filter((r) => r.is_favorite)
-
     // I voti vivono in due posti: user_titles (scheda titolo) e user_diary
     // (visioni registrate). Li uniamo per titolo: vale il voto della scheda,
     // altrimenti il voto del diario più recente.
@@ -348,29 +312,10 @@ export default function TasteProfile() {
       })
     }
     const rated = [...ratedByTitle.values()]
-    // Taste = watched + favorites
-    const taste = rows.filter((r) => r.status === 'watched' || r.is_favorite)
-
-    const genreCounts = new Map<number, number>()
-    for (const r of taste) {
-      for (const id of r.genre_ids ?? []) {
-        genreCounts.set(id, (genreCounts.get(id) ?? 0) + 1)
-      }
-    }
-    const topGenres = [...genreCounts.entries()]
-      .map(([id, count]) => ({ name: genreMap.get(id) ?? `#${id}`, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 8)
-
-    const types = contaPerTipo(taste, lingue)
-
     const ratingDist = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((star) => ({
       star,
       count: rated.filter((r) => r.rating === star).length,
     }))
-    const avg =
-      rated.length > 0 ? rated.reduce((s, r) => s + r.rating, 0) / rated.length : 0
-
     // A parità di voto serve un criterio, altrimenti "i tuoi titoli col voto
     // più alto" sono solo i primi dieci capitati: con molti 5 stelle
     // l'ordinamento per solo voto lascia decidere all'ordine di inserimento.
@@ -383,8 +328,8 @@ export default function TasteProfile() {
           b.when.localeCompare(a.when),
       )
 
-    return { watched, rated, favs, topGenres, types, ratingDist, avg, topRated }
-  }, [rows, diary, genreMap, lingue])
+    return { ratingDist, topRated }
+  }, [rows, diary])
 
   if (loading) return <Loader label="Analizzo i tuoi gusti…" />
   if (error) return <ErrorState title="Profilo non disponibile" message={error} />
@@ -401,78 +346,26 @@ export default function TasteProfile() {
       </div>
     )
 
-  const maxGenre = stats.topGenres[0]?.count ?? 1
-  const maxType = stats.types[0]?.count ?? 1
-  const maxRating = Math.max(1, ...stats.ratingDist.map((r) => r.count))
-
   return (
     <div>
       <PageHeader
         eyebrow="Su di te"
         title="Profilo di gusto"
-        subtitle="Cosa raccontano i tuoi voti e i titoli che hai visto."
+        subtitle="La tua identità cinefila e i titoli che ami di più."
       />
 
       {user && <IdentityHero titles={rows} genreMap={genreMap} userId={user.id} />}
 
-      {/* Headline numbers */}
-      <div className="mb-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {[
-          { label: 'Visti', value: stats.watched.length, icon: '🎬' },
-          { label: 'Votati', value: stats.rated.length, icon: '⭐' },
-          { label: 'Preferiti', value: stats.favs.length, icon: '❤️' },
-          { label: 'Voto medio', value: stats.avg ? stats.avg.toFixed(1) : '—', icon: '📈' },
-        ].map((s) => (
-          <div key={s.label} className="rounded-xl border border-theatre-800 bg-theatre-900/60 p-4">
-            <div className="text-2xl">{s.icon}</div>
-            <div className="mt-2 font-display text-3xl tracking-wide text-projector">{s.value}</div>
-            <div className="text-xs text-zinc-500">{s.label}</div>
-          </div>
-        ))}
-      </div>
+      {/* I numeri (visti, voti, generi, cosa guardi) stavano qui e nelle
+          Statistiche, uguali: restano solo là. Qui ciò che c'è solo qui. */}
+      <p className="mb-2 text-sm text-zinc-400">
+        Visti, voti, generi e registi stanno nelle{' '}
+        <Link to="/statistiche" className="text-projector hover:underline">
+          📊 Statistiche
+        </Link>
+        .
+      </p>
 
-      <div className="grid gap-10 lg:grid-cols-2">
-        {/* Top genres */}
-        <section>
-          <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">🎭 Generi preferiti</h2>
-          {stats.topGenres.length === 0 ? (
-            <p className="text-sm text-zinc-500">Aggiungi titoli per scoprire i tuoi generi.</p>
-          ) : (
-            <div className="space-y-3">
-              {stats.topGenres.map((g) => (
-                <Bar key={g.name} label={g.name} value={g.count} max={maxGenre} />
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Content types */}
-        <section>
-          <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">🍿 Cosa guardi</h2>
-          <div className="space-y-3">
-            {stats.types.map((t) => (
-              <Bar key={t.label} label={t.label} value={t.count} max={maxType} />
-            ))}
-          </div>
-        </section>
-
-        {/* Rating distribution */}
-        <section>
-          <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">⭐ Come voti</h2>
-          <div className="space-y-3">
-            {stats.ratingDist.map((r) => (
-              <Bar
-                key={r.star}
-                label={'★'.repeat(Math.floor(r.star)) + (r.star % 1 ? '½' : '')}
-                value={r.count}
-                max={maxRating}
-              />
-            ))}
-          </div>
-        </section>
-      </div>
-
-      {/* Top rated titles */}
       {stats.topRated.length > 0 && (
         <section className="mt-12">
           <h2 className="mb-1 font-display text-2xl tracking-wide text-zinc-100">

@@ -10,10 +10,7 @@ import {
   decennio,
   disponiNegozio,
   guarda,
-  guideDi,
-  GUIDE_DA,
   intervallo,
-  lettereDi,
   moduloDi,
   muovi,
   posaIniziale,
@@ -125,8 +122,6 @@ describe('scaffaliPer', () => {
       'Horror: Zombie: Zombi',
       'Da riconoscere: Mai trovato',
     ])
-    // In ordine di titolo, come per genere: le guide delle lettere valgono anche qui.
-    expect(scaffali.every((s) => s.perLettera)).toBe(true)
   })
 
   it('per anno: i decenni dal più recente, dentro in ordine d’anno', () => {
@@ -269,30 +264,12 @@ describe('riempiModuli', () => {
     expect(forma(moduli)).toEqual(['Azione×1', '', 'Dramma×4', 'Dramma…×4', 'Dramma…×4'])
   })
 
-  it('un genere su più moduli dice su ognuno le sue lettere; su uno solo non serve', () => {
+  it('niente lettere sui moduli né fra i titoli: solo il nome del reparto', () => {
+    // «Azione A–T» sul cartello e le guide A, B, C fra le custodie erano
+    // disordine su ogni reparto: si trova meglio con la ricerca e la pianta.
     const titoli = ['Alien', 'Babadook', 'Carrie', 'Dracula', 'Evil Dead', 'Frankenstein', 'Get Out', 'Halloween', 'It', 'Jaws', 'Krampus', 'Lamb', 'Midsommar', 'Nope', 'Oculus', 'Pearl', 'Rec', 'Saw', 'Shining', 'Them', 'Us', 'Vivarium', 'Wolfen', 'X', 'Zombi', 'Zodiac']
-    const horror: Scaffale = { nome: 'Horror', custodie: titoli.map((t) => custodia(t)), perLettera: true }
-    const moduli = riempiModuli([horror])
-    expect(moduli.map((m) => m.map((b) => b.lettere))).toEqual([['A–X'], ['Z']])
-    expect(riempiModuli([{ ...horror, custodie: horror.custodie.slice(0, 8) }])[0][0].lettere).toBeUndefined()
-    // Per anno o per regista l'ordine non è alfabetico: niente lettere.
-    expect(riempiModuli([{ ...horror, perLettera: false }]).flat().every((b) => !b.lettere && !b.guide)).toBe(true)
-  })
-
-  it('le lettere e le guide: dove comincia ogni lettera, e le serie a parte perché ricominciano', () => {
-    const film = ['Alien', 'Aliens', 'Blade', 'Brazil', 'Cube'].map((t) => custodia(t))
-    const serie = ['Atlanta', 'Dark'].map((t) => custodia(t, { tipo: 'serie' }))
-    expect(lettereDi(film)).toBe('A–C')
-    expect(lettereDi(film.slice(0, 2))).toBe('A')
-    expect(lettereDi([...film, ...serie])).toBe('A–C, serie A–D')
-    expect(guideDi([...film, ...serie])).toEqual({ Alien: 'A', Blade: 'B', Cube: 'C', Atlanta: 'A', Dark: 'D' })
-    // Le guide su ogni scaffale in ordine di titolo, lungo o corto (dal NAS: il
-    // Dramma era l'unico con le lettere); non su quello di un titolo solo.
-    const molti: Scaffale = { nome: 'Horror', custodie: Array.from({ length: 5 }, (_, i) => film.map((c) => ({ ...c, id: `${c.id}${i}` }))).flat(), perLettera: true }
-    expect(riempiModuli([molti])[0][0].guide).toMatchObject({ Alien0: 'A' })
-    expect(riempiModuli([{ ...molti, custodie: film }])[0][0].guide).toEqual({ Alien: 'A', Blade: 'B', Cube: 'C' })
-    expect(film.length).toBeGreaterThanOrEqual(GUIDE_DA)
-    expect(riempiModuli([{ ...molti, custodie: film.slice(0, 1) }])[0][0].guide).toBeUndefined()
+    const moduli = riempiModuli([{ nome: 'Horror', custodie: titoli.map((t) => custodia(t)) }])
+    expect(moduli.flat().every((b) => Object.keys(b).sort().join() === 'primo,reparto,righe')).toBe(true)
   })
 
   it('nessuna custodia persa né doppia, e mai più ripiani di quelli del modulo', () => {

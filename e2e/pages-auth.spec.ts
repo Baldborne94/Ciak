@@ -157,15 +157,6 @@ test('In arrivo — proposte di uscite future', async ({ page }) => {
   await expectNoCrash(page)
 })
 
-test('Strumenti AI — le tre schede dell’assistente', async ({ page }) => {
-  await mockTmdb(page)
-  await mockSupabase(page, { user_titles: [userTitle()] })
-  await page.goto('/ai')
-
-  await expect(page.getByRole('heading', { name: 'Il tuo assistente cinefilo' })).toBeVisible()
-  await expectNoCrash(page)
-})
-
 test('In corso e Abbandonati — le altre due liste di stato', async ({ page }) => {
   await mockTmdb(page)
   await mockSupabase(page, {
@@ -400,6 +391,10 @@ test('la Sala mostra la watchlist e gli ultimi visti', async ({ page }) => {
   await expect(daVedere.getByText('Midsommar')).toBeVisible()
   const visti = page.locator('section', { hasText: 'Visti di recente' }).first()
   await expect(visti.getByText('Hereditary')).toBeVisible()
+  // «Scegli per me» pescava dalla stessa lista «Da vedere» qui sopra, e il
+  // riquadro dell'AI portava a una pagina che non c'è più.
+  await expect(page.getByRole('heading', { name: /Scegli per me/ })).toHaveCount(0)
+  await expect(page.getByText(/Non sai cosa vedere stasera/)).toHaveCount(0)
 })
 
 test('"Continua la saga" propone il primo capitolo non visto, non salta chi è in watchlist', async ({

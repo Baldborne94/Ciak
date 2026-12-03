@@ -397,6 +397,12 @@ export function filmDaCercare(nomeFile: string, cartella: string | null, serie: 
   // Dentro un pacchetto la cartella non è il film: vale il file, senza il
   // numero di traccia (qui anche senza zero: «10 Avengers…» è il decimo).
   if (cartellaRaccolta(cartella) && daFile.stagione === undefined) {
+    // Una raccolta di corti numerati («Looney Tunes Bugs Bunny E01 Elmer's
+    // Candid Camera (1940)»): su TMDB ogni corto è un film col suo nome, e col
+    // prefisso della serie non si trovava. Solo con l'anno: senza, «E01» può
+    // essere davvero un episodio.
+    const corto = daFile.anno !== undefined ? /^.+?\s+e\d{1,3}\s+(\S.*)$/i.exec(daFile.titolo) : null
+    if (corto) return { ...daFile, titolo: corto[1] }
     return { ...daFile, titolo: daFile.titolo.replace(/^\d{1,2}\s+(?=\D)/, '') }
   }
   const parte = parteDiMiniserie(daFile, cartella)

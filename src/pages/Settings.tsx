@@ -126,6 +126,7 @@ function DiagnosticaSettings() {
               </button>
             )}
           </div>
+          <GeneriSettings />
         </>
       )}
     </section>
@@ -163,11 +164,11 @@ function GeneriSettings() {
   }
 
   return (
-    <section className="rounded-xl border border-theatre-800 bg-theatre-900/60 p-5">
-      <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">🎭 Generi dei titoli</h2>
-      {!user ? (
-        <p className="text-sm text-zinc-400">Accedi per completare i generi della tua collezione.</p>
-      ) : (
+    // Una manutenzione da fare di rado: sta dentro la Diagnostica, non fra le
+    // impostazioni di tutti i giorni.
+    <div className="mt-6 border-t border-theatre-800 pt-4">
+      <h3 className="mb-2 font-display text-lg tracking-wide text-zinc-100">🎭 Generi mancanti</h3>
+      {!user ? null : (
         <>
           <p className="text-sm text-zinc-400">
             I titoli salvati prima che i generi venissero registrati non compaiono nel filtro per
@@ -195,7 +196,7 @@ function GeneriSettings() {
           {errore && <p className="mt-3 text-xs text-curtain-light">{errore}</p>}
         </>
       )}
-    </section>
+    </div>
   )
 }
 
@@ -292,14 +293,12 @@ function IntegrationsSettings() {
 
   return (
     <section className="rounded-xl border border-theatre-800 bg-theatre-900/60 p-5">
-      <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">🔌 Integrazioni</h2>
+      <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">🔌 Collegamenti</h2>
       <StatusRow label="TMDB (catalogo)" ok={tmdbOk} />
-      <StatusRow label="Supabase (dati personali)" ok={isSupabaseConfigured} />
+      <StatusRow label="Database del NAS (i tuoi dati)" ok={isSupabaseConfigured} />
       <p className="mt-3 text-xs text-zinc-500">
-        Imposta le chiavi nel file <code className="text-projector/80">.env</code>{' '}
-        (vedi <code className="text-projector/80">.env.example</code>). La chiave TMDB sta{' '}
-        <strong>solo</strong> lato server, come quella di Anthropic: il browser passa da{' '}
-        <code className="text-projector/80">/api/tmdb</code>.
+        Se uno dice «Non configurato», manca la sua chiave nel <code className="text-projector/80">.env</code> del NAS:
+        aggiungila e riavvia il progetto.
       </p>
     </section>
   )
@@ -379,9 +378,6 @@ function PushSettings() {
   )
 }
 
-// Si entra solo con email e password. Chi entrava con Google la password non
-// l'ha mai scelta: la sceglie qui, da dentro, sullo stesso account (diario,
-// liste e voti restano). Serve anche a cambiarla.
 // Da Letterboxd: non ha un'API pubblica, ma ti lascia scaricare i tuoi dati.
 function LetterboxdSettings() {
   const { user } = useAuth()
@@ -400,8 +396,7 @@ function AccessoSettings() {
     <section className="rounded-xl border border-theatre-800 bg-theatre-900/60 p-5">
       <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">🔑 Accesso</h2>
       <p className="mb-4 text-sm text-zinc-400">
-        Entri con la tua email (<span className="text-zinc-200">{user.email}</span>) e una password. Se finora entravi con Google,
-        sceglila qui: l’accesso con Google non c’è più.
+        Entri con la tua email (<span className="text-zinc-200">{user.email}</span>) e una password: qui la cambi.
       </p>
       <ScegliPassword onSalva={cambiaPassword} />
     </section>
@@ -414,7 +409,7 @@ export default function Settings() {
       <PageHeader
         eyebrow="Il tuo profilo"
         title="Impostazioni"
-        subtitle="Accesso, notifiche, preferenze di raccomandazione e stato delle integrazioni."
+        subtitle="Accesso, notifiche, backup, profilo bambini e diagnostica."
       />
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -428,8 +423,6 @@ export default function Settings() {
 
         <LetterboxdSettings />
 
-        <GeneriSettings />
-
         <ProfiloBambiniImpostazioni />
 
         <AddobbiImpostazioni />
@@ -437,17 +430,6 @@ export default function Settings() {
         <SguardoImpostazioni />
 
         <DiagnosticaSettings />
-
-        <section className="rounded-xl border border-theatre-800 bg-theatre-900/60 p-5">
-          <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">🎯 Preferenze AI</h2>
-          <p className="text-sm text-zinc-400">
-            Generi preferiti, generi da escludere e lingue: queste preferenze calibrano i suggerimenti dell'AI.
-          </p>
-          <p className="mt-3 text-xs text-zinc-500">
-            Disponibili nella fase «preferenze utente», salvate nella tabella{' '}
-            <code className="text-projector/80">user_preferences</code> su Supabase.
-          </p>
-        </section>
       </div>
     </div>
   )

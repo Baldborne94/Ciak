@@ -28,9 +28,6 @@ export const REPARTI: { value: Reparto; label: string }[] = [
 export interface Scaffale {
   nome: string
   custodie: Custodia[]
-  // In ordine di titolo (per genere, per sottogenere): sui ripiani le guide
-  // delle lettere, e sui moduli dove continua le lettere che tiene.
-  perLettera?: boolean
 }
 
 const perTitolo = (a: Custodia, b: Custodia) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true, sensitivity: 'base' })
@@ -137,7 +134,6 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
     nome,
     // Per decennio in ordine d'anno: si passeggia nel tempo.
     custodie: [...suoi].sort(filmPrima(reparto === 'decennio' ? perAnno : perTitolo)),
-    perLettera: perGenere,
   }))
   const anni = (s: Scaffale) => s.custodie.map((c) => (c.anno ?? '').slice(0, 4)).sort()[0]
   // Ciò che non si sa classificare in fondo al negozio, «Da riconoscere» per ultimo.
@@ -224,51 +220,13 @@ export interface Blocco {
   // Il primo pezzo del reparto porta il nome; quelli dopo lo ripetono.
   primo: boolean
   righe: Custodia[][]
-  // Un reparto in ordine di titolo che prende più moduli: le lettere di
-  // questo pezzo («A–F»), come «HORROR A–F» sui cartelli dei negozi. Senza,
-  // per trovare Shining fra ottanta horror li si scorreva tutti.
-  lettere?: string
-  // Le guide sui ripiani: la custodia (per id) davanti alla quale comincia
-  // una lettera nuova, e quale.
-  guide?: Record<string, string>
 }
 
-// Da quanti titoli uno scaffale in ordine di titolo ha le guide delle lettere:
-// tutti, tranne quello di un titolo solo. Prima solo i reparti più lunghi di
-// un modulo, e il Dramma era l'unico con le lettere: o a tutti o a nessuno.
-// Perché su un reparto corto non diventino disordine, le guide sono piccole
-// e color carta, come il cartellino (vedi Ripiano).
-export const GUIDE_DA = 2
+// Da quanti titoli}
 
-// Le lettere di un pezzo di scaffale: «A–F», o «M» se è una sola. I film
-// vengono prima delle serie, che ricominciano dalla A: quelle si dicono a parte.
-export function lettereDi(custodie: Custodia[]): string {
-  const tratto = (cs: Custodia[]) => {
-    const da = iniziale(cs[0].titolo)
-    const a = iniziale(cs[cs.length - 1].titolo)
-    return da === a ? da : `${da}–${a}`
-  }
-  const film = custodie.filter((c) => c.tipo !== 'serie')
-  const serie = custodie.filter((c) => c.tipo === 'serie')
-  if (film.length === 0) return tratto(serie)
-  return serie.length === 0 ? tratto(film) : `${tratto(film)}, serie ${tratto(serie)}`
-}
-
-// Le guide di uno scaffale: dove comincia ogni lettera, e di nuovo dove
-// cominciano le serie.
-export function guideDi(custodie: Custodia[]): Record<string, string> {
-  const guide: Record<string, string> = {}
-  let prima: string | null = null
-  let tipo: boolean | null = null
-  for (const c of custodie) {
-    const l = iniziale(c.titolo)
-    const serie = c.tipo === 'serie'
-    if (l !== prima || serie !== tipo) guide[c.id] = l
-    prima = l
-    tipo = serie
-  }
-  return guide
-}
+// Niente lettere sugli scaffali: né accanto al nome del reparto («Azione
+// A–T») né fra i titoli. Su ogni reparto erano disordine, e la ricerca e la
+// pianta trovano un titolo meglio di loro.
 
 export interface Modulo {
   chiave: string
@@ -401,16 +359,6 @@ export function riempiModuli(scaffali: Scaffale[], perLato = Infinity): Blocco[]
       usati = R
     }
     metti(s)
-  }
-  // Le lettere e le guide, dove lo scaffale è in ordine di titolo.
-  for (const s of scaffali) {
-    if (!s.perLettera) continue
-    const pezzi = moduli.flatMap((m) => m.filter((b) => b.reparto === s.nome))
-    const guide = s.custodie.length >= GUIDE_DA ? guideDi(s.custodie) : null
-    for (const b of pezzi) {
-      if (pezzi.length > 1) b.lettere = lettereDi(b.righe.flat())
-      if (guide) b.guide = Object.fromEntries(b.righe.flat().flatMap((c) => (guide[c.id] ? [[c.id, guide[c.id]]] : [])))
-    }
   }
   return moduli
 }

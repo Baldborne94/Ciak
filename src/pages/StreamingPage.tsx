@@ -32,7 +32,7 @@ import { leggiJellyfin } from '../lib/jellyfin'
 import CollegaJellyfin from '../components/CollegaJellyfin'
 import AzioniVideoteca from '../components/AzioniVideoteca'
 import { daRiconoscere, doppioni } from '../lib/saluteVideoteca'
-import { dimenticaRitorno, leggiVistaVideoteca } from '../lib/viaggioCineteca'
+import { dimenticaRitorno, leggiVistaVideoteca, salvaVistaVideoteca } from '../lib/viaggioCineteca'
 import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
 import { componiVideoteca, type FilmDellElenco } from '../lib/elencoVideoteca'
@@ -61,11 +61,15 @@ export default function StreamingPage() {
   // Chi ha scelto la cineteca ci ritorna: la videoteca si riapre nella vista
   // dell'ultima volta. Non se dal lettore arriva l'avviso di una cancellazione:
   // va letto qui.
+  // «☰ Elenco» del menu (`?vista=elenco`) chiede l'elenco: lo diventa anche
+  // la vista da riaprire.
+  const chiedeElenco = new URLSearchParams(useLocation().search).get('vista') === 'elenco'
   useEffect(() => {
-    if (!cancellatoDalLettore && leggiVistaVideoteca() === 'cineteca') navigate('/streaming/cineteca', { replace: true })
+    if (chiedeElenco) salvaVistaVideoteca('elenco')
+    if (!chiedeElenco && !cancellatoDalLettore && leggiVistaVideoteca() === 'cineteca') navigate('/streaming/cineteca', { replace: true })
     // Restando nell'elenco, un film aperto da qui torna qui, non alla cineteca.
     else dimenticaRitorno()
-  }, [cancellatoDalLettore, navigate])
+  }, [cancellatoDalLettore, navigate, chiedeElenco])
   const [cancellando, setCancellando] = useState<string | null>(null)
   const { user } = useAuth()
   const elenco = useElencoVideoteca(user)

@@ -794,12 +794,8 @@ test('il commesso propone cosa guardare stasera fra ciò che non hai visto, e po
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Lasciato a metà')).toBeVisible()
 })
 
-test('senza una videoteca collegata la cineteca dice dove collegarla; il vecchio indirizzo del negozio porta lì', async ({ page }) => {
+test('senza una videoteca collegata la cineteca dice dove collegarla', async ({ page }) => {
   await page.goto('/streaming/cineteca')
-  await expect(page.getByText('La cineteca è vuota')).toBeVisible()
-  // Chi aveva salvato l'indirizzo del negozio arriva qui.
-  await page.goto('/streaming/negozio')
-  await expect(page).toHaveURL(/\/streaming\/cineteca$/)
   await expect(page.getByText('La cineteca è vuota')).toBeVisible()
   await expect(page.getByText(/Collega la cartella dei film o il server di casa/)).toBeVisible()
   await page.getByRole('link', { name: '☰ Elenco' }).click()

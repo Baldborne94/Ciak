@@ -47,14 +47,16 @@ describe('Navbar, il menu compatto', () => {
 
     const menu = screen.getByRole('navigation', { name: 'Menu principale' })
     for (const voce of [
-      'Sala', 'Cerca', '✨ AI', '📊 Statistiche', '❓ Guida',
-      '🎬 La videoteca', '🎞️ Cineteca', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca',
+      'Sala', 'Cerca', '📊 Statistiche', '❓ Guida',
+      '☰ Elenco', '🎞️ Cineteca (3D)', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca',
       '🗓️ In arrivo', '🏆 Da recuperare', '📚 Saghe', '🏅 Premi',
       'Da vedere', 'In corso', 'Abbandonati', 'Visti & Diario', 'Preferiti',
       'Liste personali', 'Profilo',
     ]) {
       expect(within(menu).getByRole('link', { name: voce }), voce).toBeInTheDocument()
     }
+    // La pagina AI (Stasera, Canzone, Foto) è stata tolta.
+    expect(within(menu).queryByRole('link', { name: '✨ AI' })).toBeNull()
   })
 
   it('si richiude, e il pulsante lo dice', async () => {

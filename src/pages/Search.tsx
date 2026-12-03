@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import StudioCard from '../components/StudioCard'
 import PersonCard from '../components/PersonCard'
 import CollectionCard from '../components/CollectionCard'
@@ -28,8 +28,7 @@ import { useRicercaCatalogo } from '../lib/useRicercaCatalogo'
 import { useAnteprimeRicerca } from '../lib/useAnteprimeRicerca'
 import { useGeneriRicerca } from '../lib/useGeneriRicerca'
 
-// Gli strumenti AI (Canzone, Foto) vivono ora nell'hub "/ai"; qui Cerca fa
-// solo ricerca nel catalogo: titoli, persone, studi, saghe.
+// Cerca fa solo ricerca nel catalogo: titoli, persone, studi, saghe.
 const MODES: { value: Mode; label: string; icon: string; placeholder?: string }[] = [
   { value: 'titles', label: 'Titoli', icon: '🎬', placeholder: 'Cerca un film, una serie, un anime… (IT o EN)' },
   { value: 'people', label: 'Persone', icon: '🌟', placeholder: 'Cerca attore, regista, compositore…' },
@@ -38,18 +37,11 @@ const MODES: { value: Mode; label: string; icon: string; placeholder?: string }[
 ]
 
 export default function Search() {
-  const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const rawMode = params.get('mode')
   // Old links used mode=anime / mode=cartoons; those now live under Titoli.
   const mode: Mode = MODES.some((m) => m.value === rawMode) ? (rawMode as Mode) : 'titles'
-
-  // Vecchi link agli strumenti AI (un tempo schede di Cerca) → hub /ai.
-  useEffect(() => {
-    if (rawMode === 'song') navigate('/ai?tab=song', { replace: true })
-    else if (rawMode === 'image') navigate('/ai?tab=image', { replace: true })
-  }, [rawMode, navigate])
 
   const [input, setInput] = useState(query)
   const { loading, error, titles, people, studios, collections } = useRicercaCatalogo(query, mode)

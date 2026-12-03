@@ -19,8 +19,11 @@ const primary = [
 // trovavano solo nel «⋯ Altro» dentro l'elenco, cioè solo da chi sapeva che
 // c'erano. Anche senza cartella collegata ci sono i film aperti dal dispositivo.
 const videoteca: VoceMenu[] = [
-  { to: '/streaming', label: '🎬 La videoteca', end: true },
-  { to: '/streaming/cineteca', label: '🎞️ Cineteca' },
+  // Le due viste della stessa videoteca: «☰ Elenco» apre sempre l'elenco
+  // (`?vista=elenco`): senza, /streaming riapriva l'ultima vista usata, e
+  // dalla Cineteca «La videoteca» riportava alla Cineteca.
+  { to: '/streaming?vista=elenco', label: '☰ Elenco', end: true },
+  { to: '/streaming/cineteca', label: '🎞️ Cineteca (3D)' },
   { to: '/streaming/salute', label: '🩺 Salute' },
   { to: '/streaming/valigia', label: '🧳 Valigia' },
   { to: '/streaming/dialoghi', label: '💬 Cerca nei dialoghi' },
@@ -50,12 +53,14 @@ const scopri: VoceMenu[] = [
 // destra. Resta però nel menu compatto mobile (sotto), dove l'avatar è nascosto.
 // La Guida è il ❓ accanto alle Impostazioni.
 const trailing = [
-  { to: '/ai', label: '✨ AI' },
   { to: '/statistiche', label: '📊 Statistiche' },
 ]
 
 const dentro = (percorso: string, voci: VoceMenu[]) =>
-  voci.some((v) => percorso === v.to || (!v.end && percorso.startsWith(`${v.to}/`)))
+  voci.some((v) => {
+    const to = v.to.split('?')[0]
+    return percorso === to || (!v.end && percorso.startsWith(`${to}/`))
+  })
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -269,7 +274,7 @@ export default function Navbar() {
                     <li key={link.to}>
                       <NavLink
                         to={link.to}
-                        end={link.to === '/' || link.to === '/streaming'}
+                        end={link.to === '/' || link.to.startsWith('/streaming?')}
                         className={({ isActive }) =>
                           // py-3: un bersaglio che si prende col pollice senza
                           // mirare, non una riga di testo da centrare.

@@ -1,5 +1,5 @@
 import { lazy } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import RequireAuth from './components/RequireAuth'
 
@@ -10,7 +10,6 @@ const Search = lazy(() => import('./pages/Search'))
 const TitleDetail = lazy(() => import('./pages/TitleDetail'))
 const ListPage = lazy(() => import('./pages/ListPage'))
 const Favorites = lazy(() => import('./pages/Favorites'))
-const AiToolsPage = lazy(() => import('./pages/AiToolsPage'))
 const TasteProfile = lazy(() => import('./pages/TasteProfile'))
 const ListsPage = lazy(() => import('./pages/ListsPage'))
 const CustomListPage = lazy(() => import('./pages/CustomListPage'))
@@ -63,8 +62,6 @@ export default function App() {
         <Route path="watchlist/:userId" element={<PublicWatchlistPage />} />
         {/* Consiglio ricevuto da un altro utente: il link gira fuori dall'app. */}
         <Route path="consiglia/:mediaType/:id" element={<SharedTitlePage />} />
-        {/* "Visti" è confluito nel Diario: vecchi link reindirizzano. */}
-        <Route path="lists/watched" element={<Navigate to="/diario" replace />} />
         <Route
           path="lists/watchlist"
           element={
@@ -148,7 +145,6 @@ export default function App() {
             </RequireAuth>
           }
         />
-        <Route path="streaming/negozio" element={<Navigate to="/streaming/cineteca" replace />} />
         {/* La salute della videoteca: cosa non va nei file (vedi SalutePage). */}
         <Route
           path="streaming/salute"
@@ -193,8 +189,6 @@ export default function App() {
             </RequireAuth>
           }
         />
-        {/* Il primo indirizzo della sezione, prima che diventasse «Streaming». */}
-        <Route path="drive" element={<Navigate to="/streaming" replace />} />
         {/* Il tuo anno: il riepilogo di tutto l'archivio (vedi AnnoPage). */}
         <Route
           path="anno"
@@ -212,9 +206,6 @@ export default function App() {
             </RequireAuth>
           }
         />
-        {/* Anime/Cartoni ora vivono dentro Cerca → Titoli; i vecchi URL reindirizzano. */}
-        <Route path="anime" element={<Navigate to="/search?mode=anime" replace />} />
-        <Route path="cartoons" element={<Navigate to="/search?mode=cartoons" replace />} />
         <Route
           path="in-arrivo"
           element={
@@ -239,18 +230,6 @@ export default function App() {
           element={
             <RequireAuth>
               <DaRecuperare />
-            </RequireAuth>
-          }
-        />
-        {/* Strumenti AI raccolti in un hub unico (Stasera, Canzone, Foto).
-            Vecchi link a "Per te" e "Stasera" reindirizzano all'hub. */}
-        <Route path="recommendations" element={<Navigate to="/ai?tab=tonight" replace />} />
-        <Route path="stasera" element={<Navigate to="/ai?tab=tonight" replace />} />
-        <Route
-          path="ai"
-          element={
-            <RequireAuth>
-              <AiToolsPage />
             </RequireAuth>
           }
         />

@@ -5,7 +5,7 @@ export type Passaggio = 'scorre' | 'dissolve' | 'nessuno'
 
 // Le pagine sotto /streaming che NON sono il lettore: tutto il resto,
 // `/streaming/:fileId`, è un video. Le tiene allineate a App.tsx un test.
-export const PAGINE_STREAMING = new Set(['cineteca', 'negozio', 'salute', 'valigia', 'anno', 'dialoghi'])
+export const PAGINE_STREAMING = new Set(['cineteca', 'salute', 'valigia', 'anno', 'dialoghi'])
 
 export function eLettore(pathname: string): boolean {
   const m = /^\/streaming\/([^/]+)\/?$/.exec(pathname)
@@ -20,7 +20,7 @@ export function passaggioPer(pathname: string): Passaggio {
   // La Cineteca misura il suo contenitore e mette la sala in 3D: uno
   // spostamento dell'antenato, anche di pochi pixel, sfaserebbe le misure e
   // i piani fissi. Lì solo l'opacità.
-  if (/^\/streaming\/(cineteca|negozio)\/?$/.test(pathname)) return 'dissolve'
+  if (/^\/streaming\/cineteca\/?$/.test(pathname)) return 'dissolve'
   return 'scorre'
 }
 

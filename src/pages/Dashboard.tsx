@@ -110,57 +110,6 @@ function SagaCard({ saga, onDismiss }: { saga: SagaContinuation; onDismiss: (col
   )
 }
 
-// "Scegli per me": pesca a caso un titolo dalla watchlist per decidere in fretta.
-function ChooseForMe({ watchlist }: { watchlist: UserTitle[] }) {
-  const [index, setIndex] = useState(() => Math.floor(Math.random() * watchlist.length))
-  const pick = watchlist[index] ?? watchlist[0]
-
-  function reroll() {
-    if (watchlist.length < 2) return
-    let next = index
-    while (next === index) next = Math.floor(Math.random() * watchlist.length)
-    setIndex(next)
-  }
-
-  if (!pick) return null
-  const poster = posterUrl(pick.poster_path)
-
-  return (
-    <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-projector/30 bg-gradient-to-br from-projector/10 via-theatre-900/60 to-theatre-900/40 p-5">
-      <Link
-        to={`/title/${pick.media_type}/${pick.tmdb_id}`}
-        className="group h-40 w-28 shrink-0 overflow-hidden rounded-xl border border-theatre-800 bg-theatre-800"
-      >
-        {poster ? (
-          <img src={poster} alt={pick.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-3xl opacity-30">🎞️</div>
-        )}
-      </Link>
-      <div className="min-w-0 flex-1">
-        <p className="text-xs uppercase tracking-wider text-projector/80">Dalla tua lista «Da vedere»</p>
-        <Link to={`/title/${pick.media_type}/${pick.tmdb_id}`}>
-          <h3 className="mt-1 font-display text-2xl tracking-wide text-zinc-100 hover:text-projector">
-            {pick.title}
-          </h3>
-        </Link>
-        <p className="mt-1 text-sm text-zinc-400">
-          {pick.media_type === 'tv' ? 'Serie TV' : 'Film'} · in attesa nella tua watchlist
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link to={`/title/${pick.media_type}/${pick.tmdb_id}`} className="btn-primary">
-            Guardalo →
-          </Link>
-          {watchlist.length > 1 && (
-            <button onClick={reroll} className="btn-ghost">🎲 Rigira</button>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-
 export default function Dashboard() {
   const { user } = useAuth()
   const videoteca = useVideoteca()
@@ -321,13 +270,6 @@ export default function Dashboard() {
           </section>
         )}
 
-        {/* Choose for me — quick pick from the watchlist */}
-        {user && watchlist.length > 0 && (
-          <section>
-            <SectionTitle icon="🎲" title="Scegli per me" />
-            <ChooseForMe watchlist={watchlist} />
-          </section>
-        )}
 
         {/* Continue the saga — next unwatched film in sagas you've started */}
         {user && visibleSagas.length > 0 && (
@@ -385,25 +327,6 @@ export default function Dashboard() {
 
 
         {/* Empty state */}
-        {/* La scorciatoia all'AI: utile, ma sta DOPO le tue cose. In cima
-            faceva sembrare la Sala la pubblicità di una funzione invece che
-            il tuo archivio. */}
-        {user && (
-          <section>
-            <Link
-              to="/ai?tab=tonight"
-              className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-projector/30 bg-gradient-to-br from-projector/10 via-theatre-900/60 to-theatre-900/40 p-6 transition hover:border-projector/60 hover:from-projector/15"
-            >
-              <div>
-                <p className="font-display text-xl tracking-wide text-zinc-100">✨ Non sai cosa vedere stasera?</p>
-                <p className="mt-1 text-sm text-zinc-400">
-                  Dimmi umore e tempo: trovo io il film o la serie perfetta per te.
-                </p>
-              </div>
-              <span className="btn-primary shrink-0">Apri «Stasera» →</span>
-            </Link>
-          </section>
-        )}
 
         {user && isEmpty && (
           <section className="rounded-2xl border border-dashed border-theatre-700 p-8 text-center">

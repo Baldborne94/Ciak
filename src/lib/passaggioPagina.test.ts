@@ -14,7 +14,6 @@ describe('passaggio fra le pagine', () => {
 
   it('la Cineteca solo in dissolvenza: uno spostamento sfaserebbe la sala in 3D', () => {
     expect(passaggioPer('/streaming/cineteca')).toBe('dissolve')
-    expect(passaggioPer('/streaming/negozio')).toBe('dissolve')
     expect(classePassaggio('/streaming/cineteca')).toBe('pagina-dissolve')
   })
 
