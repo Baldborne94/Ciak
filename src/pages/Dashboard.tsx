@@ -5,6 +5,9 @@ import PageHeader from '../components/PageHeader'
 import { ScrollRow } from '../components/MediaRow'
 import SavedTitleCard from '../components/SavedTitleCard'
 import GuardaOra from '../components/GuardaOra'
+import FilmDaRiprendere from '../components/FilmDaRiprendere'
+import { filmAMeta } from '../lib/filmAMeta'
+import { CHIAVE_TOLTI, togli, type Tolti } from '../lib/continuaAGuardare'
 import { useVideoteca } from '../lib/useVideoteca'
 import type { VoceStreaming } from '../lib/streaming'
 import { posterUrl, getSagaContinuations, type SagaContinuation } from '../lib/tmdb'
@@ -173,6 +176,9 @@ export default function Dashboard() {
     'ciak.dashboard.dismissedSagas',
     [],
   )
+  // I film lasciati a metà nella videoteca, col ✕ condiviso con la Cineteca.
+  const [tolti, setTolti] = usePersistedState<Tolti>(CHIAVE_TOLTI, {})
+  const filmDaRiprendere = useMemo(() => filmAMeta(videoteca, tolti), [videoteca, tolti])
 
   useEffect(() => {
     if (!user) {
@@ -217,7 +223,7 @@ export default function Dashboard() {
   )
 
   const isEmpty =
-    watchlist.length === 0 && continueList.length === 0 && visibleSagas.length === 0 &&
+    watchlist.length === 0 && continueList.length === 0 && filmDaRiprendere.length === 0 && visibleSagas.length === 0 &&
     flashbacks.length === 0 && recenti.length === 0
 
   async function handleAbandon(c: ContinueItem) {
@@ -305,10 +311,18 @@ export default function Dashboard() {
         )}
 
         {/* Resume watching */}
-        {user && continueList.length > 0 && (
+        {user && (continueList.length > 0 || filmDaRiprendere.length > 0) && (
           <section>
             <SectionTitle icon="📺" title="Riprendi a guardare" />
             <ScrollRow>
+              {/* Prima i film a metà: si riprendono da dove ci si era fermati. */}
+              {filmDaRiprendere.map((f) => (
+                <FilmDaRiprendere
+                  key={f.voce.drive_file_id}
+                  film={f}
+                  onTogli={() => setTolti((t) => togli(t, { id: f.voce.drive_file_id, inCorso: f.voce.updated_at ?? '' }))}
+                />
+              ))}
               {continueList.map((c) => <ContinueCard key={c.tvId} c={c} onAbandon={handleAbandon} videoteca={videoteca} />)}
             </ScrollRow>
           </section>

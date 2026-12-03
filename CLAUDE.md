@@ -155,7 +155,8 @@ Due guardie automatiche, oltre ai test veri e propri:
   con le frecce ai lati, senza barra (`FilaScorrevole`; senza mouse col
   dito). Da «Continua a guardare» un titolo si toglie col ✕ (`togli`,
   `senzaTolti` in `continuaAGuardare.ts`, `ciak:continua-tolti`: una scelta
-  del dispositivo; vale anche per l'espositore della Cineteca, e
+  del dispositivo; vale anche per l'espositore della Cineteca e per i
+  film a metà nel «Riprendi a guardare» della Sala, `filmAMeta`, e
   riprenderlo lo rimette in fila) e un film si segna visto col ✓
   (`segnaFilmVisto`). La testata
   (`AzioniVideoteca`) ha le viste, «Aggiorna», la «Salute» col numero di ciò

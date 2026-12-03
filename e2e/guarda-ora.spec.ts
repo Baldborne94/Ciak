@@ -135,3 +135,27 @@ test('«Riprendi a guardare» porta dritto all’episodio da riprendere', async 
   const riprendi = page.locator('section', { hasText: 'Riprendi a guardare' }).first()
   await expect(riprendi.getByRole('link', { name: '▶ Guarda S1E3' })).toHaveAttribute('href', '/streaming/loc-shogun-0003')
 })
+
+test('nella Sala un film lasciato a metà sta in «Riprendi a guardare», e il ✕ lo toglie anche dalla Cineteca', async ({ page }) => {
+  // La Sala proponeva solo le serie del diario: un film fermato a metà nel
+  // lettore si ritrovava solo entrando nella videoteca.
+  await mockTmdb(page)
+  await mockSupabase(page, {
+    user_streaming: [
+      SONG,
+      voce({ drive_file_id: 'loc-kells', tmdb_id: 26963, media_type: 'movie', titolo: 'The Secret of Kells', posizione: 30 }),
+    ],
+  })
+
+  await page.goto('/')
+  const fila = page.locator('section', { has: page.getByRole('heading', { name: /Riprendi a guardare/ }) })
+  await expect(fila.getByText('Song of the Sea')).toBeVisible()
+  // Appena aperto non è «a metà».
+  await expect(fila.getByText('The Secret of Kells')).toHaveCount(0)
+  await expect(fila.getByRole('link', { name: '▶ Riprendi da 22:20' })).toHaveAttribute('href', '/streaming/loc-song-of-the-sea')
+
+  await fila.getByRole('button', { name: 'Togli Song of the Sea da Riprendi a guardare' }).click()
+  await expect(page.getByRole('heading', { name: /Riprendi a guardare/ })).toHaveCount(0)
+  // Lo stesso elenco dei tolti della Cineteca e della vetrina della videoteca.
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ciak:continua-tolti') ?? '{}'))).toHaveProperty('loc-song-of-the-sea')
+})
