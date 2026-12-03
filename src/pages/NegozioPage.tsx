@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
@@ -291,6 +291,18 @@ export default function NegozioPage() {
     // A tutto schermo, sopra il menu: si entra in un posto, non in una pagina.
     <div className="fixed inset-0 z-[60] flex flex-col bg-black">
       <header className="flex flex-wrap items-center gap-2 border-b border-theatre-800 bg-theatre-950/95 px-4 py-2">
+        {/* La Cineteca copre il menu: senza questa porta, per tornare alla Sala
+            si passava dall'Elenco. Solo l'icona sotto i 1536 pixel, perché la
+            testata stia su una riga (per farle posto, la ricerca è più stretta). */}
+        <Link
+          to="/"
+          aria-label="Torna alla Sala"
+          title="Torna alla Sala"
+          className="rounded-lg px-1.5 py-1.5 text-sm text-zinc-400 transition hover:bg-theatre-800 hover:text-zinc-100"
+        >
+          <span aria-hidden="true">🏠</span>
+          <span className="hidden 2xl:inline"> Sala</span>
+        </Link>
         <h1 className="mr-2 font-display text-2xl tracking-wide text-projector">Cineteca</h1>
         <div role="tablist" aria-label="Scaffali per" className="flex flex-wrap gap-1">
           {REPARTI.map((r) => (
@@ -327,7 +339,7 @@ export default function NegozioPage() {
           placeholder="Titolo, regista, attore…"
           value={cerca}
           onChange={(e) => setCerca(e.target.value)}
-          className="w-44 rounded-lg border border-theatre-700 2xl:w-56 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
+          className="w-36 rounded-lg border border-theatre-700 2xl:w-56 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
         />
         <select
           aria-label="Vai al reparto"
