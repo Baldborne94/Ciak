@@ -570,11 +570,23 @@ test('una cartella vuota spiega come riempirla', async ({ page }) => {
   await expect(page.getByText(/Non ho trovato video nella cartella «Ciak»/)).toBeVisible()
 })
 
-test('la videoteca ha una voce sua nel menu, chiamata come nella barra in basso', async ({ page }) => {
+test('la videoteca ha una tendina sua nel menu, con tutte le sue pagine', async ({ page }) => {
   await mockCartella(page)
   await page.goto('/')
 
-  await page.getByRole('link', { name: '🎬 Videoteca' }).first().click()
+  // Si chiama come nella barra in basso; dentro ci sono anche Salute, Valigia,
+  // Dialoghi e Anno, che prima si trovavano solo nel «⋯ Altro» dell'elenco.
+  await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
+  for (const voce of ['🎞️ Cineteca', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca']) {
+    await expect(page.getByRole('link', { name: voce })).toBeVisible()
+  }
+  await page.getByRole('link', { name: '🩺 Salute' }).click()
+  await expect(page).toHaveURL(/\/streaming\/salute$/)
+  // Dentro una sua pagina la voce resta accesa: la barra dice dove si è.
+  await expect(page.getByRole('button', { name: /🎬 Videoteca/ })).toHaveAttribute('aria-current', 'page')
+
+  await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
+  await page.getByRole('link', { name: '🎬 La videoteca' }).click()
   await expect(page).toHaveURL(/\/streaming$/)
 })
 
@@ -1620,7 +1632,8 @@ test('un episodio visto fino in fondo prima di essere riconosciuto si spunta, e 
   await expect(page.getByRole('link', { name: /▶ (Guarda|Riprendi)/ })).toHaveCount(0)
 
   // La videoteca lo riconosce e, visto che era arrivato alla fine, lo spunta.
-  await page.getByRole('link', { name: /Videoteca/ }).first().click()
+  await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
+  await page.getByRole('link', { name: '🎬 La videoteca' }).click()
   await collega(page)
   await expect.poll(() => db.tables.user_episodes?.[0]).toMatchObject({ tv_id: 2190, season_number: 3, episode_number: 6 })
   await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-sp-r-0306'])?.visto_il).toBeTruthy()
