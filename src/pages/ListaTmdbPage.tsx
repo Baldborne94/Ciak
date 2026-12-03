@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import MediaGrid from '../components/MediaGrid'
 import { EmptyState, ErrorState, Loader } from '../components/States'
@@ -80,9 +80,6 @@ export default function ListaTmdbPage() {
           )}
         </>
       )}
-      <Link to="/search" className="mt-8 inline-block text-sm text-projector/80 hover:text-projector">
-        ← Torna alla ricerca
-      </Link>
     </div>
   )
 }

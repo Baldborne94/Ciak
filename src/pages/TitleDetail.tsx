@@ -573,9 +573,6 @@ export default function TitleDetail() {
       <RecensioniUtenti type={detail.mediaType} id={detail.id} />
       <ListeUtenti type={detail.mediaType} id={detail.id} />
 
-      <Link to="/search" className="inline-block text-sm text-projector/80 hover:text-projector">
-        ← Torna alla ricerca
-      </Link>
     </div>
   )
 }

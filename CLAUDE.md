@@ -380,6 +380,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   Cineteca sta su una riga a 1280 pixel (lo controlla un E2E): un pulsante
   nuovo ci entra solo come icona sotto i 1536. In testa c'è «🏠» per tornare
   alla Sala: la Cineteca copre il menu.
+- Per l'utente è sempre la **Videoteca** (barra in alto, menu, barra in
+  basso, sopratitoli delle pagine `/streaming/…`): «Streaming» resta solo nei
+  nomi del codice. Nella Sala «Riprendi a guardare» è la prima fila.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
   «🩺 Salute» dell'elenco) dice cosa non va nei file e cosa fare, invece di
   scoprirlo un film alla volta: file rotti (della cartella si leggono i primi
@@ -551,8 +554,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   telefono «Esci» sta nel menu, e il piede della pagina, gli avvisi
   (`ToastHost`) e «Installa» stanno sopra la barra.
   Nelle pagine interne (scheda, persona, saga, Statistiche…: `paginaInterna`)
-  c'è «← Indietro» (`TornaIndietro`, `tornaIndietro.ts`): l'app installata
-  non ha il tasto del browser; arrivati da fuori (`history.state.idx` a 0)
+  c'è «← Indietro» (`TornaIndietro`, `tornaIndietro.ts`), su ogni schermo (in
+  fondo alle schede un «← Torna alla ricerca» fisso sbagliava strada arrivando
+  dalla Sala): l'app installata non ha il tasto del browser; arrivati da fuori (`history.state.idx` a 0)
   porta alla Sala invece di uscire da Ciak. Nella videoteca sul telefono resta
   fuori solo la ricerca: ordine, generi, «Da sistemare» e «Crea una saga» sono
   in «Filtri» (`FiltriVideoteca`, che da sm in su li mette in fila con

@@ -23,7 +23,7 @@ export default function ValigiaPage() {
   const collegato = elenco.casaCollegata || elenco.cartella !== null
 
   const intestazione = (
-    <PageHeader eyebrow="Streaming" title="Prepara la valigia" subtitle="Per un viaggio senza rete: Ciak sceglie cosa salvare sul dispositivo, prima ciò che stai guardando, poi i film che hai in lista da vedere.">
+    <PageHeader eyebrow="Videoteca" title="Prepara la valigia" subtitle="Per un viaggio senza rete: Ciak sceglie cosa salvare sul dispositivo, prima ciò che stai guardando, poi i film che hai in lista da vedere.">
       <Link to="/streaming" className="btn-ghost shrink-0">
         ← Videoteca
       </Link>

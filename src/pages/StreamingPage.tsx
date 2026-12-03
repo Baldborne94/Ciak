@@ -346,7 +346,7 @@ export default function StreamingPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Streaming"
+        eyebrow="I tuoi film e le tue serie"
         title="La mia videoteca"
         subtitle="Film, serie, anime e cartoni della cartella collegata del PC, quelli che apri dal dispositivo e quelli salvati in Ciak, col lettore di Ciak."
         subtitleSoloGrande

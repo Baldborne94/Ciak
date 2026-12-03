@@ -570,15 +570,15 @@ test('una cartella vuota spiega come riempirla', async ({ page }) => {
   await expect(page.getByText(/Non ho trovato video nella cartella «Ciak»/)).toBeVisible()
 })
 
-test('lo streaming ha una voce sua nel menu', async ({ page }) => {
+test('la videoteca ha una voce sua nel menu, chiamata come nella barra in basso', async ({ page }) => {
   await mockCartella(page)
   await page.goto('/')
 
-  await page.getByRole('link', { name: '🎬 Streaming' }).first().click()
+  await page.getByRole('link', { name: '🎬 Videoteca' }).first().click()
   await expect(page).toHaveURL(/\/streaming$/)
 })
 
-test('il vecchio indirizzo /drive porta alla sezione Streaming', async ({ page }) => {
+test('il vecchio indirizzo /drive porta alla videoteca', async ({ page }) => {
   await page.goto('/drive')
   await expect(page).toHaveURL(/\/streaming$/)
 })
@@ -1620,7 +1620,7 @@ test('un episodio visto fino in fondo prima di essere riconosciuto si spunta, e 
   await expect(page.getByRole('link', { name: /▶ (Guarda|Riprendi)/ })).toHaveCount(0)
 
   // La videoteca lo riconosce e, visto che era arrivato alla fine, lo spunta.
-  await page.getByRole('link', { name: /Streaming/ }).first().click()
+  await page.getByRole('link', { name: /Videoteca/ }).first().click()
   await collega(page)
   await expect.poll(() => db.tables.user_episodes?.[0]).toMatchObject({ tv_id: 2190, season_number: 3, episode_number: 6 })
   await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-sp-r-0306'])?.visto_il).toBeTruthy()
