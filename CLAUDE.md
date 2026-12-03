@@ -267,10 +267,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   `SguardoImpostazioni`, `ciak:sensibilita-mouse`). Ogni
   piano ha `will-change: transform`, e gli scaffali sono disegnati al doppio e
   rimpiccioliti: senza il primo il browser li ridisegna a ogni passo (dieci
-  volte tanto, misurato), senza il secondo da vicino sfocano. Il doppio vale
-  solo sugli schermi a densità 1 (`nitidezzaPer`): telefoni e tablet hanno già
-  due o tre pixel per punto, e il doppio in più riempiva la memoria grafica
-  che su Android finisce prima. Per lo stesso motivo una custodia puntata o
+  volte tanto, misurato), senza il secondo da vicino sfocano. Si punta a due
+  pixel veri per punto su ogni schermo (`nitidezzaPer`: 2 a densità 1, 1 da
+  2 in su, in mezzo il giusto): il «doppio sotto i 2» dava a un 4K con
+  Windows al 150% nove volte l'area, la memoria grafica finiva e le custodie
+  lampeggiavano. I moduli che da dove si è non si vedono (alle spalle oltre
+  `SEMPRE_VICINO`, dietro una gondola stando in una corsia, oltre `LONTANO`,
+  o di schiena: `moduliInVista.ts`) diventano trasparenti a ogni fotogramma
+  in `useCamminata` (`data-modulo`, `opacity: 0`, non `visibility`: restano
+  pulsanti raggiungibili con Tab e che i test trovano per nome). Per lo stesso motivo una custodia puntata o
   sotto il mouse si alza senza `transition`: un'animazione la portava su un
   livello suo e ritorno, e lo scaffale, ridisegnato da capo, restava vuoto
   per un fotogramma (un lampo a ogni copertina). Regista e
