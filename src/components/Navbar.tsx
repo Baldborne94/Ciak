@@ -5,20 +5,31 @@ import { useIdentityCtx } from '../lib/identityCtx'
 import { EVENTO_CERCA_OVUNQUE } from '../lib/ricercaUnica'
 import { EVENTO_APRI_MENU } from '../lib/barraInBasso'
 import { useProfiloBambini } from '../lib/useProfiloBambini'
+import MenuATendina, { type VoceMenu } from './MenuATendina'
 
-// Primary links shown inline. Anime/Cartoni now live inside "Cerca".
+// La barra in alto ha poche voci, e le altre in tre tendine: con dieci voci
+// in fila (Premi, Guida, In arrivo… accanto a Sala e Cerca) non si capiva
+// cosa fosse importante, e le pagine della videoteca non c'erano affatto.
 const primary = [
   { to: '/', label: 'Sala', end: true },
   { to: '/search', label: 'Cerca' },
-  // Lo streaming dei film della videoteca ha una voce sua, non dentro «Le mie
-  // liste». Solo se il collegamento è configurato: senza Client ID sparisce.
-  // Sempre: anche senza cartella collegata ci sono i film aperti dal dispositivo.
-  { to: '/streaming', label: '🎬 Videoteca' },
+]
+
+// La videoteca con tutte le sue pagine: Salute, Valigia, Dialoghi e Anno si
+// trovavano solo nel «⋯ Altro» dentro l'elenco, cioè solo da chi sapeva che
+// c'erano. Anche senza cartella collegata ci sono i film aperti dal dispositivo.
+const videoteca: VoceMenu[] = [
+  { to: '/streaming', label: '🎬 La videoteca', end: true },
+  { to: '/streaming/cineteca', label: '🎞️ Cineteca' },
+  { to: '/streaming/salute', label: '🩺 Salute' },
+  { to: '/streaming/valigia', label: '🧳 Valigia' },
+  { to: '/streaming/dialoghi', label: '💬 Cerca nei dialoghi' },
+  { to: '/streaming/anno', label: '📅 Il tuo anno in videoteca' },
 ]
 
 // Personal lists grouped under a dropdown. "Visti" e "Diario" ora sono una sola
 // voce: il diario è il registro unico di tutto ciò che hai guardato.
-const lists = [
+const lists: VoceMenu[] = [
   { to: '/lists/watchlist', label: 'Da vedere' },
   { to: '/lists/in-progress', label: 'In corso' },
   { to: '/lists/abandoned', label: 'Abbandonati' },
@@ -27,16 +38,24 @@ const lists = [
   { to: '/liste', label: 'Liste personali' },
 ]
 
+// Quattro modi di trovare titoli nuovi, insieme.
+const scopri: VoceMenu[] = [
+  { to: '/in-arrivo', label: '🗓️ In arrivo' },
+  { to: '/da-recuperare', label: '🏆 Da recuperare' },
+  { to: '/saghe', label: '📚 Saghe' },
+  { to: '/premi', label: '🏅 Premi' },
+]
+
 // "Profilo" non è qui: sul desktop si apre cliccando l'avatar/nome in alto a
 // destra. Resta però nel menu compatto mobile (sotto), dove l'avatar è nascosto.
+// La Guida è il ❓ accanto alle Impostazioni.
 const trailing = [
   { to: '/ai', label: '✨ AI' },
-  { to: '/in-arrivo', label: 'In arrivo' },
-  { to: '/da-recuperare', label: '🏆 Da recuperare' },
-  { to: '/premi', label: '🏅 Premi' },
   { to: '/statistiche', label: '📊 Statistiche' },
-  { to: '/guida', label: '❓ Guida' },
 ]
+
+const dentro = (percorso: string, voci: VoceMenu[]) =>
+  voci.some((v) => percorso === v.to || (!v.end && percorso.startsWith(`${v.to}/`)))
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -49,7 +68,6 @@ export default function Navbar() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const bambini = useProfiloBambini()
-  const [listsOpen, setListsOpen] = useState(false)
   const [menuAperto, setMenuAperto] = useState(false)
 
   // Il menu si chiude da solo quando cambi pagina: lasciarlo aperto sopra la
@@ -125,44 +143,9 @@ export default function Navbar() {
             </li>
           ))}
 
-          {/* Le mie liste — dropdown */}
-          <li
-            className="relative"
-            onMouseEnter={() => setListsOpen(true)}
-            onMouseLeave={() => setListsOpen(false)}
-          >
-            <button
-              onClick={() => setListsOpen((o) => !o)}
-              onKeyDown={(e) => e.key === 'Escape' && setListsOpen(false)}
-              aria-haspopup="true"
-              aria-expanded={listsOpen}
-              className="flex items-center gap-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-zinc-400 transition hover:text-zinc-100"
-            >
-              Le mie liste
-              <span className="text-xs" aria-hidden="true">▾</span>
-            </button>
-            {listsOpen && (
-              <ul className="absolute left-0 top-full z-40 w-44 overflow-hidden rounded-lg border border-theatre-800 bg-theatre-900 py-1 shadow-reel">
-                {lists.map((link) => (
-                  <li key={link.to}>
-                    <NavLink
-                      to={link.to}
-                      onClick={() => setListsOpen(false)}
-                      className={({ isActive }) =>
-                        `block px-4 py-2 text-sm transition ${
-                          isActive
-                            ? 'bg-theatre-800 text-projector'
-                            : 'text-zinc-300 hover:bg-theatre-800 hover:text-zinc-100'
-                        }`
-                      }
-                    >
-                      {link.label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
+          <MenuATendina etichetta="🎬 Videoteca" voci={videoteca} attivo={dentro(pathname, videoteca)} />
+          <MenuATendina etichetta="Le mie liste" voci={lists} attivo={dentro(pathname, lists)} />
+          <MenuATendina etichetta="Scopri" voci={scopri} attivo={dentro(pathname, scopri)} />
 
           {trailing.map((link) => (
             <li key={link.to}>
@@ -185,6 +168,18 @@ export default function Navbar() {
               >
                 🔎
               </button>
+              <NavLink
+                to="/guida"
+                title="Guida"
+                aria-label="Guida"
+                className={({ isActive }) =>
+                  `hidden rounded-lg px-2 py-2 text-lg transition xl:inline-block ${
+                    isActive ? 'text-projector' : 'text-zinc-400 hover:text-zinc-100'
+                  }`
+                }
+              >
+                ❓
+              </NavLink>
               <NavLink
                 to="/settings"
                 title="Impostazioni"
@@ -257,7 +252,9 @@ export default function Navbar() {
         <div id="menu-mobile" className="border-t border-theatre-800/80 xl:hidden">
           <nav aria-label="Menu principale" className="container-cine space-y-5 py-4">
             {[
-              { titolo: 'Sfoglia', voci: [...primary, ...trailing] },
+              { titolo: 'Sfoglia', voci: [...primary, ...trailing, { to: '/guida', label: '❓ Guida' }] },
+              { titolo: 'Videoteca', voci: videoteca },
+              { titolo: 'Scopri', voci: scopri },
               {
                 titolo: 'Il tuo archivio',
                 voci: [...lists, { to: '/profilo', label: 'Profilo' }],
@@ -272,7 +269,7 @@ export default function Navbar() {
                     <li key={link.to}>
                       <NavLink
                         to={link.to}
-                        end={link.to === '/'}
+                        end={link.to === '/' || link.to === '/streaming'}
                         className={({ isActive }) =>
                           // py-3: un bersaglio che si prende col pollice senza
                           // mirare, non una riga di testo da centrare.

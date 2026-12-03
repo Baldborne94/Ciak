@@ -383,6 +383,13 @@ Due guardie automatiche, oltre ai test veri e propri:
 - Per l'utente è sempre la **Videoteca** (barra in alto, menu, barra in
   basso, sopratitoli delle pagine `/streaming/…`): «Streaming» resta solo nei
   nomi del codice. Nella Sala «Riprendi a guardare» è la prima fila.
+- La **barra in alto** (`Navbar`) ha poche voci: Sala, Cerca, tre tendine
+  (`MenuATendina`: «🎬 Videoteca ▾» con tutte le pagine della videoteca,
+  «Le mie liste ▾», «Scopri ▾» con In arrivo, Da recuperare, Saghe e Premi),
+  AI e Statistiche; la Guida è il ❓ accanto alle Impostazioni. Il menu del
+  telefono ha gli stessi gruppi. Col mouse la tendina si apre passandoci
+  sopra, e il clic che segue non deve richiuderla (`puntatore`). Una pagina
+  nuova della videoteca va anche in `videoteca` di `Navbar.tsx`.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
   «🩺 Salute» dell'elenco) dice cosa non va nei file e cosa fare, invece di
   scoprirlo un film alla volta: file rotti (della cartella si leggono i primi
