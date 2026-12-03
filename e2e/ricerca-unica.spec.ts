@@ -70,3 +70,21 @@ test('dal 🔎 della barra, per chi non ha la tastiera; Esc chiude', async ({ pa
   await page.keyboard.press('Escape')
   await expect(finestra).toBeHidden()
 })
+
+test('Ctrl+K porta anche alle pagine, e prima di scrivere mostra gli ultimi titoli aperti', async ({ page }) => {
+  // Aperta una scheda, Ctrl+K la propone subito: quasi sempre si cerca ciò
+  // che si è appena guardato.
+  await page.goto('/title/movie/348')
+  await expect(page.getByRole('button', { name: 'Cerca ovunque' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await page.keyboard.press('Control+k')
+  const finestra = page.getByRole('dialog', { name: 'Cerca ovunque' })
+  await expect(finestra.getByRole('list', { name: 'Aperti di recente' }).getByRole('link')).toHaveAccessibleName(/: Apri la scheda$/)
+
+  // Una pagina si trova anche con le parole che si direbbero.
+  await page.keyboard.type('doppioni')
+  await expect(finestra.getByRole('list', { name: 'Pagine' }).getByRole('link')).toHaveAccessibleName('Salute della videoteca: Vai')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/streaming\/salute$/)
+})

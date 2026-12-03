@@ -379,7 +379,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   libretto (il disco scelto di un cofanetto), la custodia si richiude e si gira. La testata della
   Cineteca sta su una riga a 1280 pixel (lo controlla un E2E): un pulsante
   nuovo ci entra solo come icona sotto i 1536. In testa c'è «🏠» per tornare
-  alla Sala: la Cineteca copre il menu.
+  alla Sala: la Cineteca copre il menu. Sul telefono la testata è una riga
+  (🏠, ricerca, 🗺️, 🧑‍💼, «Filtri»): scaffali per, scheda, «Vai al reparto» e
+  le viste stanno nell'involucro di «Filtri» (`strumenti`, `sm:contents` da
+  sm in su); erano quattro righe, un terzo dello schermo.
 - Per l'utente è sempre la **Videoteca** (barra in alto, menu, barra in
   basso, sopratitoli delle pagine `/streaming/…`): «Streaming» resta solo nei
   nomi del codice. Nella Sala «Riprendi a guardare» è la prima fila.
@@ -516,14 +519,23 @@ Due guardie automatiche, oltre ai test veri e propri:
   `EVENTO_CERCA_OVUNQUE`). Videoteca (dalla copia dell'ultima lettura) e
   archivio si cercano senza rete mentre si scrive; il catalogo dopo una
   pausa. Ogni risultato porta alla cosa da fare: un film della videoteca
-  parte, una serie si prende dalla cineteca, il resto apre la scheda.
+  parte, una serie si prende dalla cineteca, il resto apre la scheda. Trova
+  anche le **pagine** (`PAGINE`, `nellePagine`: per nome e per le parole che
+  si direbbero, «doppioni» → Salute, «oscar» → Premi; una pagina nuova va
+  aggiunta lì), e prima di scrivere mostra gli **aperti di recente**
+  (`apertiDiRecente.ts`, `ciak:aperti-di-recente`, gli ultimi sei titoli di
+  cui si è aperta la scheda, da `useRicordaAperto`).
 - La **scheda di un titolo** ha la **modalità senza spoiler** (`senzaSpoiler.ts`,
   `EpisodioRiga`, «🙈 Senza spoiler», ricordata in `ciak:senza-spoiler`,
   accesa di partenza): degli episodi non visti niente trama e fotogramma
   sfocato, finché non li si scopre uno per uno. La testata prende i colori
   della locandina (`coloriLocandina.ts`, `useColoriLocandina`,
   `TestataLocandina`), scuriti finché il testo resta leggibile; se l'immagine
-  non si lascia leggere resta l'aspetto di sempre.
+  non si lascia leggere resta l'aspetto di sempre. Sotto la testata «Vai a»
+  (`IndiceScheda`: pulsanti con `scrollIntoView`, non àncore, che
+  `ScrollManager` riporterebbe in cima); di una serie gli episodi vengono
+  subito dopo «Dove guardarlo», poi trailer (`TrailerTitolo`, largo al più
+  `max-w-3xl`), cast e scheda tecnica.
 - Le **Statistiche** raccontano anche il tempo (`statsTempo.ts`,
   `StatsNelTempo`): i giorni di fila, rispetto all'anno prima alla stessa
   data, le scoperte (registi mai visti prima) e i generi di ultimo periodo

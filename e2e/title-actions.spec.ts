@@ -209,3 +209,33 @@ test('togliere il voto non toglie lo stato', async ({ page }) => {
   expect(db.tables.user_titles[0].status).toBe('watched')
   await expect(page.getByRole('button', { name: '✓ Visto' })).toBeVisible()
 })
+
+test('la scheda ha «Vai a» per le sezioni; di una serie gli episodi vengono subito, e il trailer non prende tutto lo schermo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockTmdb(page, {
+    detailOf: () => movieDetail(126308, 'Shōgun', {
+      name: 'Shōgun',
+      seasons: [{ id: 1, season_number: 1, episode_count: 10, name: 'Stagione 1', poster_path: null, air_date: '2024-02-27' }],
+      videos: { results: [{ key: 'aaaaaaaaaaa', site: 'YouTube', type: 'Trailer', official: true }] },
+    }),
+  })
+  await mockSupabase(page)
+  await page.goto('/title/tv/126308')
+
+  // Gli episodi stavano sotto trailer e scheda tecnica: ora vengono prima.
+  await expect(page.getByRole('heading', { name: /Stagioni ed episodi/ })).toBeVisible()
+  const titoli = await page.getByRole('heading', { level: 2 }).allTextContents()
+  const dove = (testo: string) => titoli.findIndex((t) => t.includes(testo))
+  await expect(page.getByRole('heading', { name: /Trailer/ })).toBeVisible()
+  expect(dove('Stagioni')).toBeGreaterThan(-1)
+  expect(dove('Stagioni')).toBeLessThan(dove('Trailer'))
+
+  // A tutta pagina il trailer era alto quasi uno schermo.
+  const trailer = (await page.getByRole('img', { name: 'Trailer' }).boundingBox())!
+  expect(trailer.width).toBeLessThanOrEqual(768)
+
+  const indice = page.getByRole('navigation', { name: 'Vai a' })
+  await indice.getByRole('button', { name: '📋 Scheda tecnica' }).click()
+  await expect(page.getByRole('heading', { name: /Scheda tecnica/ })).toBeInViewport()
+  await expect(page).toHaveURL(/\/title\/tv\/126308$/)
+})

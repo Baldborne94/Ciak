@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nelCatalogo, nellaVideoteca, nellArchivio, PER_GRUPPO, punteggio } from './ricercaUnica'
+import { nelCatalogo, nellaVideoteca, nellArchivio, nellePagine, PAGINE_MOSTRATE, PER_GRUPPO, punteggio } from './ricercaUnica'
 import type { VoceStreaming } from './streaming'
 import type { MediaItem, UserTitle } from './types'
 
@@ -80,5 +80,31 @@ describe('nelCatalogo', () => {
   it('senza ciò che è già trovato sopra', () => {
     const m = (id: number, title: string): MediaItem => ({ id, mediaType: 'movie', title, originalTitle: null, overview: '', posterPath: null, backdropPath: null, releaseDate: '1979-05-25', voteAverage: 0, genreIds: [], originalLanguage: null })
     expect(nelCatalogo([m(348, 'Alien'), m(679, 'Aliens')], new Set(['movie-348'])).map((r) => [r.titolo, r.sotto, r.href])).toEqual([['Aliens', 'Film · 1979', '/title/movie/679']])
+  })
+})
+
+describe('nellePagine', () => {
+  const titoli = (q: string) => nellePagine(q).map((r) => r.titolo)
+
+  it('trova una pagina per nome, e porta lì', () => {
+    const [valigia] = nellePagine('valigia')
+    expect(valigia).toMatchObject({ titolo: 'Prepara la valigia', href: '/streaming/valigia', icona: '🧳' })
+    expect(titoli('statistiche')).toEqual(['Statistiche'])
+  })
+
+  it('e per le parole che si direbbero: «doppioni» è la Salute, «oscar» i Premi', () => {
+    expect(titoli('doppioni')).toEqual(['Salute della videoteca'])
+    expect(titoli('oscar')).toEqual(['Premi'])
+    expect(titoli('jellyfin')).toEqual(['Impostazioni'])
+  })
+
+  it('il nome conta più delle parole, e non si trovano pagine dentro altre parole', () => {
+    expect(titoli('sala')[0]).toBe('Sala')
+    expect(titoli('alien')).toEqual([])
+    expect(titoli('s')).toEqual([])
+  })
+
+  it('al più PAGINE_MOSTRATE', () => {
+    expect(nellePagine('il').length).toBeLessThanOrEqual(PAGINE_MOSTRATE)
   })
 })

@@ -1,5 +1,6 @@
 import { POCHI_VOTI } from '../lib/votiFreschi'
 import { useEffect, useMemo, useState } from 'react'
+import { useRicordaAperto } from '../lib/useRicordaAperto'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, Loader } from '../components/States'
 import MediaGrid from '../components/MediaGrid'
@@ -15,6 +16,8 @@ import DoveGuardarlo from '../components/DoveGuardarlo'
 import RecensioniUtenti from '../components/RecensioniUtenti'
 import ListeUtenti from '../components/ListeUtenti'
 import PremiVinti from '../components/PremiVinti'
+import TrailerTitolo from '../components/TrailerTitolo'
+import IndiceScheda from '../components/IndiceScheda'
 import {
   backdropUrl,
   displayTitle,
@@ -25,14 +28,6 @@ import {
   profileUrl,
 } from '../lib/tmdb'
 import { useAuth } from '../lib/auth'
-import { useToast } from '../lib/toastCtx'
-import { logFailure } from '../lib/logFailure'
-import { parseYoutubeKey } from '../lib/youtubeKey'
-import {
-  clearCustomTrailer,
-  getCustomTrailer,
-  setCustomTrailer as setCustomTrailerDb,
-} from '../lib/customTrailers'
 import type { MediaDetail, TmdbType } from '../lib/types'
 
 const LANG_NAMES: Record<string, string> = {
@@ -57,40 +52,18 @@ function formatMoney(n: number): string {
 export default function TitleDetail() {
   const { mediaType, id } = useParams<{ mediaType: TmdbType; id: string }>()
   const { user } = useAuth()
-  const { showToast } = useToast()
   const videoteca = useVideoteca()
   const [detail, setDetail] = useState<MediaDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [showTrailer, setShowTrailer] = useState(false)
-  // Trailer scelto dall'utente: vince su quello di TMDB, che a volte è sbagliato
-  // (i video del catalogo sono contributi aperti) o manca del tutto.
-  const [customTrailer, setCustomTrailer] = useState<string | null>(null)
-  const [editingTrailer, setEditingTrailer] = useState(false)
-  const [trailerInput, setTrailerInput] = useState('')
-  const [savingTrailer, setSavingTrailer] = useState(false)
   // Sort for the "Se ti è piaciuto, guarda anche" list.
   const [recSort, setRecSort] = useState<'default' | 'date_desc' | 'date_asc' | 'rating_desc'>('default')
 
-  // Reset per-title UI state when navigating to a different title. showTrailer
-  // compreso: senza, passando da una scheda col trailer aperto a un'altra la
-  // nuova partiva col riquadro già aperto.
+  // Reset per-title UI state when navigating to a different title (il
+  // trailer riparte da sé: TrailerTitolo ha per chiave il titolo).
   useEffect(() => {
     setRecSort('default')
-    setShowTrailer(false)
-    setEditingTrailer(false)
-    setCustomTrailer(null)
   }, [mediaType, id])
-
-  // Il trailer scelto dall'utente per questo titolo, se ce n'è uno.
-  useEffect(() => {
-    if (!user || !mediaType || !id) return
-    let annullata = false
-    getCustomTrailer(user.id, Number(id), mediaType)
-      .then((k) => { if (!annullata) setCustomTrailer(k) })
-      .catch(logFailure('trailer personalizzato non caricato'))
-    return () => { annullata = true }
-  }, [user, mediaType, id])
 
   // Recommendations sorted by the chosen order ('default' keeps our relevance rank).
   const sortedRecs = useMemo(() => {
@@ -121,47 +94,13 @@ export default function TitleDetail() {
       .finally(() => { if (!annullata) setLoading(false) })
     return () => { annullata = true }
   }, [mediaType, id])
+  useRicordaAperto(detail)
 
-
-  async function salvaTrailer() {
-    if (!user || !mediaType || !id) return
-    const key = parseYoutubeKey(trailerInput)
-    if (!key) {
-      showToast('Non riconosco questo link YouTube. Incolla l\'indirizzo del video.', 'error')
-      return
-    }
-    setSavingTrailer(true)
-    try {
-      await setCustomTrailerDb(user.id, Number(id), mediaType, key)
-      setCustomTrailer(key)
-      setEditingTrailer(false)
-      setTrailerInput('')
-      setShowTrailer(false)
-      showToast('Trailer aggiornato.', 'success')
-    } catch (e) {
-      showToast(`Non sono riuscito a salvarlo: ${(e as Error).message}`, 'error')
-    } finally {
-      setSavingTrailer(false)
-    }
-  }
-
-  async function ripristinaTrailer() {
-    if (!user || !mediaType || !id) return
-    try {
-      await clearCustomTrailer(user.id, Number(id), mediaType)
-      setCustomTrailer(null)
-      setShowTrailer(false)
-    } catch (e) {
-      showToast(`Non sono riuscito a ripristinarlo: ${(e as Error).message}`, 'error')
-    }
-  }
 
   if (loading) return <Loader label="Carico la scheda…" />
   if (error) return <ErrorState title="Scheda non disponibile" message={error} />
   if (!detail) return null
 
-  // Il tuo trailer vince su quello di TMDB.
-  const trailerKey = customTrailer ?? detail.trailerKey
   const backdrop = backdropUrl(detail.backdropPath)
   const poster = posterUrl(detail.posterPath, 'w500')
   const year = detail.releaseDate ? detail.releaseDate.slice(0, 4) : '—'
@@ -309,114 +248,86 @@ export default function TitleDetail() {
         </div>
       </TestataLocandina>
 
+      <IndiceScheda
+        voci={[
+          ...(detail.mediaType === 'tv' && detail.seasons.length > 0 ? [{ id: 'episodi', label: '📺 Episodi' }] : []),
+          ...(detail.trailerKey || user ? [{ id: 'trailer', label: '🎬 Trailer' }] : []),
+          ...(detail.cast.length > 0 ? [{ id: 'cast', label: '🎭 Cast' }] : []),
+          { id: 'scheda-tecnica', label: '📋 Scheda tecnica' },
+          ...(detail.recommendations.length > 0 ? [{ id: 'consigliati', label: '🍿 Simili' }] : []),
+        ]}
+      />
+
       {/* Dove guardarlo, in Italia e all'estero: la chiave riparte dall'Italia
           passando a un altro titolo. */}
       <DoveGuardarlo key={`${detail.mediaType}-${detail.id}`} paesi={detail.watchProvidersByCountry} titolo={detail.title} />
 
+      {/* Stagioni ed episodi, per una serie la cosa che si cerca di più: stavano
+          sotto trailer e scheda tecnica, a due schermate dalla testata. */}
+      {detail.mediaType === 'tv' && detail.seasons.length > 0 && (
+        <SeasonsSection
+          tvId={detail.id}
+          seasons={detail.seasons}
+          videoteca={videoteca}
+          series={{
+            tmdbId: detail.id,
+            title: displayTitle(detail),
+            posterPath: detail.posterPath,
+            genreIds: detail.genreIds,
+          }}
+        />
+      )}
+
       {/* Trailer — quello scelto da te vince su quello di TMDB. La sezione
           compare anche se TMDB non ne ha nessuno: così puoi metterlo tu. */}
-      {(trailerKey || user) && (
-        <section>
-          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-2xl tracking-wide text-zinc-100">
-              🎬 Trailer
-              {customTrailer && (
-                <span className="ml-2 align-middle text-xs font-normal text-projector">
-                  scelto da te
-                </span>
-              )}
-            </h2>
-            <div className="flex flex-wrap items-center gap-3 text-xs">
-              <a
-                href={`https://www.youtube.com/results?search_query=${encodeURIComponent(`${detail.title} trailer italiano`)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-zinc-500 hover:text-projector"
-              >
-                Cercalo su YouTube →
-              </a>
-              {user && (
-                <button
-                  onClick={() => {
-                    setTrailerInput('')
-                    setEditingTrailer((v) => !v)
-                  }}
-                  className="text-zinc-500 hover:text-projector"
-                >
-                  {trailerKey ? '✏️ Non è quello giusto?' : '➕ Aggiungi il trailer'}
-                </button>
-              )}
-              {customTrailer && (
-                <button onClick={ripristinaTrailer} className="text-zinc-500 hover:text-projector">
-                  ↩️ Usa quello di TMDB
-                </button>
-              )}
-            </div>
-          </div>
+      {(detail.trailerKey || user) && (
+        <TrailerTitolo key={`${detail.mediaType}-${detail.id}`} tmdbId={detail.id} mediaType={detail.mediaType} titolo={detail.title} trailerTmdb={detail.trailerKey} />
+      )}
 
-          {editingTrailer && (
-            <div className="mb-4 rounded-xl border border-theatre-700 bg-theatre-900/60 p-4">
-              <label htmlFor="trailer-url" className="text-xs uppercase tracking-wider text-zinc-500">
-                Link del video YouTube
-              </label>
-              <div className="mt-1 flex flex-wrap gap-2">
-                <input
-                  id="trailer-url"
-                  value={trailerInput}
-                  onChange={(e) => setTrailerInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && salvaTrailer()}
-                  placeholder="https://www.youtube.com/watch?v=…"
-                  className="input-cine flex-1"
-                />
-                <button onClick={salvaTrailer} disabled={savingTrailer} className="btn-primary">
-                  {savingTrailer ? 'Salvo…' : 'Salva'}
-                </button>
-                <button onClick={() => setEditingTrailer(false)} className="btn-ghost">
-                  Annulla
-                </button>
-              </div>
-              <p className="mt-2 text-xs text-zinc-600">
-                Vale solo per te, e sostituisce il video che arriva da TMDB.
-              </p>
-            </div>
-          )}
-          {!trailerKey ? (
-            <p className="text-sm text-zinc-500">
-              Nessun trailer disponibile per questo titolo. Se lo trovi su YouTube, puoi
-              aggiungerlo qui sopra.
-            </p>
-          ) : showTrailer ? (
-            <div className="aspect-video w-full overflow-hidden rounded-xl border border-theatre-800">
-              <iframe
-                src={`https://www.youtube.com/embed/${trailerKey}?autoplay=1`}
-                title="Trailer"
-                className="h-full w-full"
-                allow="autoplay; encrypted-media; fullscreen"
-                allowFullScreen
-              />
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowTrailer(true)}
-              className="group relative block aspect-video w-full overflow-hidden rounded-xl border border-theatre-800"
-            >
-              <img
-                src={`https://img.youtube.com/vi/${trailerKey}/hqdefault.jpg`}
-                alt="Trailer"
-                className="h-full w-full object-cover opacity-70 transition group-hover:opacity-90"
-              />
-              <span className="absolute inset-0 flex items-center justify-center">
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-curtain/90 text-2xl text-white shadow-reel transition group-hover:scale-110">
-                  ▶
-                </span>
-              </span>
-            </button>
-          )}
+      {/* Cast */}
+      {detail.cast.length > 0 && (
+        <section id="cast" className="scroll-mt-20">
+          <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">
+            🎭 Cast principale
+          </h2>
+          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6">
+            {detail.cast.map((member) => {
+              const photo = profileUrl(member.profilePath)
+              return (
+                <Link
+                  to={`/person/${member.id}`}
+                  key={member.id}
+                  className="group text-center"
+                >
+                  <div className="aspect-square overflow-hidden rounded-full border border-theatre-700 bg-theatre-800 transition group-hover:border-projector/50">
+                    {photo ? (
+                      <img
+                        src={photo}
+                        alt={member.name}
+                        loading="lazy"
+                        className="h-full w-full object-cover transition group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-2xl opacity-30">
+                        👤
+                      </div>
+                    )}
+                  </div>
+                  <p className="mt-2 line-clamp-1 text-sm font-medium text-zinc-200 group-hover:text-projector">
+                    {member.name}
+                  </p>
+                  <p className="line-clamp-1 text-xs text-zinc-500">
+                    {member.character}
+                  </p>
+                </Link>
+              )
+            })}
+          </div>
         </section>
       )}
 
       {/* Technical details */}
-      <section>
+      <section id="scheda-tecnica" className="scroll-mt-20">
         <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">
           📋 Scheda tecnica
         </h2>
@@ -489,66 +400,9 @@ export default function TitleDetail() {
         )}
       </section>
 
-      {/* Seasons & episodes (TV only) */}
-      {detail.mediaType === 'tv' && detail.seasons.length > 0 && (
-        <SeasonsSection
-          tvId={detail.id}
-          seasons={detail.seasons}
-          videoteca={videoteca}
-          series={{
-            tmdbId: detail.id,
-            title: displayTitle(detail),
-            posterPath: detail.posterPath,
-            genreIds: detail.genreIds,
-          }}
-        />
-      )}
-
-      {/* Cast */}
-      {detail.cast.length > 0 && (
-        <section>
-          <h2 className="mb-4 font-display text-2xl tracking-wide text-zinc-100">
-            🎭 Cast principale
-          </h2>
-          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6">
-            {detail.cast.map((member) => {
-              const photo = profileUrl(member.profilePath)
-              return (
-                <Link
-                  to={`/person/${member.id}`}
-                  key={member.id}
-                  className="group text-center"
-                >
-                  <div className="aspect-square overflow-hidden rounded-full border border-theatre-700 bg-theatre-800 transition group-hover:border-projector/50">
-                    {photo ? (
-                      <img
-                        src={photo}
-                        alt={member.name}
-                        loading="lazy"
-                        className="h-full w-full object-cover transition group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-2xl opacity-30">
-                        👤
-                      </div>
-                    )}
-                  </div>
-                  <p className="mt-2 line-clamp-1 text-sm font-medium text-zinc-200 group-hover:text-projector">
-                    {member.name}
-                  </p>
-                  <p className="line-clamp-1 text-xs text-zinc-500">
-                    {member.character}
-                  </p>
-                </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
       {/* Recommendations */}
       {detail.recommendations.length > 0 && (
-        <section>
+        <section id="consigliati" className="scroll-mt-20">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-2xl tracking-wide text-zinc-100">
               🍿 Se ti è piaciuto, guarda anche
