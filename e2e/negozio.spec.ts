@@ -833,6 +833,23 @@ test.describe('sul tablet', () => {
 test.describe('sul telefono', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
+  test('la testata sta su una riga: ricerca, pianta e commesso fuori, il resto in «Filtri»', async ({ page }) => {
+    // Erano quattro righe, un terzo dello schermo, e la sala restava piccola.
+    await entra(page)
+    const testata = page.locator('header', { has: page.getByRole('searchbox', { name: 'Cerca nella cineteca' }) })
+    await expect(page.getByRole('button', { name: 'Pianta' })).toBeVisible()
+    await expect(page.getByRole('tablist', { name: 'Scaffali per' })).toBeHidden()
+    expect((await testata.boundingBox())!.height).toBeLessThan(70)
+
+    await page.getByRole('button', { name: 'Filtri' }).click()
+    await page.getByRole('tablist', { name: 'Scaffali per' }).getByRole('tab', { name: 'Anno' }).click()
+    await expect(page.getByRole('combobox', { name: 'Vai al reparto' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Vista della videoteca' })).toBeVisible()
+    // Il pulsante dice che un filtro è cambiato, anche a tendina chiusa.
+    await page.getByRole('button', { name: /^Filtri/ }).click()
+    await expect(page.getByRole('button', { name: 'Filtri (1)' })).toBeVisible()
+  })
+
   test('il suggerimento non copre la levetta né le frecce, e la pagina non scorre di lato', async ({ page }) => {
     await entra(page)
     const suggerimento = page.getByText(/Trascina per guardarti intorno · la levetta per camminare · tocca una custodia/)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Children, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { MediaItem } from '../lib/types'
 import MediaCard from './MediaCard'
 
@@ -86,11 +86,15 @@ export function MediaRow({ items }: { items: MediaItem[] }) {
 }
 
 // Generic horizontal row — wrap each child at the standard card width.
-export function ScrollRow({ children }: { children: ReactNode[] }) {
+// `Children.toArray` appiattisce i gruppi: «Riprendi a guardare» passa i film
+// a metà e poi le serie, e con un semplice `map` ogni gruppo finiva intero in
+// una casella sola (sul tablet, due colonne invece di una fila). Conserva
+// anche le chiavi delle card.
+export function ScrollRow({ children }: { children: ReactNode }) {
   return (
     <Carousel>
-      {children.map((child, i) => (
-        <div key={i} className={CARD}>
+      {Children.toArray(children).map((child, i) => (
+        <div key={(child as { key?: string | null }).key ?? i} className={CARD}>
           {child}
         </div>
       ))}

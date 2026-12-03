@@ -16,6 +16,8 @@ export interface Risultato {
   titolo: string
   sotto: string
   poster: string | null
+  // Al posto della locandina, per le pagine.
+  icona?: string
   azione: string
   href: string
 }
@@ -94,4 +96,62 @@ export function nelCatalogo(risultati: MediaItem[], giaTrovati: Set<string>): Ri
       azione: 'Apri la scheda',
       href: `/title/${m.mediaType}/${m.id}`,
     }))
+}
+
+// ── Le pagine ───────────────────────────────────────────────────────────────
+// Ctrl+K porta anche alle pagine: «valigia», «statistiche», «impostazioni».
+// Con le parole che si direbbero per cercarle («doppioni» per la Salute,
+// «oscar» per i Premi): chi cerca una pagina non ne sa sempre il nome.
+
+export interface Pagina {
+  titolo: string
+  icona: string
+  href: string
+  parole: string[]
+}
+
+export const PAGINE: Pagina[] = [
+  { titolo: 'Sala', icona: '🏠', href: '/', parole: ['home', 'inizio', 'riprendi'] },
+  { titolo: 'Cerca nel catalogo', icona: '🔍', href: '/search', parole: ['esplora', 'generi', 'persone', 'studi'] },
+  { titolo: 'Videoteca', icona: '🎬', href: '/streaming', parole: ['film', 'elenco', 'streaming', 'guarda'] },
+  { titolo: 'Cineteca', icona: '🎞️', href: '/streaming/cineteca', parole: ['negozio', 'scaffali', 'commesso', 'custodie'] },
+  { titolo: 'Salute della videoteca', icona: '🩺', href: '/streaming/salute', parole: ['file rotti', 'doppioni', 'spazio', 'sottotitoli', 'episodi mancanti'] },
+  { titolo: 'Prepara la valigia', icona: '🧳', href: '/streaming/valigia', parole: ['viaggio', 'offline', 'senza rete', 'scarica'] },
+  { titolo: 'Cerca nei dialoghi', icona: '💬', href: '/streaming/dialoghi', parole: ['battute', 'frasi', 'citazioni'] },
+  { titolo: 'Il tuo anno in videoteca', icona: '📅', href: '/streaming/anno', parole: ['riepilogo', 'wrapped'] },
+  { titolo: 'Il tuo anno', icona: '📅', href: '/anno', parole: ['riepilogo', 'wrapped'] },
+  { titolo: 'Statistiche', icona: '📊', href: '/statistiche', parole: ['numeri', 'grafici', 'registi', 'attori'] },
+  { titolo: 'Visti e diario', icona: '📖', href: '/diario', parole: ['diario', 'visti', 'cronologia'] },
+  { titolo: 'Da vedere', icona: '🎟️', href: '/lists/watchlist', parole: ['watchlist', 'lista'] },
+  { titolo: 'In corso', icona: '📺', href: '/lists/in-progress', parole: ['serie', 'lista'] },
+  { titolo: 'Abbandonati', icona: '🗑️', href: '/lists/abandoned', parole: ['lista'] },
+  { titolo: 'Preferiti', icona: '❤️', href: '/favorites', parole: ['cuore', 'amati'] },
+  { titolo: 'Liste personali', icona: '📋', href: '/liste', parole: ['raccolte', 'liste'] },
+  { titolo: 'Profilo', icona: '👤', href: '/profilo', parole: ['nickname', 'avatar', 'profilo cinefilo'] },
+  { titolo: 'Impostazioni', icona: '⚙️', href: '/settings', parole: ['opzioni', 'notifiche', 'profilo bambini', 'sensibilita mouse', 'backup', 'server di casa', 'jellyfin'] },
+  { titolo: 'Guida', icona: '❓', href: '/guida', parole: ['aiuto', 'come si usa'] },
+  { titolo: 'In arrivo', icona: '🗓️', href: '/in-arrivo', parole: ['uscite', 'prossimamente'] },
+  { titolo: 'Da recuperare', icona: '🏆', href: '/da-recuperare', parole: ['classici', 'classifica'] },
+  { titolo: 'Saghe', icona: '📚', href: '/saghe', parole: ['collezioni', 'cofanetti'] },
+  { titolo: 'Premi', icona: '🏅', href: '/premi', parole: ['oscar', 'palma', 'leone', 'festival'] },
+  { titolo: 'AI: stasera cosa guardo', icona: '✨', href: '/ai', parole: ['stasera', 'consigli', 'intelligenza artificiale'] },
+]
+
+export const PAGINE_MOSTRATE = 4
+
+// Il nome della pagina vale più delle sue parole: «sala» trova la Sala prima
+// di «Salute». Le parole contano solo dall'inizio di una parola, perché
+// «re» dentro «registi» non è una ricerca di pagine.
+export function nellePagine(domanda: string): Risultato[] {
+  const q = normalizzaTitolo(domanda)
+  if (q.length < 2) return []
+  return PAGINE.map((p) => {
+    const nome = punteggio(p.titolo, domanda) * 2
+    const parole = p.parole.some((w) => normalizzaTitolo(w).split(' ').some((x) => x.startsWith(q)) || normalizzaTitolo(w).startsWith(q)) ? 1 : 0
+    return { p, voto: Math.max(nome, parole) }
+  })
+    .filter((r) => r.voto > 0)
+    .sort((a, b) => b.voto - a.voto)
+    .slice(0, PAGINE_MOSTRATE)
+    .map(({ p }) => ({ chiave: `pagina-${p.href}`, titolo: p.titolo, sotto: 'Pagina di Ciak', poster: null, icona: p.icona, azione: 'Vai', href: p.href }))
 }

@@ -71,6 +71,10 @@ export default function NegozioPage() {
   // ciò che risponde alla ricerca, che riaprendo il negozio riparte vuota.
   const [scheda, setScheda] = usePersistedState<string | null>('ciak:negozio-scheda', null)
   const [cerca, setCerca] = useState(ritorno?.cerca ?? '')
+  // Sul telefono la testata era quattro righe (un terzo dello schermo): in
+  // fila restano 🏠, la ricerca, pianta e commesso; il resto sta in «Filtri».
+  const [strumenti, setStrumenti] = useState(false)
+  const filtriAttivi = (reparto !== 'genere' ? 1 : 0) + (scheda ? 1 : 0)
 
   // Le saghe fatte a mano (le «Mie liste» segnate come saga), che diventano
   // cofanetti come quelle di TMDB.
@@ -303,7 +307,10 @@ export default function NegozioPage() {
           <span aria-hidden="true">🏠</span>
           <span className="hidden 2xl:inline"> Sala</span>
         </Link>
-        <h1 className="mr-2 font-display text-2xl tracking-wide text-projector">Cineteca</h1>
+        <h1 className="sr-only mr-2 font-display text-2xl tracking-wide text-projector sm:not-sr-only">Cineteca</h1>
+        {/* Da sm in su l'involucro sparisce (`sm:contents`) e tutto sta in fila
+            come prima; sul telefono va in fondo, sotto la riga, quando si apre. */}
+        <div id="strumenti-cineteca" className={`${strumenti ? 'flex' : 'hidden'} order-last w-full flex-wrap items-center gap-2 sm:contents`}>
         <div role="tablist" aria-label="Scaffali per" className="flex flex-wrap gap-1">
           {REPARTI.map((r) => (
             <button
@@ -333,14 +340,16 @@ export default function NegozioPage() {
             ))}
           </select>
         )}
+        </div>
         <input
           type="search"
           aria-label="Cerca nella cineteca"
           placeholder="Titolo, regista, attore…"
           value={cerca}
           onChange={(e) => setCerca(e.target.value)}
-          className="w-36 rounded-lg border border-theatre-700 2xl:w-56 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
+          className="min-w-0 flex-1 rounded-lg border border-theatre-700 sm:w-36 sm:flex-none 2xl:w-56 bg-theatre-900 px-2 py-1.5 text-sm text-zinc-200 placeholder:text-zinc-500"
         />
+        <div className={`${strumenti ? 'flex' : 'hidden'} order-last w-full sm:contents`}>
         <select
           aria-label="Vai al reparto"
           value=""
@@ -363,6 +372,7 @@ export default function NegozioPage() {
             </optgroup>
           ))}
         </select>
+        </div>
         {/* Stretto: in una riga sola con tutto il resto, la sala resta più alta. */}
         <button type="button" onClick={apriMappa} aria-label="Pianta" title="La cineteca vista dall’alto" className="rounded-lg px-2 py-1.5 text-sm tocco:px-3 tocco:py-2 text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
           🗺️<span className="hidden 2xl:inline"> Pianta</span>
@@ -370,10 +380,17 @@ export default function NegozioPage() {
         <button type="button" onClick={() => setCommesso(true)} aria-label="Il commesso" title="Stasera cosa guardo? Te lo dice il commesso" className="rounded-lg px-2 py-1.5 text-sm tocco:px-3 tocco:py-2 text-zinc-300 transition hover:bg-theatre-800 hover:text-projector">
           🧑‍💼<span className="hidden 2xl:inline"> Il commesso</span>
         </button>
-        <div className="ml-auto flex items-center gap-2">
-          {riapri}
-          {uscita}
-        </div>
+        <button
+          type="button"
+          aria-expanded={strumenti}
+          aria-controls="strumenti-cineteca"
+          onClick={() => setStrumenti((a) => !a)}
+          className={`rounded-lg border px-3 py-1.5 text-sm transition sm:hidden ${filtriAttivi > 0 ? 'border-projector/60 text-projector' : 'border-theatre-700 text-zinc-300'}`}
+        >
+          Filtri{filtriAttivi > 0 ? ` (${filtriAttivi})` : ''}
+        </button>
+        {riapri && <div className="flex items-center">{riapri}</div>}
+        <div className={`${strumenti ? 'flex' : 'hidden'} order-last items-center gap-2 sm:ml-auto sm:flex`}>{uscita}</div>
       </header>
       {(elenco.copiaDel !== null || elenco.errore) && (
         // Un elenco vecchio senza dirlo farebbe cercare un film appena caricato.

@@ -7,7 +7,8 @@ import { listAll } from '../lib/userTitles'
 import { chiaveVideotecaArchivio, leggiCopia } from '../lib/offlineCache'
 import { searchMulti, posterUrl } from '../lib/tmdb'
 import { logFailure } from '../lib/logFailure'
-import { EVENTO_CERCA_OVUNQUE, nelCatalogo, nellaVideoteca, nellArchivio, type Risultato } from '../lib/ricercaUnica'
+import { EVENTO_CERCA_OVUNQUE, nelCatalogo, nellaVideoteca, nellArchivio, nellePagine, type Risultato } from '../lib/ricercaUnica'
+import { comeRisultati, leggiAperti } from '../lib/apertiDiRecente'
 import type { VoceStreaming } from '../lib/streaming'
 import type { MediaItem, UserTitle } from '../lib/types'
 
@@ -73,18 +74,23 @@ function Finestra({ userId, onChiudi }: { userId: string; onChiudi: () => void }
     }
   }, [q])
 
+  // Prima di scrivere, gli ultimi titoli aperti: quasi sempre è lì che si va.
+  const aperti = useMemo(() => comeRisultati(leggiAperti()), [])
+
   const gruppi = useMemo(() => {
-    if (q.length < 2) return []
+    if (q.length < 2) return aperti.length > 0 ? [{ nome: 'Aperti di recente', risultati: aperti }] : []
+    const pagine = nellePagine(q)
     const inVideoteca = nellaVideoteca(videoteca, q)
     const inArchivio = nellArchivio(archivio, q).filter((r) => !inVideoteca.some((v) => v.chiave === r.chiave))
     const gia = new Set([...inVideoteca, ...inArchivio].map((r) => r.chiave))
     const inCatalogo = catalogo.per === q ? nelCatalogo(catalogo.risultati, gia) : []
     return [
+      { nome: 'Pagine', risultati: pagine },
       { nome: 'Nella videoteca', risultati: inVideoteca },
       { nome: 'Nel tuo archivio', risultati: inArchivio },
       { nome: 'Nel catalogo', risultati: inCatalogo },
     ].filter((g) => g.risultati.length > 0)
-  }, [q, videoteca, archivio, catalogo])
+  }, [q, videoteca, archivio, catalogo, aperti])
 
   // Le frecce passano dal campo ai risultati e fra i risultati.
   const scorri = (e: ReactKeyboardEvent) => {
@@ -108,7 +114,7 @@ function Finestra({ userId, onChiudi }: { userId: string; onChiudi: () => void }
           value={domanda}
           onChange={(e) => setDomanda(e.target.value)}
           aria-label="Cerca un titolo nella videoteca, nell’archivio e nel catalogo"
-          placeholder="Un film, una serie…"
+          placeholder="Un film, una serie, una pagina…"
           className="input-cine w-full"
         />
         {q.length >= 2 && gruppi.length === 0 && (
@@ -144,7 +150,13 @@ function Voce({ r }: { r: Risultato }) {
       aria-label={`${r.titolo}: ${r.azione}`}
       className="flex items-center gap-3 rounded-lg p-1.5 transition hover:bg-white/5 focus:bg-white/10 focus:outline-none"
     >
-      <span className="h-12 w-8 shrink-0 overflow-hidden rounded bg-theatre-800">{poster && <img src={poster} alt="" className="h-full w-full object-cover" />}</span>
+      {r.icona ? (
+        <span aria-hidden="true" className="flex h-12 w-8 shrink-0 items-center justify-center text-xl">
+          {r.icona}
+        </span>
+      ) : (
+        <span className="h-12 w-8 shrink-0 overflow-hidden rounded bg-theatre-800">{poster && <img src={poster} alt="" className="h-full w-full object-cover" />}</span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-zinc-100">{r.titolo}</span>
         <span className="block truncate text-xs text-zinc-400">{r.sotto}</span>
