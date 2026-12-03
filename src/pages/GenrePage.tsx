@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
-import { useParams, Link, useLocation, useNavigationType } from 'react-router-dom'
+import { useParams, useLocation, useNavigationType } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import MediaGrid from '../components/MediaGrid'
 import { EmptyState, ErrorState } from '../components/States'
@@ -255,9 +255,6 @@ export default function GenrePage() {
         </>
       )}
 
-      <Link to="/search" className="mt-8 inline-block text-sm text-projector/80 hover:text-projector">
-        ← Torna alla ricerca
-      </Link>
     </div>
   )
 }

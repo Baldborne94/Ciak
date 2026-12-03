@@ -13,7 +13,7 @@ const primary = [
   // Lo streaming dei film della videoteca ha una voce sua, non dentro «Le mie
   // liste». Solo se il collegamento è configurato: senza Client ID sparisce.
   // Sempre: anche senza cartella collegata ci sono i film aperti dal dispositivo.
-  { to: '/streaming', label: '🎬 Streaming' },
+  { to: '/streaming', label: '🎬 Videoteca' },
 ]
 
 // Personal lists grouped under a dropdown. "Visti" e "Diario" ora sono una sola

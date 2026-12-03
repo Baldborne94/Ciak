@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import MediaGrid from '../components/MediaGrid'
 import { EmptyState, ErrorState, Loader } from '../components/States'
 import { getPersonDetail, profileUrl } from '../lib/tmdb'
@@ -201,12 +201,6 @@ export default function PersonPage() {
         </section>
       )}
 
-      <Link
-        to="/search"
-        className="inline-block text-sm text-projector/80 hover:text-projector"
-      >
-        ← Torna alla ricerca
-      </Link>
     </div>
   )
 }

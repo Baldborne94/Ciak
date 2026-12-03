@@ -115,7 +115,7 @@ export default function DialoghiPage() {
     <div className="space-y-6">
       {/* Come la Salute e la Valigia, le altre pagine della videoteca: il ritorno nella testata. */}
       <PageHeader
-        eyebrow="Streaming"
+        eyebrow="Videoteca"
         title="Cerca nei dialoghi"
         subtitle={voci === null ? undefined : `${voci.length === 1 ? 'Un titolo' : `${voci.length} titoli`} nell’indice: ogni film che guardi coi sottotitoli si aggiunge da sé.`}
       >

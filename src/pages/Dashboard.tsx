@@ -260,6 +260,25 @@ export default function Dashboard() {
       />
 
       <div className="space-y-12">
+        {/* Prima ciò che stai guardando, come sulle piattaforme di streaming:
+            era la quarta sezione, e al computer stava sotto la piega. */}
+        {user && (continueList.length > 0 || filmDaRiprendere.length > 0) && (
+          <section>
+            <SectionTitle icon="📺" title="Riprendi a guardare" />
+            <ScrollRow>
+              {/* Prima i film a metà: si riprendono da dove ci si era fermati. */}
+              {filmDaRiprendere.map((f) => (
+                <FilmDaRiprendere
+                  key={f.voce.drive_file_id}
+                  film={f}
+                  onTogli={() => setTolti((t) => togli(t, { id: f.voce.drive_file_id, inCorso: f.voce.updated_at ?? '' }))}
+                />
+              ))}
+              {continueList.map((c) => <ContinueCard key={c.tvId} c={c} onAbandon={handleAbandon} videoteca={videoteca} />)}
+            </ScrollRow>
+          </section>
+        )}
+
         {/* La tua roba, prima di tutto: la Sala mostrava solo sezioni
             "extra" — un suggerimento casuale, le saghe da finire, i ricordi —
             tutte condizionali e tutte capaci di essere vuote insieme. Con sei
@@ -307,24 +326,6 @@ export default function Dashboard() {
           <section>
             <SectionTitle icon="🎲" title="Scegli per me" />
             <ChooseForMe watchlist={watchlist} />
-          </section>
-        )}
-
-        {/* Resume watching */}
-        {user && (continueList.length > 0 || filmDaRiprendere.length > 0) && (
-          <section>
-            <SectionTitle icon="📺" title="Riprendi a guardare" />
-            <ScrollRow>
-              {/* Prima i film a metà: si riprendono da dove ci si era fermati. */}
-              {filmDaRiprendere.map((f) => (
-                <FilmDaRiprendere
-                  key={f.voce.drive_file_id}
-                  film={f}
-                  onTogli={() => setTolti((t) => togli(t, { id: f.voce.drive_file_id, inCorso: f.voce.updated_at ?? '' }))}
-                />
-              ))}
-              {continueList.map((c) => <ContinueCard key={c.tvId} c={c} onAbandon={handleAbandon} videoteca={videoteca} />)}
-            </ScrollRow>
           </section>
         )}
 

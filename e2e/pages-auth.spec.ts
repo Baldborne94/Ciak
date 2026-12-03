@@ -348,6 +348,30 @@ test('la watchlist si filtra per genere, anno, lingua e voto, come la ricerca', 
 // i ricordi — tutte condizionali e tutte capaci di essere vuote insieme: con
 // sei titoli in archivio si apriva praticamente vuota.
 
+test('al computer le pagine interne hanno «← Indietro», che torna da dove si veniva', async ({ page }) => {
+  // C'era solo sul telefono; al computer restava un «← Torna alla ricerca» in
+  // fondo alla scheda, che portava alla ricerca anche arrivando dalla Sala.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page)
+  await mockAiApi(page)
+  await mockTmdb(page)
+  await mockSupabase(page, {
+    user_titles: [{
+      id: 't-1', user_id: E2E_USER.id, tmdb_id: 101, media_type: 'movie', title: 'Midsommar',
+      poster_path: '/p.jpg', status: 'to_watch', is_favorite: false, personal_rating: null,
+      created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
+    }],
+  })
+
+  await page.goto('/')
+  await page.locator('section', { hasText: 'Da vedere' }).first().getByRole('link', { name: /Midsommar/ }).first().click()
+  await expect(page).toHaveURL(/\/title\/movie\/101$/)
+  await expect(page.getByRole('link', { name: /Torna alla ricerca/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Torna alla pagina di prima' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', { name: /al cinema/ })).toBeVisible()
+})
+
 test('la Sala mostra la watchlist e gli ultimi visti', async ({ page }) => {
   await signIn(page)
   await mockAiApi(page)

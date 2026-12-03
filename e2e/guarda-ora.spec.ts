@@ -145,11 +145,17 @@ test('nella Sala un film lasciato a metà sta in «Riprendi a guardare», e il �
       SONG,
       voce({ drive_file_id: 'loc-kells', tmdb_id: 26963, media_type: 'movie', titolo: 'The Secret of Kells', posizione: 30 }),
     ],
+    user_titles: [titolo({ id: 't-1', tmdb_id: 101, media_type: 'movie', title: 'Midsommar' })],
   })
 
   await page.goto('/')
   const fila = page.locator('section', { has: page.getByRole('heading', { name: /Riprendi a guardare/ }) })
   await expect(fila.getByText('Song of the Sea')).toBeVisible()
+  // È la prima fila della Sala, come sulle piattaforme di streaming: prima
+  // stava sotto «Da vedere», «Visti di recente» e «Scegli per me».
+  await expect(page.getByRole('heading', { name: /Da vedere/ })).toBeVisible()
+  const titoli = await page.getByRole('heading', { level: 2 }).allTextContents()
+  expect(titoli.findIndex((t) => t.includes('Riprendi a guardare'))).toBeLessThan(titoli.findIndex((t) => t.includes('Da vedere')))
   // Appena aperto non è «a metà».
   await expect(fila.getByText('The Secret of Kells')).toHaveCount(0)
   await expect(fila.getByRole('link', { name: '▶ Riprendi da 22:20' })).toHaveAttribute('href', '/streaming/loc-song-of-the-sea')

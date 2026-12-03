@@ -1,6 +1,6 @@
-// Il «← Indietro» del telefono e del tablet (TornaIndietro): nell'app
-// installata non c'è il tasto indietro del browser, e da una scheda o da una
-// persona si tornava solo dal menu, ricominciando da capo.
+// Il «← Indietro» delle pagine interne (TornaIndietro): nell'app installata
+// non c'è il tasto indietro del browser, e da una scheda o da una persona si
+// tornava solo dal menu, ricominciando da capo.
 //
 // Non serve nelle pagine della barra in basso (ci si arriva da lì, e da lì si
 // riparte) né nella videoteca, le cui pagine hanno già il loro ritorno

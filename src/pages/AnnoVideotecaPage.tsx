@@ -59,7 +59,7 @@ export default function AnnoVideotecaPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Streaming" title={anno === null ? 'Il tuo anno in videoteca' : `Il tuo ${anno} in videoteca`}>
+      <PageHeader eyebrow="Videoteca" title={anno === null ? 'Il tuo anno in videoteca' : `Il tuo ${anno} in videoteca`}>
         <div className="flex flex-wrap items-center gap-2">
           {anni.length > 1 && (
             <div role="group" aria-label="Anno" className="flex flex-wrap gap-1">
