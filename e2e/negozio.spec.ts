@@ -756,9 +756,20 @@ test('a 1280 pixel la testata della cineteca sta su una riga: la sala resta più
   await expect(navigazione).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Cineteca' })).toBeVisible()
   const titolo = (await page.getByRole('heading', { name: 'Cineteca' }).boundingBox())!
+  // Anche la porta per la Sala, in testa, sta sulla stessa riga.
+  const porta = (await page.getByRole('link', { name: 'Torna alla Sala' }).boundingBox())!
+  expect(Math.abs(porta.y + porta.height / 2 - (titolo.y + titolo.height / 2))).toBeLessThan(12)
   const vista = (await navigazione.boundingBox())!
   // L'ultimo elemento della testata sta sulla stessa riga del primo.
   expect(Math.abs(vista.y + vista.height / 2 - (titolo.y + titolo.height / 2))).toBeLessThan(12)
+})
+
+test('dalla cineteca si torna alla Sala', async ({ page }) => {
+  // La Cineteca copre il menu: prima, per uscire, si passava dall'Elenco.
+  await entra(page)
+  await page.getByRole('link', { name: 'Torna alla Sala' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('heading', { name: /al cinema/ })).toBeVisible()
 })
 
 test('il commesso propone cosa guardare stasera fra ciò che non hai visto, e porge la custodia', async ({ page }) => {

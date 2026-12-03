@@ -378,7 +378,8 @@ Due guardie automatiche, oltre ai test veri e propri:
   scheda del titolo), che si guarda lì, al posto del fotogramma: chiesto dal
   libretto (il disco scelto di un cofanetto), la custodia si richiude e si gira. La testata della
   Cineteca sta su una riga a 1280 pixel (lo controlla un E2E): un pulsante
-  nuovo ci entra solo come icona sotto i 1536.
+  nuovo ci entra solo come icona sotto i 1536. In testa c'è «🏠» per tornare
+  alla Sala: la Cineteca copre il menu.
 - La **salute della videoteca** (`/streaming/salute`, `SalutePage`, dal
   «🩺 Salute» dell'elenco) dice cosa non va nei file e cosa fare, invece di
   scoprirlo un film alla volta: file rotti (della cartella si leggono i primi
