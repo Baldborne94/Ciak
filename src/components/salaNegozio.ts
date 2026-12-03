@@ -34,12 +34,14 @@ export const SPORGENZA = 14
 // doppio della loro misura, e disegnate in piccolo verrebbero sfocate. Più di
 // così costerebbe memoria (cresce col quadrato) senza guadagno: le locandine
 // stesse non hanno più dettaglio.
-// Su uno schermo già fitto (telefoni e tablet, i Retina: due o tre pixel per
-// punto) il browser disegna da sé a quella densità: il doppio in più faceva
-// quattro-nove volte i pixel che servono, nella memoria grafica che su Android
-// finisce prima, e la sala scattava. Lì basta la misura vera.
+// Ciò che conta sono i pixel veri: due per punto bastano, ovunque. Su uno
+// schermo già fitto (telefoni, tablet, i Retina) il browser disegna da sé a
+// quella densità, e lì basta la misura vera. Prima valeva «il doppio sotto i
+// 2»: un monitor 4K con Windows al 150% (1,5 pixel per punto) aveva scaffali
+// a tre pixel per punto, nove volte l'area di uno schermo normale, e la
+// memoria grafica finiva: le custodie lampeggiavano e la sala scattava.
 export function nitidezzaPer(densita: number): number {
-  return densita >= 2 ? 1 : 2
+  return Math.max(1, 2 / Math.max(densita, 0.5))
 }
 export const NITIDEZZA = nitidezzaPer(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
 export const u = (n: number) => n * NITIDEZZA

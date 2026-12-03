@@ -372,3 +372,21 @@ describe('Negozio3D, sguardo col mouse', () => {
     expect(onScegli).not.toHaveBeenCalled()
   })
 })
+
+describe('Negozio3D, gli scaffali che non si vedono', () => {
+  it('diventano trasparenti, ma restano pulsanti che si trovano per nome e con Tab', () => {
+    // Una videoteca vera disegnata tutta riempiva la memoria grafica: le
+    // custodie lampeggiavano e la sala scattava.
+    const reparti = Array.from({ length: 12 }, (_, i) => ({ nome: `Genere ${i}`, custodie: Array.from({ length: 24 }, (_, j) => custodia(`Titolo ${i}-${j}`)) }))
+    const pianta = disponiNegozio([{ nome: 'Film', scaffali: reparti }])
+    const { container } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
+    const moduli = [...container.querySelectorAll<HTMLElement>('[data-modulo]')]
+    expect(moduli.length).toBe(pianta.moduli.length)
+    const spenti = moduli.filter((m) => m.style.opacity === '0')
+    expect(spenti.length).toBeGreaterThan(0)
+    expect(spenti.length).toBeLessThan(moduli.length)
+    // Dentro uno spento le custodie ci sono ancora, per nome.
+    const nome = spenti[0].querySelector('button[data-custodia]')?.getAttribute('aria-label') as string
+    expect(screen.getByRole('button', { name: nome })).toBeInTheDocument()
+  })
+})

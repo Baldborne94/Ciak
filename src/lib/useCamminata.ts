@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEv
 import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala, type Comandi, type Modulo, type Pianta, type Posa } from './negozio'
 import { posaDiViaggio } from './salaCinema'
 import { orologioViaggio } from './orologioViaggio'
+import { moduliInVista } from './moduliInVista'
 import { leggiSensibilita, movimentoCredibile, ricorda, SENSIBILITA_BASE } from './sguardoMouse'
 
 // Dove portarsi: «Vai al reparto» ci mette lì subito; il disco invece porta
@@ -100,8 +101,22 @@ export function useCamminata({
   const miraDaRifare = useRef(false)
 
   const disegna = useCallback(() => {
-    if (sala.current) sala.current.style.transform = trasformazioneSala(posa.current, prospettivaRef.current)
+    if (!sala.current) return
+    sala.current.style.transform = trasformazioneSala(posa.current, prospettivaRef.current)
+    // I moduli che da qui non si vedono diventano trasparenti (vedi
+    // moduliInVista): il browser non li disegna e libera la loro memoria
+    // grafica, ma restano pulsanti veri, raggiungibili con Tab. Si scrive solo
+    // dove cambia: a ogni fotogramma, così girandosi niente compare in ritardo.
+    const visti = moduliInVista(posa.current, piantaRef.current)
+    for (const el of sala.current.querySelectorAll<HTMLElement>('[data-modulo]')) {
+      const opacita = visti.has(el.dataset.modulo ?? '') ? '' : '0'
+      if (el.style.opacity !== opacita) el.style.opacity = opacita
+    }
   }, [])
+  // Una pianta nuova (un altro reparto, un'altra scheda) ha moduli nuovi.
+  useEffect(() => {
+    disegna()
+  }, [pianta, disegna])
 
   // Quale custodia c'è al centro dello schermo. Si chiede al browser, che sa
   // già cosa copre cosa: rifare i conti a mano vorrebbe dire riscrivere la

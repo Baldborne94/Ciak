@@ -30,6 +30,8 @@ export const ModuloScaffale = memo(function ModuloScaffale({
   return (
     <div
       onFocus={(e) => onFocus(m, e)}
+      // Per useCamminata, che rende trasparenti i moduli che non si vedono.
+      data-modulo={m.chiave}
       className="flex flex-col"
       style={{
         ...posto,
