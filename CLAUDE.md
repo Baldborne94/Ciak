@@ -388,16 +388,16 @@ Due guardie automatiche, oltre ai test veri e propri:
 - Per l'utente è sempre la **Videoteca** (barra in alto, menu, barra in
   basso, sopratitoli delle pagine `/streaming/…`): «Streaming» resta solo nei
   nomi del codice. Nella Sala «Riprendi a guardare» è la prima fila.
-- La **barra in alto** (`Navbar`) ha poche voci: Sala, Cerca, tre tendine
-  (`MenuATendina`: «🎬 Videoteca ▾» con tutte le pagine della videoteca,
-  «Le mie liste ▾», «Scopri ▾» con In arrivo, Da recuperare, Saghe e Premi),
-  e Statistiche; la Guida è il ❓ accanto alle Impostazioni. Il menu del
-  telefono ha gli stessi gruppi. Col mouse la tendina si apre passandoci
-  sopra, e il clic che segue non deve richiuderla (`puntatore`). Una pagina
-  nuova della videoteca va anche in `videoteca` di `Navbar.tsx`. Le due viste
-  sono «☰ Elenco» (`/streaming?vista=elenco`, che apre sempre l'elenco: senza,
-  `/streaming` riapriva l'ultima vista e dalla Cineteca ci si tornava) e
-  «🎞️ Cineteca (3D)».
+- La **barra in alto** (`Navbar`) ha poche voci: Sala, Cerca, «🎬 Videoteca»
+  (una voce sola: dentro si sceglie Elenco o Cineteca; un `Link` con
+  `aria-current` suo, perché un `NavLink` si accenderebbe anche negli
+  strumenti), tre tendine (`MenuATendina`: «Le mie liste ▾», «Scopri ▾» con
+  In arrivo, Da recuperare, Saghe e Premi, «🧰 Strumenti ▾» con Salute,
+  Valigia, Cerca nei dialoghi e Il tuo anno in videoteca) e Statistiche; la
+  Guida è il ❓ accanto alle Impostazioni. Il menu del telefono ha gli stessi
+  gruppi. Col mouse la tendina si apre passandoci sopra, e il clic che segue
+  non deve richiuderla (`puntatore`). Una pagina di servizio nuova della
+  videoteca va in `strumenti` di `Navbar.tsx`.
 - **Tolto, per alleggerire** (non rimetterlo per inerzia): la pagina AI
   (Stasera, Canzone, Foto: `/ai`, `api/tonight`, `api/song-films`,
   `api/identify`), «Scegli per me» e il riquadro «Stasera» nella Sala, le
@@ -522,13 +522,17 @@ Due guardie automatiche, oltre ai test veri e propri:
   cache delle Statistiche (un titolo che non hanno letto conta nei numeri,
   non nei nomi). Dal Diario e dalle Statistiche.
 - La **valigia** (`/streaming/valigia`, `ValigiaPage`, `valigia.ts`,
-  `useValigia`): dati i giorni e le ore al giorno e lo spazio libero, propone
-  cosa salvare in Ciak per un viaggio senza rete (i film a metà, gli episodi
-  dopo l'ultimo visto delle serie cominciate, i «da vedere» della videoteca;
-  mai ciò che è già salvato) e li salva in fila con gli stessi meccanismi del
-  lettore (`copiaFilmInCiak`, `copiaDaCasa`, coi sottotitoli del server:
-  `sottotitoliPerCopia`). Un episodio che non ci sta lascia fuori i
-  successivi della sua serie.
+  `useValigia`) la **riempie chi parte**: parte vuota, si cerca nella
+  videoteca (`videoDellaValigia`: tutto, riconosciuto o no, tranne il già
+  salvato) e si aggiunge; la scelta si ricorda sul dispositivo
+  (`ciak:valigia-scelti`). Ciak dice solo se ci sta nel tempo (giorni per ore
+  al giorno) e nello spazio (`totaleValigia`, `spazioUtile`: oltre lo spazio
+  non si salva), e propone dei **suggerimenti** che entrano solo se li si
+  aggiunge (`candidatiValigia`: i film a metà, gli episodi dopo l'ultimo visto
+  delle serie cominciate, i «da vedere» della videoteca). Prima la riempiva da
+  solo, con cose che non si erano scelte. Si salva in fila con gli stessi
+  meccanismi del lettore (`copiaFilmInCiak`, `copiaDaCasa`, coi sottotitoli
+  del server: `sottotitoliPerCopia`).
 - La **ricerca unica** (`RicercaUnica` in `Layout`, `ricercaUnica.ts`):
   Ctrl+K (⌘K) da ogni pagina, o il 🔎 della barra (che manda
   `EVENTO_CERCA_OVUNQUE`). Videoteca (dalla copia dell'ultima lettura) e

@@ -2,11 +2,12 @@ import { episodioNelDiario } from './videoteca'
 import type { VideoFile } from './fileVideo'
 import type { VoceStreaming } from './streaming'
 
-// La valigia per i viaggi: dati lo spazio sul dispositivo e il tempo che si
-// avrà (giorni per ore al giorno), Ciak propone cosa salvare per guardarlo
-// senza rete. Prima ciò che si sta guardando (un film a metà, gli episodi dopo
-// l'ultimo visto delle serie cominciate), poi i film «da vedere» che sono
-// nella videoteca. Mai ciò che è già salvato, mai ciò che si è già visto.
+// La valigia per i viaggi: la riempie chi parte, scegliendo dalla videoteca
+// cosa salvare per guardarlo senza rete. Ciak dice quanto tempo e quanto
+// spazio si sta usando rispetto ai giorni, alle ore al giorno e al posto sul
+// dispositivo, e propone dei suggerimenti (ciò che si sta guardando, i «da
+// vedere»), che entrano solo se li si aggiunge. Prima li metteva da solo, e
+// la valigia era piena di cose che non si erano scelte.
 
 export interface VideoValigia {
   id: string
@@ -100,24 +101,33 @@ export function candidatiValigia({ video, archivio, vistiNelDiario, daVedere, sa
   })
 }
 
-// Riempie la valigia in ordine finché ci stanno spazio e tempo. Ciò che non
-// ci sta si salta (un film più corto dopo può starci), ma non un episodio a
-// metà di una serie: i successivi restano fuori con lui.
-export function riempiValigia(candidati: VideoValigia[], limiti: { byteLiberi: number; minuti: number }): { scelti: VideoValigia[]; byte: number; minuti: number; fuori: number } {
-  const spazio = limiti.byteLiberi * MARGINE_SPAZIO
-  const scelti: VideoValigia[] = []
-  const serieChiuse = new Set<string>()
-  let byte = 0
-  let minuti = 0
-  for (const c of candidati) {
-    if (c.serie && serieChiuse.has(c.serie)) continue
-    if (byte + c.byte > spazio || minuti + c.minuti > limiti.minuti) {
-      if (c.serie) serieChiuse.add(c.serie)
-      continue
-    }
-    scelti.push(c)
-    byte += c.byte
-    minuti += c.minuti
-  }
-  return { scelti, byte, minuti, fuori: candidati.length - scelti.length }
+// Tutto ciò che si può mettere in valigia: ogni video della videoteca
+// riconosciuto o no, tranne ciò che è già salvato. In ordine di titolo, gli
+// episodi in ordine di stagione ed episodio.
+export function videoDellaValigia({ video, archivio, salvati }: Pick<Ingressi, 'video' | 'archivio' | 'salvati'>): VideoValigia[] {
+  return video
+    .filter((f) => !salvati.has(f.id))
+    .map((f) => {
+      const v = archivio.get(f.id)
+      const episodio = v?.media_type === 'tv' && v.stagione != null && v.episodio != null
+      const minuti = minutiDi(v, episodio ? MINUTI_EPISODIO : MINUTI_FILM)
+      const voce: VideoValigia = {
+        id: f.id,
+        titolo: episodio ? `${v.titolo} · S${v.stagione}E${v.episodio}` : (v?.titolo ?? f.name),
+        motivo: episodio ? 'Episodio' : v?.titolo ? 'Film' : 'Nella videoteca',
+        minuti,
+        serie: episodio && v.tmdb_id ? `tv-${v.tmdb_id}` : null,
+        ...pesoDi(f, minuti),
+      }
+      return { voce, n: v ? ordine(v) : 0, chiave: episodio ? (v.titolo ?? '') : voce.titolo }
+    })
+    .sort((a, b) => a.chiave.localeCompare(b.chiave, 'it') || a.n - b.n || a.voce.titolo.localeCompare(b.voce.titolo, 'it'))
+    .map((x) => x.voce)
 }
+
+export function totaleValigia(scelti: VideoValigia[]): { byte: number; minuti: number } {
+  return scelti.reduce((t, v) => ({ byte: t.byte + v.byte, minuti: t.minuti + v.minuti }), { byte: 0, minuti: 0 })
+}
+
+// Lo spazio che si può davvero usare: il browser non concede fino all'ultimo byte.
+export const spazioUtile = (byteLiberi: number) => byteLiberi * MARGINE_SPAZIO
