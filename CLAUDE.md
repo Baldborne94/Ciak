@@ -293,7 +293,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   meglio un piano con un motivo ripetuto (le file di poltrone) che tanti
   piccoli. Fra titoli amati
   allo stesso modo l'espositore cambia ogni giorno. Un cofanetto senza
-  un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`), o,
+  un'immagine sua mostra il mosaico dei suoi film (`CopertinaCustodia`;
+  il nome della raccolta solo in mano, su una riga: sullo scaffale un nome
+  lungo copriva tutta la copertina), o,
   se è una raccolta della cartella e tutti i suoi film sono dello stesso
   studio su TMDB, il logo dello studio (`loghiCofanetto`: quelli che il nome
   della cartella nomina). Per genere un titolo sta sotto il primo genere che
