@@ -1,12 +1,13 @@
 import { memo, useState } from 'react'
 import { ALTEZZA_MODULO, MISURE, intervallo, type Custodia, type Pianta } from '../lib/negozio'
 import { useCamminata, type Destinazione } from '../lib/useCamminata'
-import { piano } from './salaNegozio'
+import { RIDUZIONE as R, piano, pianoLieve } from './salaNegozio'
 import { ModuloScaffale } from './ScaffaleNegozio'
 import ArrediNegozio from './ArrediNegozio'
 import SalaCinema from './SalaCinema'
 import LevettaNegozio from './LevettaNegozio'
 import { suTouch } from '../lib/dispositivo'
+import { arredo3D } from '../lib/moduliInVista'
 import { posterUrl } from '../lib/tmdb'
 import { CINEMA, type Fase } from '../lib/salaCinema'
 import type { Arredo } from '../lib/negozioArredo'
@@ -27,6 +28,9 @@ const PARETE = 'linear-gradient(#33223f 0 34%, rgb(var(--colour-projector) / 0.8
 // leggere lo spigolo. Un colore e non un filtro: un filtro costringerebbe il
 // browser a ridisegnare la parete a ogni passo.
 const PARETE_IN_OMBRA = 'linear-gradient(#291b33 0 34%, rgb(var(--colour-projector) / 0.65) 34% 38%, #1c1426 38% 100%)'
+// Le pareti si riducono solo a metà (vedi pianoLieve): la fascia, a un quarto,
+// si sfocava. Pavimento e soffitto reggono il quarto.
+const RP = 2
 
 // Memorizzata: la pagina intorno si aggiorna spesso (le stagioni delle serie
 // arrivano una alla volta, i registi dal catalogo…), e ridisegnare centinaia di
@@ -92,17 +96,16 @@ function Negozio3D({
         <div
           aria-hidden="true"
           style={{
-            ...piano(cx, 0, cz, larghezza, profondita, { x: 90 }),
-            background:
-              'radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.55) 100%), repeating-conic-gradient(#27356e 0 25%, #1a2450 0 50%) 0 0 / 160px 160px',
+            ...pianoLieve(cx, 0, cz, larghezza, profondita, { x: 90 }),
+            background: `radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.55) 100%), repeating-conic-gradient(#27356e 0 25%, #1a2450 0 50%) 0 0 / ${160 / R}px ${160 / R}px`,
           }}
         />
         {/* Il soffitto, con le file di plafoniere sopra le corsie. */}
         <div
           aria-hidden="true"
           style={{
-            ...piano(cx, ALTEZZA_SALA, cz, larghezza, profondita, { x: -90 }),
-            background: `repeating-linear-gradient(90deg, #17171f 0 ${PASSO_GONDOLE / 2 - 30}px, #fff6dc ${PASSO_GONDOLE / 2 - 30}px ${PASSO_GONDOLE / 2 + 30}px, #17171f ${PASSO_GONDOLE / 2 + 30}px ${PASSO_GONDOLE}px) ${luci}px 0`,
+            ...pianoLieve(cx, ALTEZZA_SALA, cz, larghezza, profondita, { x: -90 }),
+            background: `repeating-linear-gradient(90deg, #17171f 0 ${(PASSO_GONDOLE / 2 - 30) / R}px, #fff6dc ${(PASSO_GONDOLE / 2 - 30) / R}px ${(PASSO_GONDOLE / 2 + 30) / R}px, #17171f ${(PASSO_GONDOLE / 2 + 30) / R}px ${PASSO_GONDOLE / R}px) ${luci / R}px 0`,
           }}
         />
         {/* Le pareti, con la fascia colorata che gira tutta la sala. In fondo
@@ -121,7 +124,7 @@ function Negozio3D({
             key={i}
             aria-hidden="true"
             // La fascia sta alla stessa altezza su ogni pezzo: lo sfondo è quello della parete intera.
-            style={{ ...piano(p.x, p.y, s.z0, p.l, p.h), backfaceVisibility: 'hidden', background: PARETE, backgroundSize: `100% ${ALTEZZA_SALA}px` }}
+            style={{ ...pianoLieve(p.x, p.y, s.z0, p.l, p.h, {}, RP), backfaceVisibility: 'hidden', background: PARETE, backgroundSize: `100% ${ALTEZZA_SALA / RP}px` }}
           />
         ))}
         <p
@@ -147,12 +150,12 @@ function Negozio3D({
             {proiezione ? 'In proiezione' : 'Sala cinema'}
           </div>
         )}
-        <div aria-hidden="true" style={{ ...piano(cx, ALTEZZA_SALA / 2, s.z1, larghezza, ALTEZZA_SALA, { y: 180 }), background: PARETE }}>
-          {/* La porta a vetri da cui si è entrati. */}
-          <div className="absolute bottom-0 left-1/2 h-[330px] w-[280px] -translate-x-1/2 border-[6px] border-zinc-500 bg-sky-950" />
+        <div aria-hidden="true" style={{ ...pianoLieve(cx, ALTEZZA_SALA / 2, s.z1, larghezza, ALTEZZA_SALA, { y: 180 }, RP), background: PARETE }}>
+          {/* La porta a vetri da cui si è entrati (nella misura ridotta della parete). */}
+          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 border-zinc-500 bg-sky-950" style={{ height: 330 / RP, width: 280 / RP, borderWidth: 6 / RP }} />
         </div>
-        <div aria-hidden="true" style={{ ...piano(s.x0, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: 90 }), background: PARETE_IN_OMBRA }} />
-        <div aria-hidden="true" style={{ ...piano(s.x1, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: -90 }), background: PARETE_IN_OMBRA }} />
+        <div aria-hidden="true" style={{ ...pianoLieve(s.x0, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: 90 }, RP), background: PARETE_IN_OMBRA }} />
+        <div aria-hidden="true" style={{ ...pianoLieve(s.x1, ALTEZZA_SALA / 2, cz, profondita, ALTEZZA_SALA, { y: -90 }, RP), background: PARETE_IN_OMBRA }} />
 
         {/* Le gondole: il ripiano in cima, le due teste e le due facce lunghe.
             Le facce chiudono i posti rimasti senza modulo: senza, da un lato
@@ -182,6 +185,7 @@ function Negozio3D({
             <div
               key={`${i}-${y}`}
               aria-hidden="true"
+              {...arredo3D(c.x, pianta.gondole[0].z1 - 20, 190)}
               className="flex flex-col items-center justify-center rounded-md border-2 border-projector/70 bg-black/85 px-3 text-center font-display text-projector"
               style={{ ...piano(c.x, ALTEZZA_MODULO + 90, pianta.gondole[0].z1 - 20, 380, 120, { y }), backfaceVisibility: 'hidden', lineHeight: 1.05, letterSpacing: '0.06em' }}
             >

@@ -2,6 +2,7 @@ import { posterUrl } from '../lib/tmdb'
 import { ALTEZZA_ESPOSITORE, ESPOSITORE, LARGHEZZA_MODULO, MISURE, type Custodia, type Pianta } from '../lib/negozio'
 import type { Arredo } from '../lib/negozioArredo'
 import { NITIDEZZA, piano, u } from './salaNegozio'
+import { arredo3D } from '../lib/moduliInVista'
 import { Ripiano } from './ScaffaleNegozio'
 import TabelloneNegozio from './TabelloneNegozio'
 
@@ -42,6 +43,7 @@ export default function ArrediNegozio({
       {/* Sotto l'insegna in fondo: di chi è il negozio, e che spettatore è. */}
       <div
         aria-hidden="true"
+        {...arredo3D((s.x0 + s.x1) / 2, s.z0, (s.x1 - s.x0) / 2)}
         className="flex flex-col items-center font-display"
         style={{ ...piano((s.x0 + s.x1) / 2, altezzaSala - 270, s.z0 + 2, s.x1 - s.x0, 160), backfaceVisibility: 'hidden' }}
       >
@@ -74,6 +76,7 @@ export default function ArrediNegozio({
       {arredo.tema.tappeto === 'sigillo' ? (
         <div
           aria-hidden="true"
+          {...arredo3D(ingressoX, testa + 400, 200)}
           className="flex flex-col items-center justify-center"
           style={{ ...piano(ingressoX, 1, testa + 400, 260, 260, { x: 90 }) }}
         >
@@ -85,6 +88,7 @@ export default function ArrediNegozio({
       ) : (
         <div
           aria-hidden="true"
+          {...arredo3D(ingressoX, (s.z1 - 30 + testa + 60) / 2, (s.z1 - 30 - (testa + 60)) / 2)}
           className="flex flex-col items-center justify-end pb-24"
           style={{
             ...piano(ingressoX, 1, (s.z1 - 30 + testa + 60) / 2, 260, s.z1 - 30 - (testa + 60), { x: 90 }),
@@ -109,6 +113,7 @@ export default function ArrediNegozio({
           <figure
             key={i}
             aria-hidden="true"
+            {...arredo3D(posto.x, posto.z, l)}
             className="flex flex-col items-center"
             style={{
               // Sulle pareti di lato si gira verso la sala; su quelle di fronte
@@ -176,7 +181,8 @@ function Espositore({
   const ripiani = Array.from({ length: ESPOSITORE.ripiani }, (_, r) => custodie.slice(r * C, (r + 1) * C))
   const fronte = piano(x, ALTEZZA_ESPOSITORE / 2, z + ESPOSITORE.profondita / 2, u(LARGHEZZA_MODULO), u(ALTEZZA_ESPOSITORE))
   return (
-    <>
+    // Un gruppo solo, che si spegne tutto insieme quando non si vede.
+    <div {...arredo3D(x, z, LARGHEZZA_MODULO / 2)} style={{ transformStyle: 'preserve-3d' }}>
       <section
         aria-label={titolo}
         className="flex flex-col"
@@ -219,7 +225,7 @@ function Espositore({
           style={{ ...piano(x + (lato * LARGHEZZA_MODULO) / 2, ALTEZZA_ESPOSITORE / 2, z, ESPOSITORE.profondita, ALTEZZA_ESPOSITORE, { y: lato * 90 }), backfaceVisibility: 'hidden', background: 'rgb(var(--colour-curtain-dark))' }}
         />
       ))}
-    </>
+    </div>
   )
 }
 

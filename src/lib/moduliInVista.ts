@@ -18,6 +18,40 @@ export const LONTANO = 2800
 // Mezzo angolo di vista largo: lo schermo ne mostra circa 45° per parte.
 export const MEZZA_VISTA = (75 * Math.PI) / 180
 
+// Un arredo (un espositore, un quadro, un cartello, la sala cinema) è in vista
+// con le stesse regole di un modulo, senza le gondole né il verso: si vede da
+// più lati, e sta quasi tutto fuori dalle corsie. `raggio` è quanto si
+// allarga attorno al suo centro. Lasciati sempre accesi, all'ingresso si
+// prendevano un terzo della memoria grafica anche stando in fondo a una corsia.
+export interface Arredo3D {
+  x: number
+  z: number
+  raggio: number
+}
+
+export function arredoInVista(posa: Posa, a: Arredo3D): boolean {
+  const dx = a.x - posa.x
+  const dz = a.z - posa.z
+  const distanza = Math.hypot(dx, dz)
+  if (distanza <= SEMPRE_VICINO + a.raggio) return true
+  if (distanza - a.raggio > LONTANO) return false
+  const avanti = { x: Math.sin(posa.direzione), z: -Math.cos(posa.direzione) }
+  const coseno = (dx * avanti.x + dz * avanti.z) / distanza
+  const angolo = Math.acos(Math.max(-1, Math.min(1, coseno)))
+  return angolo <= MEZZA_VISTA + Math.atan2(a.raggio, distanza)
+}
+
+// Gli attributi che lo dichiarano a useCamminata, che lo fa trasparente quando
+// non si vede (come i moduli, `data-modulo`).
+export const ATTRIBUTO_ARREDO = 'data-in-vista'
+export function arredo3D(x: number, z: number, raggio: number): Record<string, string> {
+  return { [ATTRIBUTO_ARREDO]: `${Math.round(x)} ${Math.round(z)} ${Math.round(raggio)}` }
+}
+export function leggiArredo3D(valore: string | null): Arredo3D | null {
+  const [x, z, raggio] = (valore ?? '').split(' ').map(Number)
+  return [x, z, raggio].every(Number.isFinite) ? { x, z, raggio } : null
+}
+
 export function moduliInVista(posa: Posa, pianta: Pick<Pianta, 'moduli' | 'gondole'>): Set<string> {
   const z0 = Math.min(...pianta.gondole.map((g) => g.z0))
   const z1 = Math.max(...pianta.gondole.map((g) => g.z1))

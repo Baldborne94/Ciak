@@ -275,7 +275,20 @@ Due guardie automatiche, oltre ai test veri e propri:
   `SEMPRE_VICINO`, dietro una gondola stando in una corsia, oltre `LONTANO`,
   o di schiena: `moduliInVista.ts`) diventano trasparenti a ogni fotogramma
   in `useCamminata` (`data-modulo`, `opacity: 0`, non `visibility`: restano
-  pulsanti raggiungibili con Tab e che i test trovano per nome). Per lo stesso motivo una custodia puntata o
+  pulsanti raggiungibili con Tab e che i test trovano per nome). Lo stesso
+  vale per gli arredi (espositori, quadri, tappeto, insegna, pianta, cartelli
+  delle corsie, la sala cinema): dichiarano centro e raggio con `arredo3D`
+  (`data-in-vista`) e `arredoInVista` li spegne alle spalle o lontano; un
+  arredo nuovo lo dichiara anche lui. Il browser tiene in memoria grafica
+  ogni piano acceso **per intero**, anche la parte fuori vista, e a una
+  misura che non dipende dallo schermo: per questo pavimento e soffitto sono
+  disegnati a un quarto e ingranditi (`pianoLieve`, `RIDUZIONE`), le pareti a
+  metà (a un quarto la fascia sfocava), e i disegni del loro sfondo si
+  misurano nella misura ridotta. Le gondole no: ingrandite, Chrome sbagliava
+  l'ordine dei piani accanto ai moduli. Su un tablet, senza tutto questo,
+  pezzi di scaffale restavano vuoti o mezzi disegnati (riprodotto con
+  `--force-gpu-mem-available-mb` e misurato col dump `memory-infra`, le
+  tessere di `cc/tile_manager`). Per lo stesso motivo una custodia puntata o
   sotto il mouse si alza senza `transition`: un'animazione la portava su un
   livello suo e ritorno, e lo scaffale, ridisegnato da capo, restava vuoto
   per un fotogramma (un lampo a ogni copertina). Regista e

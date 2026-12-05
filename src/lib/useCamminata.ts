@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type MouseEv
 import { ammorbidisci, davantiA, guarda, muovi, posaIniziale, trasformazioneSala, type Comandi, type Modulo, type Pianta, type Posa } from './negozio'
 import { posaDiViaggio } from './salaCinema'
 import { orologioViaggio } from './orologioViaggio'
-import { moduliInVista } from './moduliInVista'
+import { ATTRIBUTO_ARREDO, arredoInVista, leggiArredo3D, moduliInVista } from './moduliInVista'
 import { leggiSensibilita, movimentoCredibile, ricorda, SENSIBILITA_BASE } from './sguardoMouse'
 
 // Dove portarsi: «Vai al reparto» ci mette lì subito; il disco invece porta
@@ -110,6 +110,12 @@ export function useCamminata({
     const visti = moduliInVista(posa.current, piantaRef.current)
     for (const el of sala.current.querySelectorAll<HTMLElement>('[data-modulo]')) {
       const opacita = visti.has(el.dataset.modulo ?? '') ? '' : '0'
+      if (el.style.opacity !== opacita) el.style.opacity = opacita
+    }
+    // Lo stesso per gli arredi: espositori, quadri, cartelli, la sala cinema.
+    for (const el of sala.current.querySelectorAll<HTMLElement>(`[${ATTRIBUTO_ARREDO}]`)) {
+      const a = leggiArredo3D(el.getAttribute(ATTRIBUTO_ARREDO))
+      const opacita = !a || arredoInVista(posa.current, a) ? '' : '0'
       if (el.style.opacity !== opacita) el.style.opacity = opacita
     }
   }, [])
