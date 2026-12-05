@@ -200,3 +200,29 @@ export function componiVideoteca(
 }
 
 export type VideotecaComposta = ReturnType<typeof componiVideoteca>
+
+// Quanti titoli ha ogni scheda (per cartella di primo livello): una serie è
+// un titolo, non i suoi episodi; un film in più file (le parti, due copie)
+// anche. Con i video, «Serie TV 1471» erano gli episodi, e non diceva quante
+// serie ci sono.
+export function titoliPerScheda(video: VideoFile[], archivio: Map<string, VoceStreaming>): Map<string | null, number> {
+  const perScheda = new Map<string | null, VideoFile[]>()
+  for (const v of video) perScheda.set(v.categoria ?? null, [...(perScheda.get(v.categoria ?? null) ?? []), v])
+  const conti = new Map<string | null, number>()
+  for (const [scheda, suoi] of perScheda) {
+    const daRaggruppare = suoi.filter((v) => !eYoutube(v))
+    const { sciolti, serie } = raggruppaSerie(
+      daRaggruppare.map((v) => ({ id: v.id, name: v.name, cartella: v.cartella, serie: v.serie ?? null, voce: archivio.get(v.id) })),
+    )
+    const perId = new Map(daRaggruppare.map((v) => [v.id, v]))
+    const film = new Set(
+      sciolti.map((id) => {
+        const voce = archivio.get(id)
+        if (voce?.tmdb_id && voce.media_type === 'movie') return `movie-${voce.tmdb_id}`
+        return `nome:${(voce && titoloDaMostrare(voce)) ?? titoloVideo(perId.get(id) as VideoFile)}`
+      }),
+    )
+    conti.set(scheda, serie.length + film.size + (suoi.length - daRaggruppare.length))
+  }
+  return conti
+}

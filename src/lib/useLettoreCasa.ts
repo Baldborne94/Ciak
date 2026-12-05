@@ -174,7 +174,12 @@ export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null
           else errore.current('Questo browser non sa riprodurre i video convertiti dal server di casa.')
           return
         }
-        const hls = new Hls({ maxBufferLength: 60 })
+        // Una scorta lunga: quando il NAS converte più in fretta del film (o
+        // copia soltanto) si porta avanti di due minuti, e un momento lento
+        // della rete o della CPU non ferma il film. Il tetto di hls.js in byte
+        // (60 MB) a 20 Mbps erano 24 secondi; 150 MB è circa quanto Chrome
+        // concede a un video. Dietro se ne tiene un minuto, per i salti indietro.
+        const hls = new Hls({ maxBufferLength: 120, maxMaxBufferLength: 300, maxBufferSize: 150 * 1000 * 1000, backBufferLength: 60 })
         // Cosa fare a ogni errore lo decide esitoErroreHls (logica pura).
         let riprese = 0
         hls.on(Hls.Events.ERROR, (_e, dati) => {

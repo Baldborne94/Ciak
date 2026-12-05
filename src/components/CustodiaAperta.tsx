@@ -16,6 +16,7 @@ import { misureCustodia, PROPORZIONE } from '../lib/misureCustodia'
 import { useVoloScaffale, variabiliVolo } from '../lib/useVoloScaffale'
 import type { Volo } from '../lib/postoSulloScaffale'
 import { etichettaDisco, nomeStagione, type Custodia, type Disco } from '../lib/negozio'
+import { daDoveCominciare } from '../lib/maratona'
 
 // La custodia presa dallo scaffale, come un Blu-ray tenuto in mano: niente
 // finestra intorno, è lei che riempie lo schermo. La si apre, e dentro a
@@ -175,6 +176,19 @@ export default function CustodiaAperta({
     setParte(d.videoId)
     if (menoMovimento()) onGuarda(d)
     else timer.current = window.setTimeout(() => onGuarda(d), ATTESA_DISCO)
+  }
+
+  // «▶ Guarda di fila», come sulla saga dell'elenco: parte dal film a metà (o
+  // dal primo non visto) e il lettore riceve la coda dei dischi (vedi
+  // codaDiDischi). La maratona c'era già, ma solo per chi sapeva che bastava
+  // far partire un disco: il pulsante stava solo nell'elenco.
+  const diFila = cofanetto && c.dischi.length > 1 ? daDoveCominciare(c.dischi.map((d) => ({ id: d.videoId, titolo: d.titolo })), (id) => c.dischi.find((d) => d.videoId === id)?.stato ?? 'nuovo') : null
+  const primoDiFila = diFila ? (c.dischi.find((d) => d.videoId === diFila.id) ?? null) : null
+  function guardaDiFila() {
+    if (!primoDiFila) return
+    // Si vede il disco entrare nel lettore: se è chiusa, la si apre.
+    if (!girata) setAperta(true)
+    avvia(primoDiFila)
   }
 
   const statoDi = (d: Disco) => (d.stato === 'visto' ? '✓ Visto' : d.stato === 'riprendi' ? 'Lasciato a metà' : null)
@@ -532,6 +546,17 @@ export default function CustodiaAperta({
           >
             {girata ? '↺ Torna alla copertina' : '↻ Gira la custodia'}
           </button>
+          {primoDiFila && (
+            <button
+              type="button"
+              onClick={guardaDiFila}
+              disabled={parte !== null || riponi !== 'no' || siGira}
+              className={pillola}
+              title={`Da «${primoDiFila.titolo}», poi gli altri uno dopo l’altro`}
+            >
+              ▶ Guarda di fila
+            </button>
+          )}
           <button type="button" onClick={rimetti} disabled={parte !== null} className={pillola}>
             Rimetti sullo scaffale
           </button>

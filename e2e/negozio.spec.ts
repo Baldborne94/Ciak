@@ -452,6 +452,20 @@ test('i film di una saga stanno in un cofanetto, con un disco per film', async (
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`), { timeout: 10_000 })
 })
 
+test('un cofanetto si guarda di fila anche dalla cineteca: parte dal film a metà, con la coda della saga', async ({ page }) => {
+  const saga = { belongs_to_collection: { id: 8091, name: 'Alien Collection', poster_path: '/alien-saga.jpg' } }
+  await mockTmdb(page, { detailOf: (tipo, n) => ({ ...DETTAGLI[`${tipo}-${n}`], ...(n === 348 || n === 679 ? saga : {}) }) })
+  await entra(page)
+
+  await page.getByRole('combobox', { name: 'Vai al reparto' }).selectOption('Film › Horror')
+  await scaffali(page).getByRole('button', { name: 'Alien (cofanetto, 2 film)' }).click()
+  // Senza aprirla né scegliere un disco: Aliens è a metà, e si riparte da lì.
+  await page.getByRole('dialog', { name: 'Alien' }).getByRole('button', { name: '▶ Guarda di fila' }).click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`), { timeout: 10_000 })
+  // Il lettore ha la coda del cofanetto: prima di Aliens c'è Alien.
+  await expect(page.getByRole('button', { name: 'Film precedente: Alien' })).toBeVisible()
+})
+
 test('un film in più parti (Memories) è una custodia sola, con un disco per parte', async ({ page }) => {
   const parti = ['01 - Magnetic Rose', '02 - Stink Bomb', '03 - Cannon Fodder'].map((p, i) => ({ nome: `Memories (1995) - ${p}.mp4`, peso: 7_000_000 + i }))
   const idParte = (i: number) => idLocale({ name: parti[i].nome, size: parti[i].peso })

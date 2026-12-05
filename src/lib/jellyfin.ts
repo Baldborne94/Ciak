@@ -4,6 +4,7 @@ import { italianoDaLingue, type EsameFile } from './esameFile'
 import { logFailure } from './logFailure'
 import { trickplayDa, type Trickplay } from './anteprime'
 import { capitoliDa, type Capitolo } from './capitoli'
+import { copiabile, SOLO_H264, type Decodifica } from './codecBrowser'
 
 // Il server di casa: Jellyfin, sul PC a cui è attaccato il disco coi film.
 // Ciak gli chiede l'elenco dei video e li riproduce da lì, come fa con la cartella:
@@ -434,7 +435,8 @@ export interface InfoJellyfin {
   sorgente: string // l'id della MediaSource
   contenitore: string
   // `bitrate` in bit al secondo, quando Jellyfin lo sa.
-  video: { codec: string; profondita: number | null; bitrate: number | null } | null
+  // `gamma` è il `VideoRangeType` di Jellyfin (SDR, HDR10, DOVI…).
+  video: { codec: string; profondita: number | null; bitrate: number | null; larghezza?: number | null; gamma?: string | null } | null
   audio: TracciaAudioJellyfin[]
   sottotitoli: SottotitoloJellyfin[]
   // Le miniature per la barra del tempo, se Jellyfin le ha preparate.
@@ -456,6 +458,8 @@ interface StreamGrezzo {
   IsTextSubtitleStream?: boolean
   IsForced?: boolean
   BitDepth?: number
+  Width?: number
+  VideoRangeType?: string
 }
 
 interface SorgenteGrezza {
@@ -486,7 +490,9 @@ export function infoDaSorgente(s: SorgenteGrezza): InfoJellyfin {
     dimensione: s.Size ?? null,
     sorgente: s.Id,
     contenitore: (s.Container ?? '').toLowerCase(),
-    video: v ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null } : null,
+    video: v
+      ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null, larghezza: v.Width ?? null, gamma: v.VideoRangeType ?? null }
+      : null,
     audio,
     // Solo quelli di testo: quelli a immagini (PGS dei Blu-ray) il browser
     // non li disegna, e Ciak nemmeno.
@@ -661,17 +667,51 @@ export function bitrateConversione(info: InfoJellyfin): number {
   return Math.min(20_000_000, Math.max(4_000_000, Math.round(origine * 1.5)))
 }
 
-export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin()): string {
+// Il bitrate da chiedere. Jellyfin copia il video solo se il suo bitrate sta
+// entro quello chiesto: un Blu-ray da 30 Mbps, col tetto di 20, si
+// riconvertiva da capo anche essendo già H.264, e la CPU del NAS non teneva il
+// passo. Quando il video si copia, il tetto è il file stesso (la rete lo
+// porta comunque com'è).
+export function bitratePerFlusso(info: InfoJellyfin, copia: boolean): number {
+  const conversione = bitrateConversione(info)
+  return copia ? Math.max(conversione, info.video?.bitrate ?? 0) : conversione
+}
+
+// Oltre il Full HD, convertire costa quattro volte tanto: un 4K che il
+// browser non decodifica si converte a 1080p, che il NAS regge.
+const LARGHEZZA_CONVERSIONE = 1920
+
+// Come Jellyfin deve trattare il video: copiarlo (i codec che il browser
+// decodifica, dopo l'H.264 che resta quello in cui convertire: Jellyfin
+// converte nel primo, copia se il file è in uno qualunque) o convertirlo,
+// al più in Full HD.
+export function parametriVideo(info: InfoJellyfin, dec: Decodifica): Record<string, string> {
+  const copia = copiabile(info.video, dec)
+  const codec = ['h264', ...(dec.hevc ? ['hevc'] : []), ...(dec.av1 ? ['av1'] : [])]
+  const p: Record<string, string> = {
+    VideoCodec: copia ? codec.join(',') : 'h264',
+    VideoBitrate: String(bitratePerFlusso(info, copia)),
+    // L'H.264 a 10 bit nessun browser lo decodifica: si converte.
+    'h264-videobitdepth': '8',
+  }
+  if (dec.hevc) p['hevc-videobitdepth'] = dec.hevc10 ? '10' : '8'
+  if (!copia && (info.video?.larghezza ?? 0) > LARGHEZZA_CONVERSIONE) {
+    p.MaxWidth = String(LARGHEZZA_CONVERSIONE)
+    p.MaxHeight = '1080'
+  }
+  return p
+}
+
+export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264): string {
   const id = idJellyfin(fileId)
   if (!config || !id) return ''
   const p = new URLSearchParams({
     MediaSourceId: info.sorgente,
     ...chiaveJellyfin(config.token),
     PlaySessionId: sessione,
-    VideoCodec: 'h264',
+    ...parametriVideo(info, dec),
     AudioCodec: 'aac',
     TranscodingMaxAudioChannels: '2',
-    VideoBitrate: String(bitrateConversione(info)),
     SegmentContainer: 'mp4',
     MinSegments: '1',
     BreakOnNonKeyFrames: 'true',
@@ -711,7 +751,8 @@ export function flussoMp4(fileId: string, info: InfoJellyfin, audio: number | nu
     DeviceId: idDispositivo(),
     Container: 'mp4',
     VideoCodec: 'h264',
-    VideoBitrate: String(bitrateConversione(info)),
+    VideoBitrate: String(bitratePerFlusso(info, copiabile(info.video, SOLO_H264))),
+    'h264-videobitdepth': '8',
     AudioCodec: 'aac',
     TranscodingMaxAudioChannels: '2',
     allowVideoStreamCopy: 'true',

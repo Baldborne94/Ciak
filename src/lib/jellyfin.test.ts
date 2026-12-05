@@ -25,6 +25,7 @@ import {
   fileIllegibile,
   infoVideoJellyfin,
   sottotitoloEsternoDa,
+  parametriVideo,
 } from './jellyfin'
 
 beforeEach(() => {
@@ -292,6 +293,44 @@ describe('flussoHlsRidotto', () => {
     expect(url.searchParams.get('AudioStreamIndex')).toBe('3')
     expect(url.searchParams.get('PlaySessionId')).toBe('sess-r')
     expect(flussoHlsRidotto('1AbCdEfGhIjKlMn', pesante, null, 's', config)).toBe('')
+  })
+})
+
+describe('parametriVideo', () => {
+  const conVideo = (v: Record<string, unknown>) => infoDaSorgente({ ...sorgente, Container: 'mkv', MediaStreams: [{ Index: 0, Type: 'Video', ...v }] })
+  const hevc = { hevc: true, hevc10: true, av1: false }
+  const soloH264 = { hevc: false, hevc10: false, av1: false }
+
+  it('un HEVC che il browser decodifica si copia: niente conversione per la CPU del NAS', () => {
+    const p = parametriVideo(conVideo({ Codec: 'hevc', BitDepth: 10, BitRate: 6_000_000, Width: 1920 }), hevc)
+    expect(p.VideoCodec).toBe('h264,hevc')
+    expect(p['hevc-videobitdepth']).toBe('10')
+    expect(p.MaxWidth).toBeUndefined()
+  })
+
+  it('dove non lo decodifica si converte in H.264, e un 4K a 1080p', () => {
+    const p = parametriVideo(conVideo({ Codec: 'hevc', BitDepth: 10, BitRate: 6_000_000, Width: 3840 }), soloH264)
+    expect(p.VideoCodec).toBe('h264')
+    expect(p.MaxWidth).toBe('1920')
+    expect(p.MaxHeight).toBe('1080')
+    expect(p['h264-videobitdepth']).toBe('8')
+  })
+
+  it('un 4K che si copia resta 4K: un tetto alla larghezza impedirebbe la copia', () => {
+    expect(parametriVideo(conVideo({ Codec: 'hevc', BitDepth: 10, Width: 3840 }), hevc).MaxWidth).toBeUndefined()
+  })
+
+  it('un Blu-ray H.264 da 30 Mbps chiede il suo bitrate: col tetto di 20 Jellyfin lo riconvertiva da capo', () => {
+    expect(Number(parametriVideo(conVideo({ Codec: 'h264', BitDepth: 8, BitRate: 30_000_000 }), soloH264).VideoBitrate)).toBe(30_000_000)
+    // Da convertire, il tetto resta.
+    expect(Number(parametriVideo(conVideo({ Codec: 'mpeg2video', BitDepth: 8, BitRate: 30_000_000 }), soloH264).VideoBitrate)).toBe(20_000_000)
+  })
+
+  it('l’indirizzo dell’HLS porta la scelta', () => {
+    const config = { url: 'https://casa.ts.net', token: 't', userId: 'u', utente: 'ale' }
+    const url = new URL(flussoHls(`jf-${ID}`, conVideo({ Codec: 'hevc', BitDepth: 8 }), null, 's', config, hevc))
+    expect(url.searchParams.get('VideoCodec')).toBe('h264,hevc')
+    expect(new URL(flussoHls(`jf-${ID}`, conVideo({ Codec: 'hevc', BitDepth: 8 }), null, 's', config)).searchParams.get('VideoCodec')).toBe('h264')
   })
 })
 

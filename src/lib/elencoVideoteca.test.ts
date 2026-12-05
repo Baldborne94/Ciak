@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { componiVideoteca } from './elencoVideoteca'
+import { componiVideoteca, titoliPerScheda } from './elencoVideoteca'
 import type { VideoFile } from './fileVideo'
 import type { InfoTitoli } from './useInfoTitoli'
 import type { VoceStreaming } from './streaming'
@@ -190,5 +190,26 @@ describe('i video di YouTube', () => {
     expect(v.serieGruppi).toHaveLength(0)
     expect(v.film.map((f) => f.riga.nome).sort()).toEqual(['Walkthrough S01E01', 'Walkthrough S01E02'])
     expect(v.film.every((f) => !f.riga.daSistemare)).toBe(true)
+  })
+})
+
+describe('titoliPerScheda', () => {
+  it('una serie conta uno, non i suoi episodi; un film in più file anche; i video di YouTube uno ciascuno', () => {
+    const tutti = [
+      ...[1, 2, 3].map((n) => video(`loc-24-${n}`, `24 S01E0${n}.mkv`, { categoria: 'SERIE TV', cartella: 'Season 1', serie: '24' })),
+      ...[1, 2].map((n) => video(`loc-ar-${n}`, `Arcane S01E0${n}.mkv`, { categoria: 'SERIE TV', cartella: 'Season 1', serie: 'Arcane' })),
+      video('loc-m1', 'Memories (1995) - 01 - Magnetic Rose.mkv', { categoria: 'FILM', cartella: 'Memories (1995)' }),
+      video('loc-m2', 'Memories (1995) - 02 - Stink Bomb.mkv', { categoria: 'FILM', cartella: 'Memories (1995)' }),
+      video('loc-alien', 'Alien (1979).mkv', { categoria: 'FILM' }),
+      video('loc-alien-2', 'Alien copia.mkv', { categoria: 'FILM' }),
+      video('loc-yt-1', 'Walkthrough S01E01 [aaaaaaaaaaa].mp4', { categoria: 'YouTube', cartella: 'Games' }),
+      video('loc-yt-2', 'Walkthrough S01E02 [bbbbbbbbbbb].mp4', { categoria: 'YouTube', cartella: 'Games' }),
+    ]
+    // Le due copie di Alien sono lo stesso film per TMDB.
+    const archivio = new Map(['loc-alien', 'loc-alien-2'].map((id) => [id, voce(id, { tmdb_id: 348, media_type: 'movie', titolo: 'Alien' })]))
+    const conti = titoliPerScheda(tutti, archivio)
+    expect(conti.get('SERIE TV')).toBe(2)
+    expect(conti.get('FILM')).toBe(2)
+    expect(conti.get('YouTube')).toBe(2)
   })
 })

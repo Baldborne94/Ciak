@@ -139,6 +139,9 @@ Due guardie automatiche, oltre ai test veri e propri:
   file: tutto ciò che è legato all'id (`user_streaming`, punto di ripresa,
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
   chiama ancora `drive_file_id`, per storia.
+- I numeri delle **schede della videoteca** (Tutto, Film, Serie TV…)
+  contano i titoli, non i file (`titoliPerScheda`): una serie è una, un film
+  in più file anche; i file stanno nel suggerimento.
 - L'**elenco della videoteca** (`StreamingPage`) di partenza è una parete di
   locandine (`GrigliaVideoteca`, «▦ Locandine | ≡ Righe», ricordata): le
   locandine sono le custodie della Cineteca (`custodieDaVideoteca`,
@@ -526,7 +529,8 @@ Due guardie automatiche, oltre ai test veri e propri:
     ⏮ ⏭, N e P, la schermata di blocco, e a film finito il «Prossimo film»
     («Prossimo · 3 di 60») col conto alla rovescia. La serie vince sempre.
     Sulla saga aperta «▶ Guarda di fila» parte dal film a metà, se no dal
-    primo non visto dopo l'ultimo visto (`daDoveCominciare`). Le raccolte di
+    primo non visto dopo l'ultimo visto (`daDoveCominciare`); lo stesso
+    pulsante sta sotto la custodia di un cofanetto nella Cineteca. Le raccolte di
     corti (i Looney Tunes) si guardavano tornando all'elenco a ogni film;
     farne una serie avrebbe perso le schede dei film.
   - la **sincronia automatica dei sottotitoli** («🎧 Sincronizza da solo»,
@@ -549,6 +553,18 @@ Due guardie automatiche, oltre ai test veri e propri:
     anticiparli, e anche il server scarta ciò che viene dopo. Costa un
     credito AI la prima volta; poi si ricorda (`ciak:riassunto:`,
     ricostruibile).
+  - il video del server di casa si **copia** invece di convertirlo quando il
+    browser lo decodifica (`codecBrowser.ts`: HEVC a 8 e 10 bit, AV1, chiesti
+    a Media Source; mai il Dolby Vision senza strato HDR10): convertire un
+    HEVC era il lavoro che la CPU del NAS non reggeva, e il film si fermava a
+    caricare. `parametriVideo` in `jellyfin.ts` chiede `VideoCodec`
+    «h264,hevc» (Jellyfin converte nel primo, copia se il file è in uno
+    qualunque), un bitrate che non impedisca la copia (Jellyfin copia solo
+    entro quello chiesto: un Blu-ray da 30 Mbps col tetto di 20 si
+    riconvertiva) e, solo convertendo, al più 1080p. Se il browser poi la
+    copia non la legge, `useFlussoCasa` torna all'H.264 una volta. La scorta
+    di hls.js è di due minuti (150 MB): il tetto di 60 MB a 20 Mbps erano 24
+    secondi;
   - hls.js si carica solo quando Jellyfin converte, e nella versione
     **light** (`hls.js/light`, i tipi in `src/hls-light.d.ts`): Jellyfin
     manda una lingua per flusso e niente sottotitoli dentro, che è ciò che la

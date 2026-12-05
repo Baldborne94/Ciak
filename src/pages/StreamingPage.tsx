@@ -35,7 +35,7 @@ import { daRiconoscere, doppioni } from '../lib/saluteVideoteca'
 import { dimenticaRitorno, leggiVistaVideoteca } from '../lib/viaggioCineteca'
 import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
-import { componiVideoteca, type FilmDellElenco } from '../lib/elencoVideoteca'
+import { componiVideoteca, titoliPerScheda, type FilmDellElenco } from '../lib/elencoVideoteca'
 import { custodieDaVideoteca, type Custodia } from '../lib/negozio'
 import { statoFilm } from '../lib/negozioCustodie'
 import { daDoveCominciare, statoPerLettore, type FilmInCoda } from '../lib/maratona'
@@ -182,7 +182,9 @@ export default function StreamingPage() {
 
   // Le schede della videoteca e i video della scheda scelta. Una scheda che non
   // esiste più (cartella rinominata o svuotata) torna a «Tutto».
-  const schede = schedeCategorie(video)
+  // Il numero di ogni scheda conta i titoli (una serie, non i suoi episodi).
+  const titoli = titoliPerScheda(video, archivio)
+  const schede = schedeCategorie(video).map((c) => ({ ...c, video: c.quanti, quanti: titoli.get(c.cartella) ?? c.quanti }))
   const schedaValida = scheda === '*' || schede.some((c) => (c.cartella ?? '') === scheda) ? scheda : '*'
   const mostrati = schedaValida === '*' ? video : video.filter((v) => (v.categoria ?? '') === schedaValida)
   const composta = componiVideoteca(mostrati, archivio, infoTitoli, raccolte, elenco.vistiNelDiario)
@@ -447,7 +449,7 @@ export default function StreamingPage() {
         />
       ) : (
         <>
-          {schede.length >= 2 && <SchedeVideoteca schede={schede} totale={video.length} scelta={schedaValida} onScegli={setScheda} />}
+          {schede.length >= 2 && <SchedeVideoteca schede={schede} totale={schede.reduce((n, c) => n + c.quanti, 0)} video={video.length} scelta={schedaValida} onScegli={setScheda} />}
           {/* Sul telefono no: lo dice la Salute, e qui spingeva giù le locandine. */}
           {nascosti > 0 && (
             <p className="mb-3 hidden text-sm text-zinc-500 sm:block">
