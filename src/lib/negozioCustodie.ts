@@ -1,3 +1,4 @@
+import { canaleYoutube, eYoutube } from './youtube'
 import type { VideotecaComposta } from './elencoVideoteca'
 import { nomeCategoria } from './fileVideo'
 import { distinguiFile, nomeParte } from './partiFilm'
@@ -67,6 +68,9 @@ export interface Custodia {
   // Le chiavi TMDB (`movie-348`, `tv-126308`) dei titoli che contiene: di un
   // cofanetto, i suoi film. Vuote se non è riconosciuto.
   chiavi: string[]
+  // Di un video di YouTube, il canale o la playlist (la sua sottocartella): è
+  // il suo scaffale, al posto del genere che TMDB non sa.
+  canale?: string
   // Le locandine dei film di un cofanetto che non ha un'immagine sua (una
   // saga fatta dalla cartella, o a mano senza copertina): sullo scaffale si
   // vede il mosaico, non il primo film, che si scambiava per un film solo.
@@ -172,6 +176,8 @@ export function custodieDaVideoteca(
   persone: Map<string, Persone> = new Map(),
   // La saga di TMDB di ogni film (`movie-348` → Alien), anche di quelli soli.
   sagheTmdb: Map<string, Collection | null> = new Map(),
+  // Le miniature dei video di YouTube (vedi useMiniatureYoutube): la loro copertina.
+  miniature: Map<string, string> = new Map(),
 ): Custodia[] {
   const sagaDi = (chiave: string) => {
     const s = sagheTmdb.get(chiave)
@@ -201,6 +207,8 @@ export function custodieDaVideoteca(
       aggiunto: riga.aggiunto ?? null,
       tipo: 'film',
       scheda: video.categoria ? nomeCategoria(video.categoria) : 'Film',
+      // Di YouTube: lo scaffale è il canale (o la playlist), la copertina la miniatura.
+      ...(eYoutube(video) ? { canale: canaleYoutube(video), copertina: miniature.get(video.id) ?? null } : {}),
       chiavi: chiave ? [chiave] : [],
       registi: persone.get(chiave)?.registi ?? [],
       attori: persone.get(chiave)?.attori ?? [],

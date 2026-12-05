@@ -14,6 +14,7 @@ export default function SagaVideoteca({
   cancellando = false,
   azioni,
   onMaratona,
+  daSistemare = 0,
   parti = false,
   children,
 }: {
@@ -32,6 +33,9 @@ export default function SagaVideoteca({
   azioni?: ReactNode
   // «▶ Guarda di fila»: i film uno dopo l'altro, come gli episodi (vedi maratona.ts).
   onMaratona?: () => void
+  // Quanti suoi film non sono riconosciuti o non hanno copertina: la saga
+  // compariva fra i «da sistemare» senza dire quali (dentro hanno il ⚠).
+  daSistemare?: number
   // Non una saga: un film solo in più file (le parti di Memories).
   parti?: boolean
   children: ReactNode
@@ -64,6 +68,11 @@ export default function SagaVideoteca({
             {anni && ` · ${anni}`}
             {visti > 0 && ` · ${visti === quanti ? (parti ? 'visto tutto' : 'tutti visti') : parti ? `${visti} viste` : `${visti} visti`}`}
           </span>
+          {daSistemare > 0 && (
+            <span className="block truncate text-xs text-amber-400">
+              ⚠ {daSistemare === 1 ? '1 film da sistemare' : `${daSistemare} film da sistemare`}: {aperta ? 'sono quelli col ⚠ qui sotto' : 'aprila per vedere quali'}
+            </span>
+          )}
         </span>
       </button>
       {aperta && (

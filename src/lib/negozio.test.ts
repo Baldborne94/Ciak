@@ -594,3 +594,14 @@ describe('postoDi', () => {
     expect(postoDi(pianta, 'non-c-e')).toBeUndefined()
   })
 })
+
+describe('la corsia YouTube', () => {
+  it('per genere gli scaffali sono i canali (le sottocartelle), non «Da riconoscere»', () => {
+    const tubo = (titolo: string, canale: string) => ({ ...custodia(titolo), scheda: 'YouTube', canale })
+    const scaffali = scaffaliPer([tubo('Outlast', 'Games'), tubo('Silent Hill 2', 'Games'), tubo('Ricetta', 'Video')], 'genere', GENERI)
+    expect(scaffali.map((s) => [s.nome, s.custodie.length])).toEqual([
+      ['Games', 2],
+      ['Video', 1],
+    ])
+  })
+})

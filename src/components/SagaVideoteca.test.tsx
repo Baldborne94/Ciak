@@ -86,4 +86,12 @@ describe('SagaVideoteca', () => {
     saga({ apertaSempre: true })
     expect(screen.queryByRole('button', { name: '▶ Guarda di fila' })).not.toBeInTheDocument()
   })
+
+  it('se dei suoi film sono da sistemare lo dice già da chiusa, e aperta indica quali', async () => {
+    saga({ daSistemare: 2 })
+    const riga = screen.getByRole('button', { name: /Alien/ })
+    expect(riga).toHaveTextContent('⚠ 2 film da sistemare: aprila per vedere quali')
+    await userEvent.click(riga)
+    expect(riga).toHaveTextContent('sono quelli col ⚠ qui sotto')
+  })
 })

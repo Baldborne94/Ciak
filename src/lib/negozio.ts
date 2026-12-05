@@ -116,7 +116,10 @@ export function scaffaliPer(custodie: Custodia[], reparto: Reparto, nomiGeneri: 
   for (const c of conGeneri) for (const g of new Set(c.generi)) conta.set(g, (conta.get(g) ?? 0) + 1)
   const diTutti = new Set(conGeneri.length >= 3 ? [...conta].filter(([, n]) => n / conGeneri.length >= GENERE_DI_TUTTI).map(([g]) => g) : [])
   for (const c of custodie) {
-    if (perGenere) {
+    // Un video di YouTube sta sullo scaffale del suo canale, per genere e per
+    // sottogenere: un genere non ce l'ha.
+    if (perGenere && c.canale) metti(c.canale, c)
+    else if (perGenere) {
       const noti = c.generi.filter((id) => nomiGeneri.has(id))
       const animato = noti.includes(ANIMAZIONE) && !diTutti.has(ANIMAZIONE)
       const g = animato ? ANIMAZIONE : (noti.find((id) => !diTutti.has(id)) ?? noti[0])

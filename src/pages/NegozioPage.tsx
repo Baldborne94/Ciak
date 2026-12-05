@@ -115,8 +115,8 @@ export default function NegozioPage() {
   // nemmeno sul suo espositore qui (vedi continuaAGuardare.ts).
   const [tolti] = usePersistedState<Tolti>(CHIAVE_TOLTI, {})
   const custodie = useMemo(
-    () => senzaTolti(custodieDaVideoteca(composta, archivio, persone, info.saghe), tolti).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
-    [composta, archivio, persone, sottogeneri, info.saghe, tolti],
+    () => senzaTolti(custodieDaVideoteca(composta, archivio, persone, info.saghe, elenco.miniature), tolti).map((c) => ({ ...c, sottogenere: c.chiavi.map((k) => sottogeneri.get(k)).find((s) => s) ?? null })),
+    [composta, archivio, persone, sottogeneri, info.saghe, tolti, elenco.miniature],
   )
   // Gli episodi usciti che mancano nella cartella, serie per serie.
   const stagioniTmdb = useStagioniSerie(useMemo(() => idSerieTmdb(composta.serieGruppi), [composta]))

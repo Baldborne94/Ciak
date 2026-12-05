@@ -84,3 +84,13 @@ describe('saluteVideoteca', () => {
   })
 })
 
+
+describe('la Salute e i video di YouTube', () => {
+  it('non sono «da riconoscere» né «senza italiano»: TMDB non li conosce, e i sottotitoli non li cerca nessuno', () => {
+    const tubo: VideoFile = { ...video('loc-yt', 'Outlast [abcdefghijk].mp4'), categoria: 'YouTube' }
+    const film = video('loc-f', 'Film.mp4')
+    expect(daRiconoscere([tubo, film], new Map()).map((v) => v.id)).toEqual(['loc-f'])
+    const esami = new Map([['loc-yt', { italiano: false } as EsameFile], ['loc-f', { italiano: false } as EsameFile]])
+    expect(senzaItaliano([tubo, film], esami, new Map()).map((g) => g.chiave)).toEqual(['loc-f'])
+  })
+})
