@@ -13,6 +13,7 @@ export default function SagaVideoteca({
   onCancella,
   cancellando = false,
   azioni,
+  onMaratona,
   parti = false,
   children,
 }: {
@@ -29,6 +30,8 @@ export default function SagaVideoteca({
   cancellando?: boolean
   // Altri comandi a saga aperta (per quelle fatte a mano: modificarla, la copertina).
   azioni?: ReactNode
+  // «▶ Guarda di fila»: i film uno dopo l'altro, come gli episodi (vedi maratona.ts).
+  onMaratona?: () => void
   // Non una saga: un film solo in più file (le parti di Memories).
   parti?: boolean
   children: ReactNode
@@ -67,8 +70,18 @@ export default function SagaVideoteca({
         <div id={idElenco} className="border-t border-theatre-800 bg-theatre-950/40">
           {/* In cima, subito sotto il nome: in fondo, dopo 133 film Disney, non
               li trovava nessuno. */}
-          {(azioni || onCancella) && (
-            <div role="toolbar" aria-label={`Comandi di ${nome}`} className="flex flex-wrap gap-x-5 gap-y-1 border-b border-theatre-800 px-4 py-2">
+          {(azioni || onCancella || onMaratona) && (
+            <div role="toolbar" aria-label={`Comandi di ${nome}`} className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-theatre-800 px-4 py-2">
+              {onMaratona && (
+                <button
+                  type="button"
+                  onClick={onMaratona}
+                  title={parti ? 'Tutte le parti, una dopo l’altra' : 'Dal film a cui eri arrivato, uno dopo l’altro, senza tornare all’elenco'}
+                  className="text-xs font-semibold text-projector transition hover:text-zinc-100"
+                >
+                  ▶ Guarda di fila
+                </button>
+              )}
               {azioni}
               {/* Solo a saga aperta: chiusa, un clic per sbaglio costerebbe troppo. */}
               {onCancella && (

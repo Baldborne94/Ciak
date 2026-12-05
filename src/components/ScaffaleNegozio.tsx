@@ -141,7 +141,7 @@ export function CopertinaSulloScaffale({ custodia: c, onScegli }: { custodia: Cu
         // nello scaffale, e a ogni cambio di livelli lo scaffale intero (disegnato
         // al doppio, vedi nitidezzaPer) si ridisegnava da capo: per un fotogramma
         // restava vuoto, un lampo ogni volta che il mirino passava su una copertina.
-        className="relative block overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4"
+        className="relative block overflow-hidden rounded bg-zinc-800 shadow-[4px_4px_8px_rgba(0,0,0,0.6)] outline-none ring-projector hover:-translate-y-2 focus-visible:-translate-y-2 focus-visible:ring-4 data-[mirata]:-translate-y-2 data-[mirata]:ring-4 data-[indicata]:-translate-y-2 data-[indicata]:ring-4"
         style={{
           width: u(MISURE.custodiaL),
           height: u(MISURE.custodiaA),

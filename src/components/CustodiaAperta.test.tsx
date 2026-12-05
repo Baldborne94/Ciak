@@ -501,5 +501,11 @@ describe('CustodiaAperta', () => {
     await userEvent.click(screen.getByRole('button', { name: '✕ Chiudi il trailer' }))
     expect(screen.queryByTitle('Trailer di Alien')).toBeNull()
   })
-})
 
+  it('dice in che reparto sta sugli scaffali, e ci porta', async () => {
+    const onVai = vi.fn()
+    render(<CustodiaAperta custodia={custodia()} generi={['Horror']} onChiudi={vi.fn()} onGuarda={vi.fn()} scaffale={{ reparto: 'Horror', onVai }} />)
+    await userEvent.click(screen.getByRole('button', { name: '📍 Sullo scaffale: Horror' }))
+    expect(onVai).toHaveBeenCalledTimes(1)
+  })
+})

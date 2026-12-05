@@ -59,3 +59,18 @@ export function postoSulloScaffale(id: string): HTMLElement | null {
   )
   return i === null ? null : posti[i]
 }
+
+// «📍 Sullo scaffale»: la custodia al suo posto in un modulo (non quella
+// sull'espositore da cui la si è presa) si alza e si cerchia per qualche
+// secondo, come quella puntata dal mirino. Di colpo, senza animazione: una
+// transizione porterebbe la custodia su un livello grafico suo, e lo scaffale
+// ridisegnato lampeggerebbe (vedi CopertinaSulloScaffale).
+export const INDICATA_MS = 4000
+export function indicaSulloScaffale(modulo: string, id: string, radice: ParentNode = document): HTMLElement | null {
+  const suo = [...radice.querySelectorAll<HTMLElement>('[data-modulo]')].find((m) => m.dataset.modulo === modulo)
+  const custodia = suo ? [...suo.querySelectorAll<HTMLElement>(`[${ATTRIBUTO_POSTO}]`)].find((c) => c.getAttribute(ATTRIBUTO_POSTO) === id) : undefined
+  if (!custodia) return null
+  custodia.setAttribute('data-indicata', '')
+  setTimeout(() => custodia.removeAttribute('data-indicata'), INDICATA_MS)
+  return custodia
+}

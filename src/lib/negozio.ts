@@ -514,6 +514,17 @@ export function moduloCon(pianta: Pianta, id: string): Modulo | undefined {
   return pianta.moduli.find((m) => m.blocchi.some((b) => b.righe.some((riga) => riga.some((c) => c.id === id))))
 }
 
+// Il suo posto sugli scaffali: il modulo e il reparto. Presa da un espositore
+// («Ultimi arrivi», «Continua a guardare») una custodia non diceva dove
+// ritrovarla.
+export function postoDi(pianta: Pianta, id: string): { modulo: Modulo; reparto: string } | undefined {
+  for (const m of pianta.moduli) {
+    const b = m.blocchi.find((b) => b.righe.some((riga) => riga.some((c) => c.id === id)))
+    if (b) return { modulo: m, reparto: b.reparto }
+  }
+  return undefined
+}
+
 // ── Camminare ───────────────────────────────────────────────────────────────
 
 // Dove si sta e dove si guarda. `direzione` in radianti: 0 guarda verso il

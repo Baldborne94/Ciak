@@ -705,6 +705,16 @@ test('all’ingresso «Continua a guardare» ha ciò che hai lasciato a metà, e
   await expect(continua.getByRole('button', { name: 'Alien (1979)' })).toHaveCount(0)
   await continua.getByRole('button', { name: 'Aliens (1986)' }).click()
   await expect(page.getByRole('dialog', { name: 'Aliens' }).getByText('Lasciato a metà')).toBeVisible()
+
+  // Presa dall'espositore, dice dove sta sugli scaffali e ci porta: la sua
+  // copia nel reparto è lì davanti, indicata.
+  const allIngresso = await sala(page)
+  await page.getByRole('dialog', { name: 'Aliens' }).getByRole('button', { name: '📍 Sullo scaffale: Azione' }).click()
+  await expect(page.getByRole('dialog', { name: 'Aliens' })).toHaveCount(0)
+  await expect.poll(() => sala(page)).not.toBe(allIngresso)
+  const alSuoPosto = scaffali(page).getByRole('button', { name: 'Aliens (1986)' })
+  await expect(alSuoPosto).toBeInViewport()
+  await expect(alSuoPosto).toHaveAttribute('data-indicata', '')
 })
 
 test('dalla scheda di un titolo «Prendilo dalla cineteca» porta davanti al suo scaffale, con la custodia in mano', async ({ page }) => {
