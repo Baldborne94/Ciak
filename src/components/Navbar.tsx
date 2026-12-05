@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useIdentityCtx } from '../lib/identityCtx'
 import { EVENTO_CERCA_OVUNQUE } from '../lib/ricercaUnica'
@@ -15,15 +15,11 @@ const primary = [
   { to: '/search', label: 'Cerca' },
 ]
 
-// La videoteca con tutte le sue pagine: Salute, Valigia, Dialoghi e Anno si
-// trovavano solo nel «⋯ Altro» dentro l'elenco, cioè solo da chi sapeva che
-// c'erano. Anche senza cartella collegata ci sono i film aperti dal dispositivo.
-const videoteca: VoceMenu[] = [
-  // Le due viste della stessa videoteca: «☰ Elenco» apre sempre l'elenco
-  // (`?vista=elenco`): senza, /streaming riapriva l'ultima vista usata, e
-  // dalla Cineteca «La videoteca» riportava alla Cineteca.
-  { to: '/streaming?vista=elenco', label: '☰ Elenco', end: true },
-  { to: '/streaming/cineteca', label: '🎞️ Cineteca (3D)' },
+// La videoteca è una voce sola: dentro si sceglie Elenco o Cineteca. Le sue
+// pagine di servizio stanno a parte, in «🧰 Strumenti»: insieme in una
+// tendina «Videoteca» confondevano la videoteca con i suoi attrezzi.
+const videoteca = { to: '/streaming', label: '🎬 Videoteca' }
+const strumenti: VoceMenu[] = [
   { to: '/streaming/salute', label: '🩺 Salute' },
   { to: '/streaming/valigia', label: '🧳 Valigia' },
   { to: '/streaming/dialoghi', label: '💬 Cerca nei dialoghi' },
@@ -73,6 +69,7 @@ export default function Navbar() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const bambini = useProfiloBambini()
+  const videotecaAttiva = pathname.startsWith('/streaming') && !dentro(pathname, strumenti)
   const [menuAperto, setMenuAperto] = useState(false)
 
   // Il menu si chiude da solo quando cambi pagina: lasciarlo aperto sopra la
@@ -148,9 +145,21 @@ export default function Navbar() {
             </li>
           ))}
 
-          <MenuATendina etichetta="🎬 Videoteca" voci={videoteca} attivo={dentro(pathname, videoteca)} />
+          <li>
+            {/* Accesa nella videoteca e nella Cineteca, non negli strumenti, che hanno la loro tendina. */}
+            {/* Un Link e non un NavLink: questo si dichiarerebbe attivo da sé in
+                ogni /streaming/…, anche negli strumenti. */}
+            <Link
+              to={videoteca.to}
+              aria-current={videotecaAttiva ? 'page' : undefined}
+              className={linkClass({ isActive: videotecaAttiva })}
+            >
+              {videoteca.label}
+            </Link>
+          </li>
           <MenuATendina etichetta="Le mie liste" voci={lists} attivo={dentro(pathname, lists)} />
           <MenuATendina etichetta="Scopri" voci={scopri} attivo={dentro(pathname, scopri)} />
+          <MenuATendina etichetta="🧰 Strumenti" voci={strumenti} attivo={dentro(pathname, strumenti)} />
 
           {trailing.map((link) => (
             <li key={link.to}>
@@ -257,8 +266,8 @@ export default function Navbar() {
         <div id="menu-mobile" className="border-t border-theatre-800/80 xl:hidden">
           <nav aria-label="Menu principale" className="container-cine space-y-5 py-4">
             {[
-              { titolo: 'Sfoglia', voci: [...primary, ...trailing, { to: '/guida', label: '❓ Guida' }] },
-              { titolo: 'Videoteca', voci: videoteca },
+              { titolo: 'Sfoglia', voci: [...primary, videoteca, ...trailing, { to: '/guida', label: '❓ Guida' }] },
+              { titolo: 'Strumenti', voci: strumenti },
               { titolo: 'Scopri', voci: scopri },
               {
                 titolo: 'Il tuo archivio',
@@ -274,7 +283,7 @@ export default function Navbar() {
                     <li key={link.to}>
                       <NavLink
                         to={link.to}
-                        end={link.to === '/' || link.to.startsWith('/streaming?')}
+                        end={link.to === '/' || link.to === '/streaming'}
                         className={({ isActive }) =>
                           // py-3: un bersaglio che si prende col pollice senza
                           // mirare, non una riga di testo da centrare.

@@ -8,12 +8,12 @@ import { fileDallaCartella } from './cartellaLocale'
 import { copiaFilmInCiak } from './copiaInCiak'
 import { logFailure } from './logFailure'
 import { usePersistedState } from './usePersistedState'
-import { candidatiValigia, riempiValigia, type VideoValigia } from './valigia'
+import { candidatiValigia, spazioUtile, totaleValigia, videoDellaValigia, type VideoValigia } from './valigia'
 import type { User } from '@supabase/supabase-js'
 
-// La valigia (vedi valigia.ts) nella pagina: cosa proporre dai dati della
-// videoteca, quanto spazio c'è, e il salvataggio in fila di ciò che si
-// sceglie. Uno alla volta: due film da gigabyte insieme si contendono la rete
+// La valigia (vedi valigia.ts) nella pagina: ciò che si sceglie (ricordato
+// sul dispositivo, così si può preparare in più volte), i suggerimenti, quanto
+// spazio c'è, e il salvataggio in fila di ciò che si è scelto. Uno alla volta: due film da gigabyte insieme si contendono la rete
 // (e il PC di casa, che li converte) senza finire prima.
 
 export type StatoVoce = 'attesa' | 'salvo' | 'fatto' | 'errore'
@@ -37,7 +37,7 @@ export function useValigia(user: User | null) {
   const [liberi, setLiberi] = useState<number | null>(null)
   const [salvati, setSalvati] = useState<Set<string> | null>(null)
   const [daVedere, setDaVedere] = useState<Set<string>>(new Set())
-  const [esclusi, setEsclusi] = useState<Set<string>>(new Set())
+  const [sceltiId, setSceltiId] = usePersistedState<string[]>('ciak:valigia-scelti', [])
   const [stati, setStati] = useState<Record<string, StatoVoce>>({})
   const [messaggio, setMessaggio] = useState<string | null>(null)
   // Quelli salvati in questa visita: dalla valigia escono (sono già in Ciak),
@@ -63,20 +63,29 @@ export function useValigia(user: User | null) {
     )
   }, [user])
 
-  const candidati = useMemo(
-    () => (salvati ? candidatiValigia({ video: elenco.video, archivio: elenco.archivio, vistiNelDiario: elenco.vistiNelDiario, daVedere, salvati }) : []),
-    [elenco.video, elenco.archivio, elenco.vistiNelDiario, daVedere, salvati],
+  // Tutto ciò che si può mettere in valigia; ciò che è già salvato no.
+  const tutti = useMemo(
+    () => (salvati ? videoDellaValigia({ video: elenco.video, archivio: elenco.archivio, salvati }) : []),
+    [elenco.video, elenco.archivio, salvati],
   )
-  // Ciò che si toglie a mano lascia il posto ad altro.
-  const piano = useMemo(
-    () => riempiValigia(candidati.filter((c) => !esclusi.has(c.id)), { byteLiberi: liberi ?? 0, minuti: giorni * orePerGiorno * 60 }),
-    [candidati, esclusi, liberi, giorni, orePerGiorno],
-  )
+  // Le scelte, nell'ordine in cui si sono fatte; un video salvato o non più
+  // nella videoteca esce da sé.
+  const scelti = useMemo(() => {
+    const perId = new Map(tutti.map((v) => [v.id, v]))
+    return sceltiId.flatMap((id) => perId.get(id) ?? [])
+  }, [tutti, sceltiId])
+  const totale = useMemo(() => totaleValigia(scelti), [scelti])
+  // I suggerimenti: proposte, che entrano solo se le si aggiunge.
+  const suggerimenti = useMemo(() => {
+    if (!salvati) return []
+    const dentro = new Set(sceltiId)
+    return candidatiValigia({ video: elenco.video, archivio: elenco.archivio, vistiNelDiario: elenco.vistiNelDiario, daVedere, salvati }).filter((c) => !dentro.has(c.id))
+  }, [elenco.video, elenco.archivio, elenco.vistiNelDiario, daVedere, salvati, sceltiId])
 
   const inCorso = Object.values(stati).includes('salvo')
   async function salvaTutto() {
     setMessaggio(null)
-    const lista = piano.scelti.filter((v) => stati[v.id] !== 'fatto')
+    const lista = scelti.filter((v) => stati[v.id] !== 'fatto')
     setStati((s) => ({ ...s, ...Object.fromEntries(lista.map((v) => [v.id, 'attesa' as const])) }))
     let falliti = 0
     let ultimo: unknown = null
@@ -110,11 +119,17 @@ export function useValigia(user: User | null) {
     orePerGiorno,
     setOrePerGiorno,
     liberi,
-    candidati,
-    piano,
-    togli: (id: string) => setEsclusi((e) => new Set(e).add(id)),
-    rimettiTutti: () => setEsclusi(new Set()),
-    esclusi: esclusi.size,
+    tutti,
+    scelti,
+    totale,
+    suggerimenti,
+    // Il tempo che si avrà e lo spazio che si può usare: per dire se ci sta,
+    // non per scegliere al posto di chi parte.
+    minutiDisponibili: giorni * orePerGiorno * 60,
+    byteUtili: liberi === null ? null : spazioUtile(liberi),
+    aggiungi: (...ids: string[]) => setSceltiId((s) => [...s, ...ids.filter((id) => !s.includes(id))]),
+    togli: (id: string) => setSceltiId((s) => s.filter((x) => x !== id)),
+    svuota: () => setSceltiId([]),
     stati,
     salvatiOra,
     inCorso,

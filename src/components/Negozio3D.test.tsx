@@ -390,3 +390,28 @@ describe('Negozio3D, gli scaffali che non si vedono', () => {
     expect(screen.getByRole('button', { name: nome })).toBeInTheDocument()
   })
 })
+
+describe('Negozio3D, gli arredi che non si vedono', () => {
+  it('all’ingresso i cartelli delle corsie sono accesi; in fondo a una corsia, alle spalle, diventano trasparenti', () => {
+    // Lasciati sempre accesi, all'ingresso gli arredi tenevano un terzo della
+    // memoria grafica anche da lontano: su un tablet pezzi di scaffale
+    // restavano vuoti.
+    const reparti = Array.from({ length: 12 }, (_, i) => ({ nome: `Genere ${i}`, custodie: Array.from({ length: 24 }, (_, j) => custodia(`Titolo ${i}-${j}`)) }))
+    const pianta = disponiNegozio([{ nome: 'Film', scaffali: reparti }])
+    const cartelli = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('[data-in-vista]')].filter((el) => el.textContent?.includes('Film'))
+    const { container, rerender } = render(<Negozio3D pianta={pianta} ingresso="genere" destinazione={null} inPausa={false} onScegli={() => {}} />)
+    expect(cartelli(container).length).toBeGreaterThan(0)
+    expect(cartelli(container).every((el) => el.style.opacity === '')).toBe(true)
+    // Il modulo più in fondo, guardato di fronte: l'ingresso è alle spalle, lontano.
+    const fondo = pianta.moduli.reduce((a, b) => (b.z < a.z ? b : a))
+    rerender(<Negozio3D pianta={pianta} ingresso="genere" destinazione={{ posa: { ...davantiA(fondo), direzione: 0 }, n: 1 }} inPausa={false} onScegli={() => {}} />)
+    expect(cartelli(container).every((el) => el.style.opacity === '0')).toBe(true)
+  })
+
+  it('pavimento e soffitto sono disegnati piccoli e ingranditi: in memoria grafica ci stanno per intero', () => {
+    const { container } = entra()
+    const ingranditi = [...container.querySelectorAll<HTMLElement>('[data-testid="sala"] > div')].filter((el) => /scale\(4\)$/.test(el.style.transform))
+    // Il pavimento e il soffitto (almeno).
+    expect(ingranditi.length).toBeGreaterThanOrEqual(2)
+  })
+})

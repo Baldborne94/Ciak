@@ -570,30 +570,24 @@ test('una cartella vuota spiega come riempirla', async ({ page }) => {
   await expect(page.getByText(/Non ho trovato video nella cartella «Ciak»/)).toBeVisible()
 })
 
-test('la videoteca ha una tendina sua nel menu, con tutte le sue pagine', async ({ page }) => {
+test('la videoteca è una voce sola del menu; Salute, Valigia, Dialoghi e Anno stanno in «🧰 Strumenti»', async ({ page }) => {
   await mockCartella(page)
   await page.goto('/')
 
-  // Si chiama come nella barra in basso; dentro ci sono anche Salute, Valigia,
-  // Dialoghi e Anno, che prima si trovavano solo nel «⋯ Altro» dell'elenco.
-  await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
-  for (const voce of ['🎞️ Cineteca (3D)', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca']) {
+  // Insieme in una tendina «Videoteca» confondevano la videoteca con i suoi attrezzi.
+  await page.getByRole('button', { name: /🧰 Strumenti/ }).click()
+  for (const voce of ['🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca']) {
     await expect(page.getByRole('link', { name: voce })).toBeVisible()
   }
   await page.getByRole('link', { name: '🩺 Salute' }).click()
   await expect(page).toHaveURL(/\/streaming\/salute$/)
-  // Dentro una sua pagina la voce resta accesa: la barra dice dove si è.
-  await expect(page.getByRole('button', { name: /🎬 Videoteca/ })).toHaveAttribute('aria-current', 'page')
+  // Accesa la tendina degli strumenti, non la videoteca.
+  await expect(page.getByRole('button', { name: /🧰 Strumenti/ })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: '🎬 Videoteca' })).not.toHaveAttribute('aria-current', 'page')
 
-  // «☰ Elenco» apre l'elenco anche a chi l'ultima volta stava in Cineteca:
-  // prima riapriva l'ultima vista, e Elenco e Cineteca sembravano la stessa.
-  await page.evaluate(() => localStorage.setItem('ciak:videoteca-vista', 'cineteca'))
-  await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
-  await page.getByRole('link', { name: '☰ Elenco' }).click()
-  await expect(page).toHaveURL(/\/streaming\?vista=elenco$/)
-  await page.waitForTimeout(300)
-  await expect(page).toHaveURL(/\/streaming\?vista=elenco$/)
-  expect(await page.evaluate(() => localStorage.getItem('ciak:videoteca-vista'))).toBe('elenco')
+  await page.getByRole('link', { name: '🎬 Videoteca' }).click()
+  await expect(page).toHaveURL(/\/streaming$/)
+  await expect(page.getByRole('link', { name: '🎬 Videoteca' })).toHaveAttribute('aria-current', 'page')
 })
 
 test('un indirizzo di film non valido non finisce nel lettore', async ({ page }) => {
@@ -1633,8 +1627,7 @@ test('un episodio visto fino in fondo prima di essere riconosciuto si spunta, e 
   await expect(page.getByRole('link', { name: /▶ (Guarda|Riprendi)/ })).toHaveCount(0)
 
   // La videoteca lo riconosce e, visto che era arrivato alla fine, lo spunta.
-  await page.getByRole('button', { name: /🎬 Videoteca/ }).click()
-  await page.getByRole('link', { name: '☰ Elenco' }).click()
+  await page.getByRole('link', { name: '🎬 Videoteca' }).click()
   await collega(page)
   await expect.poll(() => db.tables.user_episodes?.[0]).toMatchObject({ tv_id: 2190, season_number: 3, episode_number: 6 })
   await expect.poll(() => db.tables.user_streaming?.find((r) => r.drive_file_id === ID['video-sp-r-0306'])?.visto_il).toBeTruthy()
@@ -2732,7 +2725,7 @@ test('«Nelle puntate precedenti»: il riassunto della storia fin qui, dalle tra
   expect(richieste).toHaveLength(1)
 })
 
-test('la valigia: gli episodi dopo l’ultimo visto, salvati in Ciak in fila per vederli senza rete', async ({ page }) => {
+test('la valigia la riempi tu: parte vuota, i suggerimenti entrano solo se li aggiungi, poi si salva in fila', async ({ page }) => {
   await mockCartella(page, { conShogun: true })
   const riga = (id: string, episodio: number, visto_il: string | null) => ({
     user_id: E2E_USER.id,
@@ -2760,17 +2753,26 @@ test('la valigia: gli episodi dopo l’ultimo visto, salvati in Ciak in fila per
   await page.getByRole('link', { name: '🧳 Prepara la valigia' }).click()
   await expect(page).toHaveURL(/\/streaming\/valigia$/)
 
+  // Prima Ciak la riempiva da solo, con cose che non si erano scelte.
   const valigia = page.getByRole('region', { name: 'In valigia' })
+  await expect(valigia).toContainText('La valigia è vuota')
+  const suggerimenti = page.getByRole('region', { name: 'Suggerimenti' })
+  await expect(suggerimenti).toContainText('Shōgun · S1E2')
+  await expect(suggerimenti).toContainText('La serie che stai guardando')
+  await suggerimenti.getByRole('button', { name: 'Aggiungi Shōgun · S1E2' }).click()
+  // Dalla videoteca si cerca anche ciò che Ciak non suggerirebbe.
+  await page.getByLabel('Cerca nella videoteca cosa portare').fill('shogun')
+  const aggiungi = page.getByRole('region', { name: 'Aggiungi dalla videoteca' })
+  await expect(aggiungi.getByRole('button', { name: 'Aggiungi Shōgun · S1E1' })).toBeVisible()
+  await aggiungi.getByRole('button', { name: 'Aggiungi Shōgun · S1E3' }).click()
   await expect(valigia.getByRole('listitem')).toHaveCount(2)
-  await expect(valigia).toContainText('Shōgun · S1E2')
-  await expect(valigia).toContainText('Shōgun · S1E3')
-  await expect(valigia).toContainText('La serie che stai guardando')
-  // Un giorno da un'ora: ci sta un episodio solo.
+  // Un giorno da un'ora: lo dice, ma non toglie niente al posto tuo.
   await page.getByLabel('Per quanti giorni').selectOption('1')
   await page.getByLabel('Ore al giorno').selectOption('1')
-  await expect(valigia.getByRole('listitem')).toHaveCount(1)
-  await page.getByLabel('Ore al giorno').selectOption('2')
+  await expect(valigia.getByRole('status')).toContainText('più del tempo che avrai')
   await expect(valigia.getByRole('listitem')).toHaveCount(2)
+  await page.getByLabel('Ore al giorno').selectOption('2')
+  await expect(valigia.getByRole('status')).toContainText('Ci sta')
 
   await page.getByRole('button', { name: '🧳 Salva in Ciak (2)' }).click()
   const salvatiOra = page.getByRole('region', { name: 'Salvati ora' })
@@ -2780,9 +2782,10 @@ test('la valigia: gli episodi dopo l’ultimo visto, salvati in Ciak in fila per
     return (await cache.keys()).map((r) => new URL(r.url).pathname).filter((p) => p.endsWith('/info.json')).length
   })
   expect(salvati).toBe(2)
-  // Già salvati: la prossima valigia non li ripropone.
+  // Già salvati: escono dalla valigia e non si propongono più.
   await page.reload()
-  await expect(page.getByText('Niente da mettere in valigia')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'In valigia' })).toContainText('La valigia è vuota')
+  await expect(page.getByRole('region', { name: 'Suggerimenti' })).toHaveCount(0)
 })
 
 test('la valigia senza una videoteca collegata dice da dove cominciare', async ({ page }) => {

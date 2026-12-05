@@ -48,7 +48,7 @@ describe('Navbar, il menu compatto', () => {
     const menu = screen.getByRole('navigation', { name: 'Menu principale' })
     for (const voce of [
       'Sala', 'Cerca', '📊 Statistiche', '❓ Guida',
-      '☰ Elenco', '🎞️ Cineteca (3D)', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca',
+      '🎬 Videoteca', '🩺 Salute', '🧳 Valigia', '💬 Cerca nei dialoghi', '📅 Il tuo anno in videoteca',
       '🗓️ In arrivo', '🏆 Da recuperare', '📚 Saghe', '🏅 Premi',
       'Da vedere', 'In corso', 'Abbandonati', 'Visti & Diario', 'Preferiti',
       'Liste personali', 'Profilo',

@@ -1,5 +1,6 @@
 import type { Pianta } from '../lib/negozio'
 import { NITIDEZZA, piano, u } from './salaNegozio'
+import { arredo3D } from '../lib/moduliInVista'
 
 // La pianta del negozio, appesa appena entrati: corsia per corsia, cosa c'è
 // dentro. Ogni voce è un pulsante che porta davanti al suo reparto, come
@@ -22,6 +23,7 @@ export default function TabelloneNegozio({ pianta, onVai }: { pianta: Pianta; on
   return (
     <section
       aria-label="Pianta della cineteca"
+      {...arredo3D(t.x, t.z, larghezza / 2)}
       className="flex flex-col overflow-hidden rounded-md border-projector bg-zinc-950/95 text-zinc-100"
       style={{
         ...posto,

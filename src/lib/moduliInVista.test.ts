@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LONTANO, moduliInVista } from './moduliInVista'
+import { LONTANO, SEMPRE_VICINO, arredo3D, arredoInVista, leggiArredo3D, moduliInVista } from './moduliInVista'
 import type { Modulo, Posa, Rettangolo } from './negozio'
 
 // Due gondole lungo z (da 0 a 1600), con la corsia fra loro a x 0..470:
@@ -44,5 +44,37 @@ describe('moduliInVista', () => {
 
   it('oltre LONTANO niente', () => {
     expect(moduliInVista(posa(235, 200 + LONTANO + 1000), { moduli, gondole }).size).toBe(0)
+  })
+})
+
+describe('arredoInVista', () => {
+  const espositore = { x: 0, z: 0, raggio: 200 }
+
+  it('davanti, anche lontano (entro LONTANO), si vede', () => {
+    expect(arredoInVista(posa(0, 2000), espositore)).toBe(true)
+  })
+
+  it('alle spalle si spegne, ma non se è vicino: girandosi non compare in ritardo', () => {
+    // Guardando verso l'ingresso (z crescente) l'espositore è alle spalle.
+    expect(arredoInVista(posa(0, 2000, Math.PI), espositore)).toBe(false)
+    expect(arredoInVista(posa(0, SEMPRE_VICINO + 150, Math.PI), espositore)).toBe(true)
+  })
+
+  it('oltre LONTANO niente; un arredo grande conta dal suo bordo', () => {
+    expect(arredoInVista(posa(0, LONTANO + 500), espositore)).toBe(false)
+    expect(arredoInVista(posa(0, LONTANO + 500), { ...espositore, raggio: 600 })).toBe(true)
+  })
+
+  it('un arredo largo di lato resta acceso finché un suo bordo può entrare nella vista', () => {
+    // A 90° dallo sguardo, a 1500: stretto è fuori, largo (la sala cinema) no.
+    expect(arredoInVista(posa(-1500, 0), espositore)).toBe(false)
+    expect(arredoInVista(posa(-1500, 0), { ...espositore, raggio: 1400 })).toBe(true)
+  })
+
+  it('la posizione viaggia in un attributo e torna uguale; un attributo rovinato non spegne niente', () => {
+    const valore = Object.values(arredo3D(120.4, -800, 190))[0]
+    expect(leggiArredo3D(valore)).toEqual({ x: 120, z: -800, raggio: 190 })
+    expect(leggiArredo3D('a b')).toBeNull()
+    expect(leggiArredo3D(null)).toBeNull()
   })
 })

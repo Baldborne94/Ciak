@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { BYTE_PER_ORA, candidatiValigia, MARGINE_SPAZIO, riempiValigia, type VideoValigia } from './valigia'
+import { BYTE_PER_ORA, candidatiValigia, MARGINE_SPAZIO, spazioUtile, totaleValigia, videoDellaValigia } from './valigia'
 import type { VideoFile } from './fileVideo'
 import type { VoceStreaming } from './streaming'
 
@@ -63,18 +63,26 @@ describe('candidatiValigia', () => {
   })
 })
 
-describe('riempiValigia', () => {
-  const v = (id: string, gb: number, minuti: number, serie: string | null = null): VideoValigia => ({ id, titolo: id, motivo: '', byte: gb * GB, stimato: false, minuti, serie })
+describe('la valigia scelta da chi parte', () => {
+  const righe = [
+    ep('sh2', 1, 'Shōgun', 2),
+    ep('sh1', 1, 'Shōgun', 1),
+    voce('alien', { tmdb_id: 348, titolo: 'Alien' }),
+  ]
+  const video = [...righe.map((r) => file(r.drive_file_id)), file('ignoto', null)]
+  const archivio = new Map(righe.map((r) => [r.drive_file_id, r]))
 
-  it('si ferma allo spazio (con un margine) e al tempo, saltando ciò che non ci sta', () => {
-    const r = riempiValigia([v('a', 2, 100), v('grande', 10, 100), v('b', 1, 100)], { byteLiberi: 4 / MARGINE_SPAZIO * GB, minuti: 1000 })
-    expect(r.scelti.map((x) => x.id)).toEqual(['a', 'b'])
-    expect(r).toMatchObject({ byte: 3 * GB, minuti: 200, fuori: 1 })
-    expect(riempiValigia([v('a', 1, 100), v('b', 1, 100)], { byteLiberi: 100 * GB, minuti: 150 }).scelti.map((x) => x.id)).toEqual(['a'])
+  it('si sceglie da tutta la videoteca, riconosciuta o no, in ordine; il già salvato no', () => {
+    // Prima Ciak la riempiva da solo, e la valigia era piena di cose non scelte.
+    const tutti = videoDellaValigia({ video, archivio, salvati: new Set(['alien']) })
+    expect(tutti.map((v) => v.titolo)).toEqual(['ignoto.mp4', 'Shōgun · S1E1', 'Shōgun · S1E2'])
+    expect(tutti.find((v) => v.id === 'ignoto')).toMatchObject({ motivo: 'Nella videoteca', minuti: 110, stimato: true })
   })
 
-  it('un episodio che non ci sta lascia fuori anche quelli dopo della stessa serie', () => {
-    const r = riempiValigia([v('e1', 1, 45, 's'), v('e2', 9, 45, 's'), v('e3', 1, 45, 's'), v('film', 1, 100)], { byteLiberi: 5 / MARGINE_SPAZIO * GB, minuti: 1000 })
-    expect(r.scelti.map((x) => x.id)).toEqual(['e1', 'film'])
+  it('il totale dice tempo e spazio di ciò che si è scelto; lo spazio utile lascia un margine', () => {
+    const tutti = videoDellaValigia({ video, archivio, salvati: new Set() })
+    expect(totaleValigia(tutti.filter((v) => v.id.startsWith('sh')))).toEqual({ byte: 2 * GB, minuti: 90 })
+    expect(totaleValigia([])).toEqual({ byte: 0, minuti: 0 })
+    expect(spazioUtile(10 * GB)).toBe(10 * GB * MARGINE_SPAZIO)
   })
 })

@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { CINEMA, type Fase, type SalaCinemaPianta } from '../lib/salaCinema'
-import { piano } from './salaNegozio'
+import { piano, pianoLieve } from './salaNegozio'
+import { arredo3D } from '../lib/moduliInVista'
 
 // La sala cinema dietro la parete di fondo della cineteca, in 3D col CSS come
 // il resto: lo schermo con le tende di velluto, il lettore DVD sotto, le file
@@ -41,25 +42,28 @@ export default memo(function SalaCinema({
   const proietta = aperte
   const metà = sc.larghezza / 2 + 40
   return (
-    <div aria-hidden="true" data-sala-cinema="" style={{ transformStyle: 'preserve-3d' }}>
+    // Dietro la parete di fondo: dalla cineteca si vede solo dalla porta, e
+    // lontana o alle spalle si spegne come gli arredi (vedi arredoInVista).
+    <div aria-hidden="true" data-sala-cinema="" {...arredo3D(cx, cz, Math.hypot(larghezza, profondita) / 2)} style={{ transformStyle: 'preserve-3d' }}>
       {/* La moquette, il soffitto e le pareti. */}
       <div
         style={{
-          ...piano(cx, 0, cz, larghezza, profondita, { x: 90 }),
-          background: 'radial-gradient(circle at 50% 50%, #3a0a12 0 3px, transparent 4px) 0 0 / 40px 40px, linear-gradient(#2a070d, #1a0408)',
+          // La moquette e il soffitto hanno puntini piccoli: ridotti a metà, non a un quarto.
+          ...pianoLieve(cx, 0, cz, larghezza, profondita, { x: 90 }, 2),
+          background: 'radial-gradient(circle at 50% 50%, #3a0a12 0 1.5px, transparent 2px) 0 0 / 20px 20px, linear-gradient(#2a070d, #1a0408)',
         }}
       />
-      <div style={{ ...piano(cx, altezza, cz, larghezza, profondita, { x: -90 }), background: 'radial-gradient(circle, rgba(255,240,200,0.55) 0 1.5px, transparent 2.5px) 0 0 / 90px 90px, #07050a' }} />
-      <div style={{ ...piano(s.x0, altezza / 2, cz, profondita, altezza, { y: 90 }), background: PARETE }} />
-      <div style={{ ...piano(s.x1, altezza / 2, cz, profondita, altezza, { y: -90 }), background: PARETE }} />
-      <div style={{ ...piano(cx, altezza / 2, s.z0, larghezza, altezza), background: PARETE }} />
+      <div style={{ ...pianoLieve(cx, altezza, cz, larghezza, profondita, { x: -90 }, 2), background: 'radial-gradient(circle, rgba(255,240,200,0.55) 0 0.75px, transparent 1.25px) 0 0 / 45px 45px, #07050a' }} />
+      <div style={{ ...pianoLieve(s.x0, altezza / 2, cz, profondita, altezza, { y: 90 }), background: PARETE }} />
+      <div style={{ ...pianoLieve(s.x1, altezza / 2, cz, profondita, altezza, { y: -90 }), background: PARETE }} />
+      <div style={{ ...pianoLieve(cx, altezza / 2, s.z0, larghezza, altezza), background: PARETE }} />
       {/* La parete della porta, vista da dentro: tre pezzi intorno al varco. */}
       {[
         { x: (s.x0 + c.porta.x0) / 2, l: c.porta.x0 - s.x0, y: altezza / 2, h: altezza },
         { x: (c.porta.x1 + s.x1) / 2, l: s.x1 - c.porta.x1, y: altezza / 2, h: altezza },
         { x: cx, l: c.porta.x1 - c.porta.x0, y: (altezza + CINEMA.altezzaPorta) / 2, h: altezza - CINEMA.altezzaPorta },
       ].map((p, i) => (
-        <div key={i} style={{ ...piano(p.x, p.y, s.z1 - 1, p.l, p.h, { y: 180 }), backfaceVisibility: 'hidden', background: PARETE }} />
+        <div key={i} style={{ ...pianoLieve(p.x, p.y, s.z1 - 1, p.l, p.h, { y: 180 }), backfaceVisibility: 'hidden', background: PARETE }} />
       ))}
       {/* «Uscita», sopra la porta, come in ogni sala. */}
       <div

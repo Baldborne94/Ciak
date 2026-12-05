@@ -42,12 +42,16 @@ export default function CopertinaCustodia({ custodia: c, misura, grande = false 
             className={`h-full w-full object-cover ${mosaico.length === 3 && i === 2 ? 'col-span-2' : ''}`}
           />
         ))}
-        {/* Il nome della collezione, come sulla costa di un cofanetto vero. */}
-        <span
-          className={`absolute inset-x-0 bottom-0 bg-black/80 text-center font-display leading-tight tracking-wide text-projector ${grande ? 'px-2 py-2 text-2xl' : 'px-1 py-1 text-sm'}`}
-        >
-          {c.titolo}
-        </span>
+        {/* Il nome della collezione solo in mano, su una riga, come sulla costa
+            di un cofanetto vero. Sullo scaffale la copertina è piccola: un nome
+            lungo («Looney Tunes Bugs Bunny 80th Anniversary Collection») andava
+            a capo sei volte e la copriva tutta. Lì lo dicono il cartellino
+            sotto e il nome del pulsante. */}
+        {grande && (
+          <span className="absolute inset-x-0 bottom-0 truncate bg-black/75 px-2 py-1 text-center font-display text-lg leading-tight tracking-wide text-projector">
+            {c.titolo}
+          </span>
+        )}
       </span>
     )
   }

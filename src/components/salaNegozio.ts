@@ -46,3 +46,26 @@ export function nitidezzaPer(densita: number): number {
 export const NITIDEZZA = nitidezzaPer(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
 export const u = (n: number) => n * NITIDEZZA
 
+
+// Un piano grande e senza dettagli (pavimento, soffitto, pareti, i fianchi
+// delle gondole) si disegna piccolo e si ingrandisce. Il browser tiene nella
+// memoria grafica ogni piano della sala per intero, anche la parte che non si
+// vede (in 3D non sa calcolare quale sia), e alla stessa misura su qualunque
+// schermo: pavimento e soffitto da soli pesavano più di tutti gli scaffali.
+// Su un tablet la memoria finiva e pezzi interi di scaffale restavano vuoti o
+// mezzi disegnati. Un quarto per lato è un sedicesimo della memoria (misurato),
+// e su un colore pieno o una sfumatura non si nota. I disegni nello sfondo
+// (piastrelle, plafoniere) vanno misurati nella misura ridotta: `/ riduzione`.
+export const RIDUZIONE = 4
+export function pianoLieve(
+  x: number,
+  altezza: number,
+  z: number,
+  larghezza: number,
+  alto: number,
+  giro: { y?: number; x?: number } = {},
+  riduzione = RIDUZIONE,
+): CSSProperties {
+  const p = piano(x, altezza, z, larghezza / riduzione, alto / riduzione, giro)
+  return { ...p, transform: `${p.transform} scale(${riduzione})` }
+}

@@ -137,15 +137,20 @@ describe('ArrediNegozio', () => {
 })
 
 describe('CopertinaCustodia', () => {
-  it('un cofanetto senza immagine sua mostra il mosaico dei film, col nome della collezione', () => {
-    render(<CopertinaCustodia custodia={custodia('Studio Ghibli', { tipo: 'cofanetto', poster: '/g1.jpg', mosaico: ['/g1.jpg', '/g2.jpg', '/g3.jpg'] })} misura="w185" />)
+  it('un cofanetto senza immagine sua mostra il mosaico dei film; il nome della collezione solo in mano', () => {
+    const ghibli = custodia('Studio Ghibli', { tipo: 'cofanetto', poster: '/g1.jpg', mosaico: ['/g1.jpg', '/g2.jpg', '/g3.jpg'] })
+    const { unmount } = render(<CopertinaCustodia custodia={ghibli} misura="w185" grande />)
+    expect(screen.getByTestId('mosaico')).toHaveTextContent('Studio Ghibli')
+    unmount()
+    // Sullo scaffale la scritta copriva la copertina: lì niente nome.
+    render(<CopertinaCustodia custodia={ghibli} misura="w185" />)
     const mosaico = screen.getByTestId('mosaico')
     expect([...mosaico.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([
       expect.stringContaining('/g1.jpg'),
       expect.stringContaining('/g2.jpg'),
       expect.stringContaining('/g3.jpg'),
     ])
-    expect(mosaico).toHaveTextContent('Studio Ghibli')
+    expect(mosaico).not.toHaveTextContent('Studio Ghibli')
   })
 
   it('un cofanetto coi loghi degli studi in comune li mostra in alto, con le locandine sotto', () => {
