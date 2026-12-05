@@ -99,6 +99,18 @@ describe('videoDaJellyfin', () => {
     expect(v).toMatchObject({ categoria: null, cartella: 'Alien (1979)' })
   })
 
+  it('salta il cestino del NAS (#recycle) e le altre cartelle di sistema: i film cancellati sarebbero doppioni', () => {
+    const v = videoDaJellyfin(
+      [
+        { Id: ID, Type: 'Movie', Path: '/volume1/Ciak/Film/Alien (1979)/Alien.mkv' },
+        { Id: ID2, Type: 'Movie', Path: '/volume1/Ciak/#recycle/Film/Alien (1979)/Alien.mkv' },
+        { Id: '27a641bb7cf83b9b409f4d868d9562d9', Type: 'Video', Path: '/volume1/Ciak/Film/@eaDir/Alien.mkv' },
+      ],
+      [{ Name: 'Ciak', Locations: ['/volume1/Ciak'] }],
+    )
+    expect(v.map((x) => x.id)).toEqual([`jf-${ID}`])
+  })
+
   it('salta gli elementi senza percorso o con un id che non è di Jellyfin', () => {
     expect(videoDaJellyfin([{ Id: ID, Type: 'Movie' }, { Id: 'x', Type: 'Movie', Path: '/a/b.mp4' }], [])).toEqual([])
   })

@@ -6,6 +6,17 @@ import { analizzaNomeFilm, cartellaDiExtra, cartellaRaccolta, filmDaCercare, sta
 // stanno, quali si mostrano. Logica pura, provata senza rete.
 
 // La cartella dei film: sul disco è quella che si collega (E:\Ciak).
+// Le cartelle e i file di sistema, che non sono videoteca: nascosti («.»), il
+// cestino di Windows ($RECYCLE.BIN), il cestino e le miniature di un NAS
+// Synology (#recycle, @eaDir). Il cestino del NAS, con la cartella su una sua
+// condivisione, faceva ricomparire i film cancellati in una scheda «#recycle»,
+// doppioni di quelli rimasti. Vale per la cartella collegata e per il server
+// di casa (una libreria di Jellyfin sulla condivisione intera).
+const DI_SISTEMA = /^[.$#@]/
+export function diSistema(nome: string): boolean {
+  return DI_SISTEMA.test(nome)
+}
+
 export const CARTELLA_CIAK = 'Ciak'
 
 export interface VideoFile {
