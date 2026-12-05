@@ -1,5 +1,5 @@
 import { miniaturaDi } from './youtube'
-import { CARTELLA_CIAK, type VideoFile } from './fileVideo'
+import { CARTELLA_CIAK, diSistema, type VideoFile } from './fileVideo'
 import { sottotitoliPerVideo, stagioneDaCartella } from './sottotitoli'
 import { cartellaDaChiudere, pianoCancellazione } from './pianoCancellazione'
 import { idLocale, registraFilmAperto, type FilmAperto } from './filmLocali'
@@ -37,14 +37,8 @@ const uguale = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 // SERIE TV…), poi la cartella del film o della stagione, e sopra la stagione
 // la serie. Chi sceglie la cartella che contiene «Ciak» (E:\) la ritrova lo
 // stesso: si scende in «Ciak» da soli.
-// Le cartelle e i file di sistema, che non sono videoteca: nascosti («.»), il
-// cestino di Windows ($RECYCLE.BIN), il cestino e le miniature di un NAS
-// Synology (#recycle, @eaDir). Il cestino del NAS, con la cartella su una sua
-// condivisione, faceva ricomparire i film cancellati in una scheda «#recycle».
-const DI_SISTEMA = /^[.$#@]/
-export function diSistema(nome: string): boolean {
-  return DI_SISTEMA.test(nome)
-}
+// Le cartelle di sistema (il cestino del NAS…): vedi diSistema in fileVideo.ts.
+export { diSistema }
 
 export function videoDaPercorsi(voci: VoceCartella[]): VideoFile[] {
   const conCiak = voci.length > 0 && voci.every((v) => v.percorso.length > 1 && uguale(v.percorso[0], CARTELLA_CIAK))

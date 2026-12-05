@@ -1,4 +1,4 @@
-import { CARTELLA_CIAK, titoloVideo, type VideoFile } from './fileVideo'
+import { CARTELLA_CIAK, diSistema, titoloVideo, type VideoFile } from './fileVideo'
 import { stagioneDaCartella } from './sottotitoli'
 import { italianoDaLingue, type EsameFile } from './esameFile'
 import { logFailure } from './logFailure'
@@ -271,6 +271,9 @@ export function videoDaJellyfin(elementi: ElementoGrezzo[], librerie: LibreriaGr
     if (!e.Path || !/^[0-9a-f]{32}$/i.test(e.Id)) continue
     const tutto = parti(e.Path)
     const nome = tutto[tutto.length - 1]
+    // Il cestino del NAS (#recycle) e le altre cartelle di sistema: i film
+    // cancellati, doppioni di quelli rimasti.
+    if (tutto.some(diSistema)) continue
     // La radice più lunga che lo contiene: librerie una dentro l'altra.
     const radice = radici
       .filter((r) => r.length < tutto.length && r.every((p, i) => uguale(p, tutto[i])))
