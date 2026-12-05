@@ -275,6 +275,55 @@ test('i film della stessa saga stanno in una cartella con la locandina della sag
   await expect(page.getByRole('list', { name: 'Film di Alien' }).getByTitle(/Aliens\.1986\.mp4/)).toBeVisible()
 })
 
+test('maratona di una saga: «▶ Guarda di fila» riparte da dove eri, e a fine film parte il successivo', async ({ page }) => {
+  await mockCartella(page, { conSaga: true })
+  const film = (drive_file_id: string, tmdb_id: number, titolo: string) => ({
+    id: `s-${drive_file_id}`,
+    user_id: E2E_USER.id,
+    drive_file_id,
+    nome_file: null,
+    tmdb_id,
+    media_type: 'movie',
+    titolo,
+    poster_path: `/poster-${tmdb_id}.jpg`,
+    stagione: null,
+    episodio: null,
+    abbinato_a_mano: false,
+    posizione: 0,
+    durata: 7000,
+    secondi_visti: 0,
+    visto_il: tmdb_id === 348 ? '2026-09-01T20:00:00Z' : null,
+  })
+  await mockSupabase(page, { user_streaming: [film(ID['video-alien-1979'], 348, 'Alien'), film(ID['video-aliens-1986'], 679, 'Aliens')] })
+  const saga = { id: 8091, name: 'Alien Collection', poster_path: '/alien-saga.jpg' }
+  await page.route('**/api/tmdb*', (route) => {
+    const path = new URL(route.request().url()).searchParams.get('path') ?? ''
+    if (path === '/movie/348') return route.fulfill({ json: movieDetail(348, 'Alien', { release_date: '1979-05-25', belongs_to_collection: saga }) })
+    if (path === '/movie/679') return route.fulfill({ json: movieDetail(679, 'Aliens', { release_date: '1986-07-18', belongs_to_collection: saga }) })
+    return route.fallback()
+  })
+
+  await page.goto('/streaming')
+  await collega(page)
+  await page.getByRole('button', { name: /^Alien ▸/ }).click()
+
+  // Alien è visto: la maratona riparte dal film dopo.
+  await page.getByRole('toolbar', { name: 'Comandi di Alien' }).getByRole('button', { name: '▶ Guarda di fila' }).click()
+  await expect(page).toHaveURL(alLettore('video-aliens-1986'))
+  // Aliens è l'ultimo: dopo non c'è niente, prima c'è Alien.
+  await expect(page.getByRole('button', { name: /^Film successivo/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Film precedente: Alien' }).click()
+  await expect(page).toHaveURL(alLettore('video-alien-1979'))
+
+  // Finito Alien, come per un episodio: il riquadro del film dopo, che parte da solo.
+  await expect(page.getByRole('button', { name: 'Film successivo: Aliens' })).toBeVisible()
+  await page.evaluate(() => document.querySelector('video')?.dispatchEvent(new Event('ended')))
+  const dopo = page.getByRole('region', { name: 'Prossimo film' })
+  await expect(dopo).toContainText('Prossimo · 2 di 2')
+  await expect(dopo).toContainText('Aliens')
+  await expect(page).toHaveURL(alLettore('video-aliens-1986'), { timeout: 15_000 })
+})
+
 test('i film di un pacchetto si riconoscono uno per uno e finiscono nella cartella della loro saga', async ({ page }) => {
   // «Transformers Complete Movie Collection/06 Transformers Bumblebee - Action
   // 2018…»: si cercava il nome del pacchetto, o il titolo con numero e genere

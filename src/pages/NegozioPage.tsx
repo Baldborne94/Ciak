@@ -5,7 +5,7 @@ import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { usePersistedState } from '../lib/usePersistedState'
 import { componiVideoteca } from '../lib/elencoVideoteca'
-import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloCon, moduloDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Reparto } from '../lib/negozio'
+import { arredaSala, chiaviPerLoghi, chiaviTitoli, custodieDaVideoteca, davantiA, disponiNegozio, filtraCustodie, moduloCon, moduloDi, postoDi, REPARTI, schedeNegozio, sezioniPer, type Custodia, type Reparto } from '../lib/negozio'
 import { raccolteUtente } from '../lib/lists'
 import { logFailure } from '../lib/logFailure'
 import type { Raccolta } from '../lib/raccolte'
@@ -25,6 +25,8 @@ import SchermoCheSiAllarga from '../components/SchermoCheSiAllarga'
 import { conSalaCinema, durataDi, versoLaPorta } from '../lib/salaCinema'
 import type { Destinazione } from '../lib/useCamminata'
 import { menoMovimento, useProiezione } from '../lib/useProiezione'
+import { codaDiDischi, statoPerLettore, type FilmInCoda } from '../lib/maratona'
+import { indicaSulloScaffale } from '../lib/postoSulloScaffale'
 import type { Disco, Posa } from '../lib/negozio'
 import CustodiaAperta from '../components/CustodiaAperta'
 import VistaVideoteca from '../components/VistaVideoteca'
@@ -143,7 +145,8 @@ export default function NegozioPage() {
   // Il disco preso dalla custodia va in sala: dalla porta si cammina al posto,
   // il disco va nel lettore DVD, tende, conto alla rovescia, e lo schermo si
   // allarga nel lettore (vedi salaCinema.ts).
-  const { proiezione, proietta } = useProiezione<Disco>({
+  // Il disco porta con sé la coda del suo cofanetto: finito, parte il film dopo (vedi maratona.ts).
+  const { proiezione, proietta } = useProiezione<Disco & { coda?: FilmInCoda[] }>({
     allaPartenza: () =>
       setDestinazione((d) => ({
         da: 'qui',
@@ -164,12 +167,26 @@ export default function NegozioPage() {
       const c = pianta.cinema
       if (c) setDestinazione((d) => ({ da: c.entrata, posa: c.posto, ms: durataDi('sala'), n: (d?.n ?? 0) + 1 }))
     },
-    alFilm: (d) => navigate(`/streaming/${d.videoId}`, { state: { titolo: d.titoloLettore, file: d.file } }),
+    alFilm: (d) => navigate(`/streaming/${d.videoId}`, { state: statoPerLettore({ id: d.videoId, titolo: d.titoloLettore, file: d.file }, d.coda) }),
   })
   const chiedeAlCatalogo = perPersona || reparto === 'sottogenere'
 
   // Il sottogenere scelto a mano vale per ogni titolo della custodia (tutti i
   // film di un cofanetto). La custodia in mano si aggiorna subito.
+  // «📍 Sullo scaffale»: davanti al suo modulo, con la custodia indicata.
+  function scaffaleDi(c: Custodia) {
+    const posto = postoDi(pianta, c.id)
+    if (!posto) return undefined
+    return {
+      reparto: posto.reparto,
+      onVai: () => {
+        setPresa(null)
+        setDestinazione((d) => ({ posa: davantiA(posto.modulo), n: (d?.n ?? 0) + 1 }))
+        indicaSulloScaffale(posto.modulo.chiave, c.id)
+      },
+    }
+  }
+
   async function scegliSottogenere(c: Custodia, sottogenere: string | null) {
     if (!user) return
     await Promise.all(c.chiavi.map((k) => salvaSottogenere(user.id, k, sottogenere)))
@@ -489,6 +506,7 @@ export default function NegozioPage() {
       {presa && (
         <CustodiaAperta
           custodia={presa}
+          scaffale={scaffaleDi(presa)}
           buchi={buchi.get(presa.id)}
           statoTitolo={(chiave) => titoli.find((t) => `${t.media_type}-${t.tmdb_id}` === chiave)?.status ?? null}
           onDaVedere={async (f) => {
@@ -506,7 +524,7 @@ export default function NegozioPage() {
             // Senza animazioni non si cammina verso la sala: si torna almeno
             // alla stessa ricerca.
             salvaRitorno({ posa: null, cerca })
-            proietta(d, d.titolo)
+            proietta({ ...d, coda: codaDiDischi(presa) }, d.titolo)
           }}
           onSottogenere={presa.chiavi.length > 0 && user ? (s) => scegliSottogenere(presa, s) : undefined}
         />

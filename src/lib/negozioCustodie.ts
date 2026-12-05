@@ -100,7 +100,7 @@ export interface Custodia {
 }
 
 // Iniziato e non finito, con la stessa soglia della riga del film.
-function statoFilm(voce: VoceStreaming | undefined): Disco['stato'] {
+export function statoFilm(voce: VoceStreaming | undefined): Disco['stato'] {
   if (!voce) return 'nuovo'
   if (voce.visto_il || contaComeVisto(voce.posizione, voce.durata, voce.secondi_visti ?? 0)) return 'visto'
   return voce.durata && voce.posizione / voce.durata > 0.02 ? 'riprendi' : 'nuovo'

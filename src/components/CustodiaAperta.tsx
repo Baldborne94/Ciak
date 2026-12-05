@@ -58,6 +58,7 @@ export default function CustodiaAperta({
   buchi = [],
   statoTitolo,
   onDaVedere,
+  scaffale,
 }: {
   custodia: Custodia
   // I nomi dei generi, già tradotti.
@@ -74,6 +75,9 @@ export default function CustodiaAperta({
   // (visto, già in «Da vedere»), e come metterli in «Da vedere».
   statoTitolo?: (chiave: string) => TitleStatus | null
   onDaVedere?: (film: MediaItem) => Promise<void>
+  // Dove sta sugli scaffali, e come andarci: presa da un espositore non si
+  // sapeva dove ritrovarla.
+  scaffale?: { reparto: string; onVai: () => void }
 }) {
   const [{ L, verticale }] = useState(() => misureCustodia(typeof window !== 'undefined' ? window.innerWidth : 1024, typeof window !== 'undefined' ? window.innerHeight : 768))
   const A = Math.round(L * PROPORZIONE)
@@ -531,6 +535,11 @@ export default function CustodiaAperta({
           <button type="button" onClick={rimetti} disabled={parte !== null} className={pillola}>
             Rimetti sullo scaffale
           </button>
+          {scaffale && (
+            <button type="button" onClick={scaffale.onVai} disabled={parte !== null} className={pillola} title="Portami davanti al suo scaffale">
+              📍 Sullo scaffale: {scaffale.reparto}
+            </button>
+          )}
         </div>
       </div>
     </Modal>

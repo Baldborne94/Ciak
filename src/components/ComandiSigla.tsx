@@ -15,6 +15,7 @@ export default function ComandiSigla({
   rivedi,
   onRivedi,
   prossimo,
+  filmDopo = null,
   finito,
   onProssimo,
 }: {
@@ -25,6 +26,8 @@ export default function ComandiSigla({
   onRivedi: () => void
   // Il prossimo episodio, quando è il momento di proporlo.
   prossimo: Pick<VoceStreaming, 'tmdb_id' | 'media_type' | 'stagione' | 'episodio'> | null
+  // Fuori da una serie, il film dopo nella maratona della saga (vedi maratona.ts).
+  filmDopo?: { titolo: string; posizione: string } | null
   finito: boolean
   onProssimo: () => void
 }) {
@@ -46,10 +49,14 @@ export default function ComandiSigla({
           </button>
         )}
       </div>
-      {etichetta && (
+      {(etichetta || filmDopo) && (
         // Sopra i comandi del browser in fondo al video.
         <div className="absolute bottom-16 right-2 sm:right-4">
-          <ProssimoEpisodio etichetta={etichetta} finito={finito} onVai={onProssimo} titolo={episodio?.name ?? null} immagine={episodio?.stillPath ? `${STILL}${episodio.stillPath}` : null} />
+          {etichetta ? (
+            <ProssimoEpisodio etichetta={etichetta} finito={finito} onVai={onProssimo} titolo={episodio?.name ?? null} immagine={episodio?.stillPath ? `${STILL}${episodio.stillPath}` : null} />
+          ) : (
+            filmDopo && <ProssimoEpisodio cosa="film" etichetta={filmDopo.posizione} finito={finito} onVai={onProssimo} titolo={filmDopo.titolo} />
+          )}
         </div>
       )}
     </>

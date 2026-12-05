@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SagaVideoteca from './SagaVideoteca'
 
@@ -74,5 +74,16 @@ describe('SagaVideoteca', () => {
     saga()
     await userEvent.click(screen.getByRole('button', { name: /Alien/ }))
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
+  })
+
+  it('aperta, «▶ Guarda di fila» fa partire la maratona; senza, il pulsante non c’è', async () => {
+    const onMaratona = vi.fn()
+    const { unmount } = saga({ onMaratona })
+    await userEvent.click(screen.getByRole('button', { name: /Alien/ }))
+    await userEvent.click(within(screen.getByRole('toolbar', { name: 'Comandi di Alien' })).getByRole('button', { name: '▶ Guarda di fila' }))
+    expect(onMaratona).toHaveBeenCalledTimes(1)
+    unmount()
+    saga({ apertaSempre: true })
+    expect(screen.queryByRole('button', { name: '▶ Guarda di fila' })).not.toBeInTheDocument()
   })
 })

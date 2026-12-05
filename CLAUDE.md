@@ -368,7 +368,11 @@ Due guardie automatiche, oltre ai test veri e propri:
   `/streaming/cineteca?prendi=movie-348`: `usePrendiDallaCineteca` aspetta
   l'elenco intero (prima, «non c'è» sarebbe «non ancora»), toglie scheda e
   ricerca se lo nascondono, porta davanti al modulo (`moduloCon`) e mette la
-  custodia in mano. «🗺️ Pianta» apre la sala vista dall'alto
+  custodia in mano. Una custodia in mano dice in che reparto sta
+  («📍 Sullo scaffale: Azione», `postoDi`): porta davanti al suo modulo e la
+  indica alzata e cerchiata per qualche secondo (`indicaSulloScaffale`,
+  `data-indicata`, senza animazione come la mirata); presa da un espositore
+  non si sapeva dove ritrovarla. «🗺️ Pianta» apre la sala vista dall'alto
   (`PiantaDallAlto`, HTML posizionato) con dove si è: sulla mappa solo un
   numero per modulo, accanto l'indice dei reparti per corsia coi numeri dei
   moduli (i nomi scritti sulla mappa, con una videoteca vera, finivano uno
@@ -490,6 +494,16 @@ Due guardie automatiche, oltre ai test veri e propri:
     «Prossimo · S27 · E5», «Inizia alla fine di questo episodio» durante la
     sigla finale e il conto alla rovescia a episodio finito, «▶ Guarda ora»
     e «Annulla».
+  - la **maratona di una saga** (`maratona.ts`, `useViciniNelLettore`): un
+    film aperto da una saga dell'elenco o dal cofanetto della Cineteca porta
+    la coda dei suoi film nello stato della navigazione (`state.coda`,
+    `statoPerLettore`, `codaDiDischi`), e il lettore la usa come gli episodi:
+    ⏮ ⏭, N e P, la schermata di blocco, e a film finito il «Prossimo film»
+    («Prossimo · 3 di 60») col conto alla rovescia. La serie vince sempre.
+    Sulla saga aperta «▶ Guarda di fila» parte dal film a metà, se no dal
+    primo non visto dopo l'ultimo visto (`daDoveCominciare`). Le raccolte di
+    corti (i Looney Tunes) si guardavano tornando all'elenco a ogni film;
+    farne una serie avrebbe perso le schede dei film.
   - la **sincronia automatica dei sottotitoli** («🎧 Sincronizza da solo»,
     `SincronizzaDaSolo`, `sincroniaAutomatica.ts`): per un minuto e mezzo di
     film (solo mentre va) un analizzatore nella catena audio della modalità

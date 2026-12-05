@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useParams } from 'react-router-dom'
 import { ErrorState } from '../components/States'
 import PannelloArchivio from '../components/PannelloArchivio'
 import MenuSottotitoli from '../components/MenuSottotitoli'
@@ -35,6 +35,8 @@ import { logFailure } from '../lib/logFailure'
 import { filmDaCercare, titoloNoto } from '../lib/sottotitoli'
 import { PUNTI_VUOTI } from '../lib/sigle'
 import { titoloDaMostrare } from '../lib/streaming'
+import type { StatoLettore } from '../lib/maratona'
+import { useViciniNelLettore } from '../lib/useViciniNelLettore'
 import { useArchivioStreaming } from '../lib/useArchivioStreaming'
 import { useSottotitoli } from '../lib/useSottotitoli'
 import { useElementoVideo } from '../lib/useElementoVideo'
@@ -84,7 +86,7 @@ export default function StreamingPlayerPage() {
 function LettoreStreaming() {
   const { fileId = '' } = useParams()
   // `da`: il secondo da cui partire (una battuta trovata nei dialoghi).
-  const stato = useLocation().state as { titolo?: string; file?: string; aperto?: number; da?: number } | null
+  const stato = useLocation().state as (StatoLettore & { aperto?: number; da?: number }) | null
   const valido = idFileValido(fileId)
   // Un film del disco (vedi filmLocali): il file scelto, quello della
   // cartella collegata o la copia salvata in Ciak. Si rilegge quando lo si
@@ -102,7 +104,6 @@ function LettoreStreaming() {
   const daDrive = !suCasa && !loc
   const [errore, setErrore] = useState<string | null>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const navigate = useNavigate()
   const schermo = useSchermoInteroLettore(videoRef)
   const { cinema } = schermo
   const posizione = useRef(0)
@@ -140,7 +141,7 @@ function LettoreStreaming() {
   // Il legame con l'archivio: quale titolo è, dove ci si era fermati, e a fine
   // visione «visto» nel diario (o l'episodio spuntato) e il voto.
   const archivio = useArchivioStreaming(fileId, valido)
-  const { caricata: archivioCaricato, applicaRipresa, prossimo, precedente } = archivio
+  const { caricata: archivioCaricato, applicaRipresa } = archivio
 
   // I sottotitoli: dal server di casa quelli che conosce Jellyfin; dal disco
   // quelli accanto al video, o trovati online (vedi useSottotitoli). Senza il
@@ -153,20 +154,9 @@ function LettoreStreaming() {
   const tracceSalvate = useSottotitoliCopia(fileId, locale, usaSalvati, sub.tracce)
   const tracce = usaSalvati ? tracceSalvate : sub.tracce
 
-  const vaiAlProssimo = useCallback(() => {
-    if (!prossimo) return
-    navigate(`/streaming/${prossimo.drive_file_id}`, {
-      state: { titolo: titoloDaMostrare(prossimo) ?? undefined, file: prossimo.nome_file ?? undefined },
-    })
-  }, [navigate, prossimo])
-  // Tornare all'episodio prima: dal lettore, dalla tastiera (P) e dalla
-  // schermata di blocco del telefono, come per il successivo.
-  const vaiAlPrecedente = useCallback(() => {
-    if (!precedente) return
-    navigate(`/streaming/${precedente.drive_file_id}`, {
-      state: { titolo: titoloDaMostrare(precedente) ?? undefined, file: precedente.nome_file ?? undefined },
-    })
-  }, [navigate, precedente])
+  // L'episodio accanto, o in una maratona il film accanto della saga: dal
+  // lettore, dalla tastiera (N, P) e dalla schermata di blocco del telefono.
+  const { prossimo, precedente, filmDopo, vaiAlProssimo, vaiAlPrecedente } = useViciniNelLettore(fileId, archivio, stato?.coda)
   const sigle = useSigleLettore(videoRef, archivio.voce, !!prossimo, vaiAlProssimo)
   const { serie, inCoda, finito, codaAutomatica } = sigle
   useEffect(() => {
@@ -502,7 +492,8 @@ function LettoreStreaming() {
           onSalta={() => sigle.saltaSigla()}
           rivedi={sigle.rivedi !== null}
           onRivedi={sigle.rivediSigla}
-          prossimo={inCoda || finito || codaAutomatica ? prossimo : null}
+          prossimo={inCoda || finito || codaAutomatica ? archivio.prossimo : null}
+          filmDopo={finito ? filmDopo : null}
           finito={finito || codaAutomatica}
           onProssimo={sigle.prossimoDallaSigla}
         />

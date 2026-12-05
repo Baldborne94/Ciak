@@ -1,16 +1,18 @@
-import { sigla } from '../lib/videoteca'
-import type { VoceStreaming } from '../lib/streaming'
+import type { Vicino } from '../lib/useViciniNelLettore'
 
 // Nella barra del lettore, gli episodi accanto, sempre a portata: non solo «il
-// prossimo» a fine episodio, ma anche tornare a quello prima.
+// prossimo» a fine episodio, ma anche tornare a quello prima. In una maratona
+// (una saga, una raccolta di corti) gli stessi pulsanti vanno al film accanto.
+const nome = (v: Vicino) => (v.tipo === 'film' ? 'Film' : 'Episodio')
+
 export default function PulsantiEpisodi({
   precedente,
   prossimo,
   onPrecedente,
   onProssimo,
 }: {
-  precedente: VoceStreaming | null
-  prossimo: VoceStreaming | null
+  precedente: Vicino | null
+  prossimo: Vicino | null
   onPrecedente: () => void
   onProssimo: () => void
 }) {
@@ -20,8 +22,8 @@ export default function PulsantiEpisodi({
         <button
           type="button"
           onClick={onPrecedente}
-          aria-label={`Episodio precedente: ${sigla(precedente) ?? ''}`}
-          title={`Episodio precedente (${sigla(precedente) ?? ''}) · P`}
+          aria-label={`${nome(precedente)} precedente: ${precedente.etichetta}`}
+          title={`${nome(precedente)} precedente (${precedente.etichetta}) · P`}
           className="rounded-md px-2 py-1 text-zinc-100 transition hover:bg-white/10"
         >
           ⏮
@@ -31,8 +33,8 @@ export default function PulsantiEpisodi({
         <button
           type="button"
           onClick={onProssimo}
-          aria-label={`Episodio successivo: ${sigla(prossimo) ?? ''}`}
-          title={`Episodio successivo (${sigla(prossimo) ?? ''}) · N`}
+          aria-label={`${nome(prossimo)} successivo: ${prossimo.etichetta}`}
+          title={`${nome(prossimo)} successivo (${prossimo.etichetta}) · N`}
           className="rounded-md px-2 py-1 text-zinc-100 transition hover:bg-white/10"
         >
           ⏭

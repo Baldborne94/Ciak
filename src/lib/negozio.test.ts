@@ -13,6 +13,7 @@ import {
   intervallo,
   moduloDi,
   muovi,
+  postoDi,
   posaIniziale,
   riempiModuli,
   scaffaliPer,
@@ -579,5 +580,17 @@ describe('camminare nel negozio', () => {
     expect(trasformazioneSala({ x: 10, z: -20, direzione: 0.5, inclinazione: 0.1 }, 700)).toBe(
       `translateZ(700px) rotateX(0.1rad) rotateY(0.5rad) translate3d(-10px, ${MISURE.occhi}px, 20px)`,
     )
+  })
+})
+
+describe('postoDi', () => {
+  it('dice in che modulo e in che reparto sta una custodia: presa da un espositore, la si ritrova', () => {
+    const pianta = disponiNegozio([sezione('Film', scaffale('Azione', 30), scaffale('Horror', 3))])
+    const horror = pianta.moduli.flatMap((m) => m.blocchi).find((b) => b.reparto === 'Horror')!
+    const id = horror.righe[0][0].id
+    const posto = postoDi(pianta, id)
+    expect(posto?.reparto).toBe('Horror')
+    expect(posto?.modulo.blocchi.some((b) => b.reparto === 'Horror')).toBe(true)
+    expect(postoDi(pianta, 'non-c-e')).toBeUndefined()
   })
 })

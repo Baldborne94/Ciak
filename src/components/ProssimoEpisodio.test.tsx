@@ -63,4 +63,16 @@ describe('ProssimoEpisodio', () => {
     passano(20)
     expect(onVai).not.toHaveBeenCalled()
   })
+
+  it('in una maratona dice il film dopo e a che punto si è, e a film finito parte da solo', () => {
+    const onVai = vi.fn()
+    const { rerender } = render(<ProssimoEpisodio cosa="film" etichetta="3 di 60" titolo="Hold the Lion, Please" finito={false} onVai={onVai} />)
+    const riquadro = screen.getByRole('region', { name: 'Prossimo film' })
+    expect(riquadro).toHaveTextContent('Prossimo · 3 di 60')
+    expect(riquadro).toHaveTextContent('Hold the Lion, Please')
+    expect(riquadro).toHaveTextContent('Inizia alla fine di questo film')
+    rerender(<ProssimoEpisodio cosa="film" etichetta="3 di 60" titolo="Hold the Lion, Please" finito onVai={onVai} />)
+    passano(10)
+    expect(onVai).toHaveBeenCalledTimes(1)
+  })
 })

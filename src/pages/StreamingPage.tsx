@@ -37,6 +37,8 @@ import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
 import { componiVideoteca, type FilmDellElenco } from '../lib/elencoVideoteca'
 import { custodieDaVideoteca, type Custodia } from '../lib/negozio'
+import { statoFilm } from '../lib/negozioCustodie'
+import { daDoveCominciare, statoPerLettore, type FilmInCoda } from '../lib/maratona'
 import { vocePerGriglia, schedaDellaSerie } from '../lib/grigliaVideoteca'
 import { GrigliaVideoteca } from '../components/GrigliaVideoteca'
 import VetrinaVideoteca from '../components/VetrinaVideoteca'
@@ -264,7 +266,8 @@ export default function StreamingPage() {
     return chiave ? (fatti.get(chiave)?.runtime ?? null) : null
   }
 
-  const rigaFilm = (v: VideoFile, riga: RigaVideoteca) => (
+  // In una saga il film porta con sé la coda della saga: finito, parte il successivo.
+  const rigaFilm = (v: VideoFile, riga: RigaVideoteca, coda?: FilmInCoda[]) => (
     <FilmVideoteca
       video={v}
       voce={archivio.get(v.id)}
@@ -273,7 +276,7 @@ export default function StreamingPage() {
       durata={durataDi(v.id)}
       genere={riga.generi.map((g) => nomiGeneri.get(g)).find(Boolean) ?? null}
       scaricato={scaricati.has(v.id)}
-      onApri={() => navigate(`/streaming/${v.id}`, { state: { titolo: riga.nome, file: v.name } })}
+      onApri={() => navigate(`/streaming/${v.id}`, { state: statoPerLettore({ id: v.id, titolo: riga.nome, file: v.name }, coda) })}
       onScegli={() => setScelta({ nome: riga.nome, ricerca: filmDaCercare(v.name, v.cartella, v.serie ?? null).titolo, video: [v] })}
     />
   )
@@ -285,6 +288,8 @@ export default function StreamingPage() {
     const anni = suoi.map((f) => f.riga.anno).filter((a): a is string => !!a)
     const primaLocandina = suoi.map((f) => archivio.get(f.video.id)?.poster_path).find((p): p is string => !!p) ?? null
     const listaId = saga.saga.listaId
+    const coda = suoi.map((f) => ({ id: f.video.id, titolo: f.riga.nome, file: f.video.name }))
+    const primo = daDoveCominciare(coda, (id) => statoFilm(archivio.get(id)))
     return (
       <SagaVideoteca
         nome={saga.saga.name}
@@ -329,6 +334,7 @@ export default function StreamingPage() {
           )
         }
         parti={saga.saga.parti}
+        onMaratona={primo && coda.length > 1 ? () => navigate(`/streaming/${primo.id}`, { state: statoPerLettore(primo, coda) }) : undefined}
         quanti={suoi.length}
         visti={suoi.filter((f) => !!archivio.get(f.video.id)?.visto_il).length}
         anni={anni.length === 0 ? null : anni[0] === anni[anni.length - 1] ? anni[0] : `${anni[0]}–${anni[anni.length - 1]}`}
@@ -337,7 +343,7 @@ export default function StreamingPage() {
         cancellando={cancellando === saga.chiave}
       >
         {suoi.map((f) => (
-          <li key={f.video.id}>{rigaFilm(f.video, f.riga)}</li>
+          <li key={f.video.id}>{rigaFilm(f.video, f.riga, coda)}</li>
         ))}
       </SagaVideoteca>
     )
