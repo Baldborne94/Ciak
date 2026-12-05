@@ -43,6 +43,7 @@ import { vocePerGriglia, schedaDellaSerie } from '../lib/grigliaVideoteca'
 import { GrigliaVideoteca } from '../components/GrigliaVideoteca'
 import VetrinaVideoteca from '../components/VetrinaVideoteca'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
+import RiprovaRiconoscimento from '../components/RiprovaRiconoscimento'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { useSulDispositivo } from '../lib/useSulDispositivo'
 import { eliminaDalDispositivo } from '../lib/eliminaDalDispositivo'
@@ -191,10 +192,12 @@ export default function StreamingPage() {
   const generiScheda = generiPresenti(righe, nomiGeneri)
   // Un genere che in questa scheda non c'è (cambiando scheda) vale «tutti».
   const genereValido = genere !== null && generiScheda.some((g) => g.id === genere) ? genere : null
-  const quantiDaSistemare = righe.filter((r) => r.daSistemare).length
+  // Finché i titoli riconosciuti non sono arrivati, ogni file sembrerebbe da sistemare.
+  const pronto = elenco.archivioPronto
+  const quantiDaSistemare = pronto ? righe.filter((r) => r.daSistemare).length : 0
   // Il numero sulla «Salute»: ciò che si sa senza leggere i file (quelli rotti
   // e i sottotitoli li controlla la pagina, file per file).
-  const problemiNoti = daRiconoscere(video, archivio).length + doppioni(video, archivio).length + elenco.nonRiproducibili.length
+  const problemiNoti = (pronto ? daRiconoscere(video, archivio).length + doppioni(video, archivio).length : 0) + elenco.nonRiproducibili.length
   // Sistemato l'ultimo, il filtro si spegne da solo invece di lasciare un elenco vuoto.
   const filtroDaSistemare = soloDaSistemare && quantiDaSistemare > 0
   const elencoMostrato = ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine)
@@ -238,6 +241,7 @@ export default function StreamingPage() {
         })
       }
       riconosciuta={!!gruppo.tmdb}
+      inAttesa={!pronto}
       tmdbId={gruppo.tmdb.startsWith('tv-') ? Number(gruppo.tmdb.slice(3)) : null}
       onScegliTitolo={() =>
         setScelta({
@@ -277,6 +281,7 @@ export default function StreamingPage() {
       genere={riga.generi.map((g) => nomiGeneri.get(g)).find(Boolean) ?? null}
       scaricato={scaricati.has(v.id)}
       miniatura={elenco.miniature.get(v.id) ?? null}
+      inAttesa={!pronto}
       onApri={() => navigate(`/streaming/${v.id}`, { state: statoPerLettore({ id: v.id, titolo: riga.nome, file: v.name }, coda) })}
       onScegli={() => setScelta({ nome: riga.nome, ricerca: filmDaCercare(v.name, v.cartella, v.serie ?? null).titolo, video: [v] })}
     />
@@ -487,6 +492,7 @@ export default function StreamingPage() {
             <p className="mb-3 text-sm text-zinc-500">
               Titoli che Ciak non ha riconosciuto, senza copertina o con episodi che non sa dove mettere. Per un film premi ✎ (anche accanto a un file fra gli «Altri episodi»); per
               una serie aprila e premi «Scegli il titolo».
+              <RiprovaRiconoscimento quanti={daRiconoscere(video, archivio).length} riprovando={elenco.riprovando} onRiprova={elenco.riprovaRiconoscimento} />
             </p>
           )}
           <div role="group" aria-label="Come mostrare la videoteca" className="mb-3 flex justify-end gap-1 text-sm">

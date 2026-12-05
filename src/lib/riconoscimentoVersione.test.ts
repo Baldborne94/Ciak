@@ -39,6 +39,10 @@ const CAMPIONE: [string, string | null, string | null][] = [
   ['Star.Wars.Episode.4.A.New.Hope.1977.1080p.mkv', null, null],
   ['Memories (1995) - 02 - Stink Bomb.mkv', 'Memories (1995)', null],
   ["Looney Tunes Bugs Bunny E01 Elmer's Candid Camera (1940).mkv", 'Looney Tunes Bugs Bunny 80th Anniversary Collection (1930-2020)', null],
+  ["Robot Chicken S03X01 Robot Chicken's Half-Assed Christmas Special.mkv", 'Season 3', 'Robot Chicken'],
+  ['Robot Chicken S01E18X01 Adultizzle Swizzle.mkv', 'Season 1', 'Robot Chicken'],
+  ['061033DVD I Like Mountain Music MM.mkv', '1933', null],
+  ['1933 - 111833DVD Buddy\'s Beer Garden LT.mkv', '1933', null],
 ]
 
 const CARTELLE = ['Season 03', 'S01', 'OADs', 'Speicals', 'Special Forces', 'DVD Extras Special Features', 'Shorts & Specials', 'Extra Ordinary (2019)', 'Serie TV', 'Se7en (1995)', 'Extras.Sujaidr', 'Extra.Ordinary']
@@ -62,6 +66,6 @@ describe('versione del riconoscimento', () => {
     expect(
       { versione: VERSIONE_RICONOSCIMENTO, impronta: impronta(letture) },
       'Le regole di lettura dei nomi sono cambiate: alza VERSIONE_RICONOSCIMENTO in src/lib/riconoscimento.ts (col suo commento), poi copia qui la nuova versione e la nuova impronta.',
-    ).toEqual({ versione: 19, impronta: '17463fe5' })
+    ).toEqual({ versione: 21, impronta: '38816ad8' })
   })
 })

@@ -77,7 +77,11 @@ function segnaControllato(fileId: string): void {
 // i film rimasti senza titolo.
 // v19: le raccolte di corti numerati («Looney Tunes Bugs Bunny E01 Elmer's
 // Candid Camera (1940)»): si cerca il nome del corto, senza la serie davanti.
-export const VERSIONE_RICONOSCIMENTO = 19
+// v20: gli extra numerati con la X («Robot Chicken S03X01», «S01E18X01»), che
+// finivano negli «Altri episodi»: sono speciali.
+// v21: i corti nelle raccolte per anno, col codice della data d'uscita davanti
+// e la serie in fondo («061033DVD I Like Mountain Music MM»).
+export const VERSIONE_RICONOSCIMENTO = 21
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {
@@ -91,6 +95,15 @@ function segnaRiprovato(fileId: string): void {
     localStorage.setItem(CHIAVE_RIPROVATO + fileId, '1')
   } catch {
     /* pazienza: si riproverà */
+  }
+}
+// «Riprova a riconoscerli»: i file rimasti senza titolo si cercano di nuovo,
+// adesso, invece di aspettare una regola nuova (o di sistemarli uno a uno).
+export function dimenticaTentativi(ids: string[]): void {
+  try {
+    for (const id of ids) localStorage.removeItem(CHIAVE_RIPROVATO + id)
+  } catch {
+    /* pazienza: si riproveranno con la prossima versione */
   }
 }
 

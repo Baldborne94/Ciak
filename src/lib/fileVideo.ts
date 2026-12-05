@@ -160,6 +160,11 @@ export function titoloVideo(v: Pick<VideoFile, 'name' | 'cartella' | 'serie'> & 
   if (v.cartella && cartellaRaccolta(v.cartella) && !episodio) {
     return nome.anno !== undefined ? `${nome.titolo} (${nome.anno})` : nome.titolo
   }
+  // Una cartella che è solo un anno («Looney Tunes/1933/…») raccoglie i film
+  // di quell'anno, non è il film: vale il file. Sennò erano tutti «1933».
+  if (v.cartella && /^\s*(?:19|20)\d{2}\s*$/.test(v.cartella) && !episodio) {
+    return nome.anno !== undefined ? `${nome.titolo} (${nome.anno})` : nome.titolo
+  }
   if (v.cartella) return episodio ? `${v.cartella} · ${episodio}` : v.cartella
   return v.name.replace(/\.[a-z0-9]{2,4}$/i, '')
 }

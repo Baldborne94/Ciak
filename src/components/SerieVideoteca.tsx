@@ -30,6 +30,8 @@ interface Props {
   // «Scegli il titolo» per tutta la serie: quando Ciak non l'ha riconosciuta,
   // o ha sbagliato.
   riconosciuta?: boolean
+  // I titoli riconosciuti non sono ancora arrivati: «non riconosciuta» sarebbe falso.
+  inAttesa?: boolean
   onScegliTitolo?: () => void
   // L'id TMDB della serie: con quello si chiede quanti episodi ha davvero
   // ogni stagione, e i mancanti nella cartella si vedono in grigio al loro posto.
@@ -68,6 +70,7 @@ export default function SerieVideoteca({
   aperta: apertaFuori,
   onAperta,
   riconosciuta = false,
+  inAttesa = false,
   onScegliTitolo,
   tmdbId = null,
   onCancella,
@@ -104,7 +107,7 @@ export default function SerieVideoteca({
   const prossimo = prossimoDaGuardare(episodi)
   const stagioni = perStagione(episodi)
   // Cosa non va, se va sistemata (vedi problemaSerie).
-  const problema = problemaSerie({ riconosciuta, poster, episodi })
+  const problema = inAttesa ? null : problemaSerie({ riconosciuta, poster, episodi })
   const etichettaProssimo = prossimo
     ? `▶ ${episodioIniziato(prossimo) ? 'Riprendi' : visti > 0 ? 'Continua' : 'Inizia'}${sigla(prossimo) ? ` ${sigla(prossimo)}` : ''}`
     : null
