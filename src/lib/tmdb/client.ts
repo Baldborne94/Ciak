@@ -6,6 +6,22 @@
 // significherebbe pagare la banda di ogni locandina.
 const PROXY = '/api/tmdb'
 
+// L'errore porta il codice di TMDB: un 404 su un titolo vuol dire che TMDB
+// non l'ha più (cancellato, o unito a un altro), e non si riprova come un
+// guasto passeggero (vedi titoloSparito).
+export class ErroreTmdb extends Error {
+  constructor(
+    messaggio: string,
+    readonly stato: number,
+  ) {
+    super(messaggio)
+  }
+}
+
+export function titoloSparito(e: unknown): boolean {
+  return e instanceof ErroreTmdb && e.stato === 404
+}
+
 export async function tmdbFetch<T>(
   path: string,
   params: Record<string, string> = {},
@@ -25,7 +41,7 @@ export async function tmdbFetch<T>(
       .json()
       .then((b: { error?: string }) => b?.error)
       .catch(() => undefined)
-    throw new Error(detto ?? `Errore TMDB (${res.status}). Riprova più tardi.`)
+    throw new ErroreTmdb(detto ?? `Errore TMDB (${res.status}). Riprova più tardi.`, res.status)
   }
   return res.json() as Promise<T>
 }

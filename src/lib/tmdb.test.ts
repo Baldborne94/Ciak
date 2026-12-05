@@ -195,7 +195,7 @@ describe('la facciata di tmdb', () => {
     // facciata durante uno spostamento, questo test lo dice invece di lasciare
     // che se ne accorga una pagina a runtime.
     const attesi = [
-      'altriTitoli', 'backdropUrl', 'cercaFilm', 'discoverByCompany', 'discoverByGenre', 'discoverByGenres',
+      'ErroreTmdb', 'altriTitoli', 'backdropUrl', 'cercaFilm', 'discoverByCompany', 'discoverByGenre', 'discoverByGenres',
       'discoverMigliori',
       'displayTitle', 'fallbackReadableTitle', 'fetchAlternativeTitles', 'fetchGenreIds', 'fetchOriginalTitle', 'fetchReadableTitle',
       'fetchTitleFacts', 'fetchTitoloEPoster',
@@ -207,7 +207,7 @@ describe('la facciata di tmdb', () => {
       'isReadableTitle', 'logoUrl', 'parametriMigliori', 'posterUrl', 'profileUrl',
       'resolveKeywordIds', 'resolvePeople', 'resolveSagaIds', 'resolveSagas',
       'resolveStudios', 'resolveSuggestions', 'sagaDelFilm', 'searchCollection',
-      'searchCompany', 'searchMulti', 'searchPerson', 'studioOmonimoPiuGrande', 'titoloOriginale', 'tmdbConfigurato',
+      'searchCompany', 'searchMulti', 'searchPerson', 'studioOmonimoPiuGrande', 'titoloOriginale', 'titoloSparito', 'tmdbConfigurato',
     ]
     const modulo = await import('./tmdb')
     expect(Object.keys(modulo).sort()).toEqual(attesi)
@@ -241,5 +241,14 @@ describe('la facciata di tmdb', () => {
       const righe = readFileSync(new URL(nome, dir), 'utf8').split('\n').length
       expect(righe, `${nome} ha ${righe} righe`).toBeLessThanOrEqual(TETTO)
     }
+  })
+})
+
+describe('titoloSparito', () => {
+  it('un 404 di TMDB vuol dire che il titolo non c’è più; gli altri errori sono guasti da riprovare', async () => {
+    const { ErroreTmdb, titoloSparito } = await import('./tmdb')
+    expect(titoloSparito(new ErroreTmdb('non trovato', 404))).toBe(true)
+    expect(titoloSparito(new ErroreTmdb('quota finita', 429))).toBe(false)
+    expect(titoloSparito(new Error('rete giù'))).toBe(false)
   })
 })
