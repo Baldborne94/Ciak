@@ -1690,6 +1690,48 @@ test('un episodio visto fino in fondo prima di essere riconosciuto si spunta, e 
   await expect(page.getByRole('link', { name: /▶ Guarda S3E6/ })).toHaveAttribute('href', `/streaming/${ID['video-sp-r-0306']}`)
 })
 
+test('una serie abbinata a un titolo che TMDB non ha più si riconosce di nuovo, con una richiesta sola', async ({ page }) => {
+  // tv/333432 non c'è più su TMDB (404): prima ogni episodio lo richiedeva, a ogni apertura.
+  const riga = (id: string, episodio: number) => ({
+    user_id: E2E_USER.id,
+    drive_file_id: id,
+    nome_file: `South Park S03E0${episodio}.mp4`,
+    tmdb_id: 333432,
+    media_type: 'tv',
+    titolo: 'South Park',
+    poster_path: null,
+    stagione: 3,
+    episodio,
+    posizione: 0,
+    durata: null,
+    secondi_visti: 0,
+    visto_il: null,
+    abbinato_a_mano: false,
+  })
+  const db = await mockSupabase(page, { user_streaming: [riga(ID['video-sp-000301'], 1), riga(ID['video-sp-000302'], 2)] })
+  await mockCartella(page, { conSerie: true })
+  const sp = { id: 2190, media_type: 'tv', name: 'South Park', original_name: 'South Park', first_air_date: '1997-08-13', poster_path: '/sp.jpg', genre_ids: [16, 35] }
+  await cercaTmdb(page, [SONG, sp], movieDetail(2190, 'South Park', { name: 'South Park', original_name: 'South Park' }))
+  let sparite = 0
+  await page.route('**/api/tmdb*', (route) => {
+    if (new URL(route.request().url()).searchParams.get('path') !== '/tv/333432') return route.fallback()
+    // La verifica del titolo, quella che partiva per ogni episodio.
+    if (new URL(route.request().url()).searchParams.get('append_to_response')?.includes('alternative_titles')) sparite++
+    return route.fulfill({ status: 404, json: { error: 'The resource you requested could not be found.' } })
+  })
+  await page.goto('/streaming')
+  await collega(page)
+  await expect
+    .poll(() => db.tables.user_streaming?.filter((r) => r.tmdb_id === 2190).map((r) => [r.drive_file_id, r.stagione, r.episodio]))
+    .toEqual(
+      expect.arrayContaining([
+        [ID['video-sp-000301'], 3, 1],
+        [ID['video-sp-000302'], 3, 2],
+      ]),
+    )
+  expect(sparite).toBe(1)
+})
+
 test('fra i «da sistemare» si riprova a riconoscerli tutti insieme, senza il ✎ su ognuno', async ({ page }) => {
   // La prima volta il catalogo non trova South Park (come quando non rispondeva):
   // i suoi file restano senza titolo, e non si ricercano da soli.

@@ -1,6 +1,6 @@
 import { mapLimit } from './mapLimit'
 import { logFailure } from './logFailure'
-import { fetchAlternativeTitles, fetchOriginalTitle, getSeasonEpisodeNames, searchMulti } from './tmdb'
+import { fetchAlternativeTitles, fetchOriginalTitle, getSeasonEpisodeNames, searchMulti, titoloSparito } from './tmdb'
 import { abbinaSpeciale, type EpisodioSpeciale } from './specialiTmdb'
 import { filmDaCercare } from './sottotitoli'
 import { chiaveSerie } from './videoteca'
@@ -134,6 +134,8 @@ export async function riconosciNuovi(
   // Tutti i file della videoteca, anche quelli che la videoteca non mostra: un file
   // che c'è ancora non è «sostituito», e non cede i suoi progressi.
   presenti: Set<string> = new Set(video.map((v) => v.id)),
+  // Al secondo giro (i file staccati da un titolo sparito) non si ricomincia.
+  ancheSpariti = true,
 ): Promise<Map<string, VoceStreaming>> {
   const esito = new Map(noti)
   let falliti = 0
@@ -302,13 +304,22 @@ export async function riconosciNuovi(
   )
   // Anche qui una richiesta per titolo, non per episodio.
   const originali = new Map<string, Promise<string>>()
+  // I file abbinati a un titolo che TMDB non ha più (risponde 404: cancellato,
+  // o unito a un altro). Prima ogni episodio lo richiedeva, a ogni apertura:
+  // 356 errori per una serie sola, per sempre. Ora si staccano e si
+  // riconoscono di nuovo, e di solito la ricerca trova il titolo che l'ha
+  // sostituito.
+  const sparite: VoceStreaming[] = []
   await mapLimit(daCorreggere, 3, async (r) => {
     try {
       const k = `${r.media_type}-${r.tmdb_id}`
       let p = originali.get(k)
       if (!p) {
         p = fetchOriginalTitle(r.media_type as 'movie' | 'tv', r.tmdb_id as number)
-        p.catch(() => originali.delete(k))
+        // Un guasto si riprova al file dopo; un titolo sparito resta sparito.
+        p.catch((e: unknown) => {
+          if (!titoloSparito(e)) originali.delete(k)
+        })
         originali.set(k, p)
       }
       const titolo = await p
@@ -317,10 +328,36 @@ export async function riconosciNuovi(
         esito.set(r.drive_file_id, { ...r, titolo })
       }
       segnaControllato(r.drive_file_id)
-    } catch {
-      falliti++
+    } catch (e) {
+      if (titoloSparito(e)) sparite.push(r)
+      else falliti++
     }
   })
+  if (sparite.length > 0) {
+    const staccato: Partial<VoceStreaming> = { tmdb_id: null, media_type: null, titolo: null, poster_path: null, stagione: null, episodio: null, abbinato_a_mano: false }
+    const staccati: string[] = []
+    await mapLimit(sparite, 3, async (r) => {
+      try {
+        await salvaStreaming(userId, r.drive_file_id, staccato)
+        esito.set(r.drive_file_id, { ...r, ...staccato })
+        segnaControllato(r.drive_file_id)
+        staccati.push(r.drive_file_id)
+      } catch {
+        falliti++
+      }
+    })
+    const titoli = [...new Set(sparite.map((r) => `${r.media_type}-${r.tmdb_id}`))].join(', ')
+    logFailure('Riconoscimento dei film della videoteca')(new Error(`${sparite.length} file erano abbinati a titoli che TMDB non ha più (${titoli}): li riconosco di nuovo`))
+    if (ancheSpariti && staccati.length > 0) {
+      dimenticaTentativi(staccati)
+      const daRifare = new Set(staccati)
+      const rifatti = await riconosciNuovi(userId, video.filter((v) => daRifare.has(v.id)), esito, presenti, false)
+      for (const id of staccati) {
+        const r = rifatti.get(id)
+        if (r) esito.set(id, r)
+      }
+    }
+  }
   // I file sostituiti nella cartella (ricodificati, ricopiati): il nuovo prende
   // «visto» e posizione dal vecchio. Dopo il riconoscimento, perché serve
   // sapere di che titolo ed episodio è il file nuovo.

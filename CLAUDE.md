@@ -176,7 +176,11 @@ Due guardie automatiche, oltre ai test veri e propri:
   (`RiprovaRiconoscimento`, `riprovaRiconoscimento`, `dimenticaTentativi`)
   ricerca in un colpo i file rimasti senza titolo: ogni file si prova una
   volta sola per versione, e un catalogo che non rispondeva li lasciava lì
-  per sempre. Negli E2E le
+  per sempre. Un titolo che TMDB non ha più (404: cancellato o unito a un
+  altro, `ErroreTmdb`, `titoloSparito`) non è un guasto: i file abbinati si
+  staccano e si riconoscono di nuovo nello stesso giro; prima la verifica
+  del titolo lo richiedeva per ogni episodio, a ogni apertura (356 errori
+  per una serie). Negli E2E le
   righe si trovano per nome del file con `getByTitle`, e i test dell'elenco
   a righe lo scelgono in apertura (`ciak:videoteca-forma`).
 - La **sezione YouTube** (`youtube.ts`): i video scaricati da chi usa Ciak
