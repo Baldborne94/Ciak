@@ -73,11 +73,14 @@ export default function CopertinaCustodia({ custodia: c, misura, grande = false 
   if (url && !rotta) return <img src={url} alt="" draggable={false} onError={() => setRotta(true)} className="h-full w-full object-cover" />
   return (
     <span
-      // `anywhere`: un nome di file senza spazi («video_senza_nome_123») si
-      // va a capo dove capita, invece di uscire dalla custodia.
-      className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 p-2 text-center font-semibold leading-tight text-zinc-200 [overflow-wrap:anywhere] ${grande ? 'font-display text-2xl' : 'text-sm'}`}
+      // La scritta si misura sulla custodia (`cqw`), non sulla pagina: sullo
+      // scaffale la custodia è piccola e con 14 px fissi «Holmes» non ci
+      // stava su una riga, e andava a capo a pezzi («Hol / mes»).
+      className={`flex h-full w-full items-center justify-center bg-gradient-to-b from-theatre-700 to-theatre-900 text-center font-semibold leading-tight text-zinc-200 [container-type:inline-size] ${grande ? 'p-2 font-display text-2xl' : ''}`}
     >
-      {c.titolo}
+      {/* `anywhere`: un nome di file senza spazi («video_senza_nome_123») va a
+          capo dove capita, invece di uscire dalla custodia. */}
+      <span className={`block max-w-full [overflow-wrap:anywhere] ${grande ? '' : 'px-[6cqw] text-[18cqw]'}`}>{c.titolo}</span>
     </span>
   )
 }
