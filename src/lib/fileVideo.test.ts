@@ -207,3 +207,20 @@ describe('schede della videoteca', () => {
     ])
   })
 })
+
+describe('la sezione YouTube', () => {
+  const tubo = (name: string, cartella: string | null = null, size: number | null = 2_000_000) => ({ id: `loc-${name}`, name, size, mimeType: 'video/mp4', cartella, categoria: 'youtube' })
+
+  it('si chiama «YouTube» comunque sia scritta la cartella', () => {
+    expect(nomeCategoria('youtube')).toBe('YouTube')
+  })
+
+  it('un video si chiama come il file, senza il codice di yt-dlp: la sottocartella è il canale, non il titolo', () => {
+    expect(titoloVideo(tubo('Outlast 2 Full Game [abcdefghijk].mp4', 'Games'))).toBe('Outlast 2 Full Game')
+  })
+
+  it('un video corto non è scartato come il promo di una release', () => {
+    const { visibili } = senzaExtra([tubo('Short [abcdefghijk].mp4', null, 800_000), { ...tubo('RARBG.com.mp4', null, 800_000), categoria: 'FILM' }])
+    expect(visibili.map((v) => v.name)).toEqual(['Short [abcdefghijk].mp4'])
+  })
+})

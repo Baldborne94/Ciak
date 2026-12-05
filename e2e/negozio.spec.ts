@@ -899,3 +899,42 @@ test('una custodia senza copertina porta il titolo scritto a misura della custod
   expect(righe).toBe(1)
 })
 })
+
+test('la sezione YouTube: niente ricerche su TMDB, gli scaffali sono i canali e la copertina è la miniatura accanto', async ({ page }) => {
+  await mockCartella(page, [
+    ['YouTube/Games/Outlast 2 Full Game [abcdefghijk].mp4', 6_100_000],
+    ['YouTube/Games/Outlast 2 Full Game [abcdefghijk].webp', 30_000],
+    // Corto e leggero: non è il promo di una release.
+    ['YouTube/Ricetta veloce [bbbbbbbbbbb].mp4', 900_000],
+  ])
+  // La miniatura dev'essere un'immagine vera: una di soli zeri il browser non
+  // la mostra, e la copertina torna giustamente al titolo scritto.
+  await page.addInitScript(() => {
+    const w = window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }
+    const prima = w.showDirectoryPicker
+    w.showDirectoryPicker = async () => {
+      const ciak = await prima()
+      const games = await (await ciak.getDirectoryHandle('YouTube')).getDirectoryHandle('Games')
+      const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0))
+      const scrivi = await (await games.getFileHandle('Outlast 2 Full Game [abcdefghijk].webp')).createWritable()
+      await scrivi.write(png)
+      await scrivi.close()
+      return ciak
+    }
+  })
+  const ricerche: string[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).searchParams.get('path') ?? ''
+    if (r.url().includes('/api/tmdb') && path.startsWith('/search')) ricerche.push(decodeURIComponent(r.url()))
+  })
+  await entra(page)
+  const games = page.getByRole('region', { name: 'Reparto Games' })
+  const outlast = games.getByRole('button', { name: 'Outlast 2 Full Game' })
+  await expect(outlast).toBeAttached()
+  await expect(outlast.locator('img')).toHaveAttribute('src', /^blob:/)
+  await expect(page.getByRole('region', { name: 'Reparto Video' }).getByRole('button', { name: 'Ricetta veloce' })).toBeAttached()
+  // TMDB non conosce i video di YouTube: non si cercano.
+  expect(ricerche.filter((u) => /outlast|ricetta/i.test(u))).toEqual([])
+  // Nella testata la corsia ha il suo nome.
+  await expect(page.getByRole('combobox', { name: 'Vai al reparto' }).locator('optgroup[label="YouTube"]')).toBeAttached()
+})

@@ -53,3 +53,16 @@ describe('videoDaPercorsi', () => {
     expect(v.aggiunto).toBe('2026-10-14T00:00:00.000Z')
   })
 })
+
+describe('le cartelle di sistema', () => {
+  it('il cestino e le miniature del NAS (#recycle, @eaDir), i file nascosti e il cestino di Windows non sono videoteca', () => {
+    const v = videoDaPercorsi([
+      { percorso: ['Film', 'Alien (1979)', 'Alien.1979.mp4'], dimensione: 6_000_000 },
+      { percorso: ['#recycle', 'Film', 'Cancellato.2001.mp4'], dimensione: 6_000_000 },
+      { percorso: ['Film', '@eaDir', 'Alien.1979.mp4', 'SYNOVIDEO_THUMB.mp4'], dimensione: 6_000_000 },
+      { percorso: ['$RECYCLE.BIN', 'Vecchio.mp4'], dimensione: 6_000_000 },
+      { percorso: ['Film', '.nascosta', 'Prova.mp4'], dimensione: 6_000_000 },
+    ])
+    expect(v.map((x) => x.name)).toEqual(['Alien.1979.mp4'])
+  })
+})

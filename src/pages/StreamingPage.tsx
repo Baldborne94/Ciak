@@ -200,7 +200,7 @@ export default function StreamingPage() {
   const elencoMostrato = ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine)
 
   // Le locandine: le custodie della Cineteca, una per riga dell'elenco.
-  const custodie = new Map(custodieDaVideoteca(composta, archivio).map((c) => [c.id, c]))
+  const custodie = new Map(custodieDaVideoteca(composta, archivio, undefined, undefined, elenco.miniature).map((c) => [c.id, c]))
   const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
   // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
   const guarda = (c: Custodia) => navigate(`/streaming/${c.disco.videoId}`, { state: { titolo: c.disco.titoloLettore, file: c.disco.file } })
@@ -276,6 +276,7 @@ export default function StreamingPage() {
       durata={durataDi(v.id)}
       genere={riga.generi.map((g) => nomiGeneri.get(g)).find(Boolean) ?? null}
       scaricato={scaricati.has(v.id)}
+      miniatura={elenco.miniature.get(v.id) ?? null}
       onApri={() => navigate(`/streaming/${v.id}`, { state: statoPerLettore({ id: v.id, titolo: riga.nome, file: v.name }, coda) })}
       onScegli={() => setScelta({ nome: riga.nome, ricerca: filmDaCercare(v.name, v.cartella, v.serie ?? null).titolo, video: [v] })}
     />
@@ -334,6 +335,7 @@ export default function StreamingPage() {
           )
         }
         parti={saga.saga.parti}
+        daSistemare={suoi.filter((f) => f.riga.daSistemare).length}
         onMaratona={primo && coda.length > 1 ? () => navigate(`/streaming/${primo.id}`, { state: statoPerLettore(primo, coda) }) : undefined}
         quanti={suoi.length}
         visti={suoi.filter((f) => !!archivio.get(f.video.id)?.visto_il).length}

@@ -1,3 +1,4 @@
+import { eYoutube } from './youtube'
 import { titoloVideo, type VideoFile } from './fileVideo'
 import { titoloDaMostrare, type VoceStreaming } from './streaming'
 import type { EsameFile } from './esameFile'
@@ -23,7 +24,8 @@ export function rotti(video: VideoFile[], esami: Map<string, EsameFile>): VideoF
 
 // I video che TMDB non ha riconosciuto: senza titolo, locandina e «visto».
 export function daRiconoscere(video: VideoFile[], archivio: Map<string, VoceStreaming>): VideoFile[] {
-  return video.filter((v) => !archivio.get(v.id)?.tmdb_id)
+  // Un video di YouTube non si riconosce: non è un film di TMDB.
+  return video.filter((v) => !eYoutube(v) && !archivio.get(v.id)?.tmdb_id)
 }
 
 export interface Doppione {
@@ -73,6 +75,8 @@ export interface SenzaItaliano {
 export function senzaItaliano(video: VideoFile[], esami: Map<string, EsameFile>, archivio: Map<string, VoceStreaming>): SenzaItaliano[] {
   const gruppi = new Map<string, SenzaItaliano>()
   for (const v of video) {
+    // Un video di YouTube i sottotitoli italiani di solito non li ha, e non li cerca nessuno.
+    if (eYoutube(v)) continue
     const voce = archivio.get(v.id)
     const serie = voce?.media_type === 'tv' && voce.tmdb_id ? `tv-${voce.tmdb_id}` : null
     const chiave = serie ?? v.id

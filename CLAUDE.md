@@ -170,6 +170,18 @@ Due guardie automatiche, oltre ai test veri e propri:
   metteva insieme senza dire perché. Negli E2E le
   righe si trovano per nome del file con `getByTitle`, e i test dell'elenco
   a righe lo scelgono in apertura (`ciak:videoteca-forma`).
+- La **sezione YouTube** (`youtube.ts`): i video scaricati da chi usa Ciak
+  in una cartella «YouTube» dentro quella collegata. Ciak non si collega a
+  YouTube: legge solo i file. Non sono titoli di TMDB, quindi non si cercano
+  (`riconosciNuovi` li salta: un titolo generico finiva abbinato a un film a
+  caso), non sono «da riconoscere» né «senza italiano» in Salute, né «da
+  sistemare» nell'elenco, non hanno ✎, e corti non sono scartati come promo
+  (`senzaExtra`). Mai episodi (`componiVideoteca` li tiene sciolti). Il titolo
+  è il nome del file senza il codice di yt-dlp (`titoloYoutube`), la
+  copertina la miniatura accanto (`miniaturaDi`, `miniatureAccanto`,
+  `useMiniatureYoutube`: indirizzi `blob:` in `elenco.miniature`), e nella
+  Cineteca gli scaffali sono le sottocartelle, canali o playlist
+  (`Custodia.canale`, `canaleYoutube`), al posto del genere.
 - Più **file dello stesso film** (le parti di Memories, due copie) nell'elenco
   dicono cosa li distingue (`distinguiFile`, `partiFilm.ts`); le parti
   numerate non sono doppioni nella Salute (`sonoParti`), e sono **un film

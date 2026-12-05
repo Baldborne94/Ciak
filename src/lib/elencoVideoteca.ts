@@ -1,3 +1,4 @@
+import { eYoutube } from './youtube'
 import { titoloVideo, type VideoFile } from './fileVideo'
 import type { Raccolta } from './raccolte'
 import { raggruppaPerCartella, raggruppaSaghe, unisciSaghe, type GruppoSaga } from './saghe'
@@ -39,12 +40,14 @@ export function componiVideoteca(
     titoli: info.titoli.get(chiave) ?? [],
   })
   const videoPerId = new Map(mostrati.map((v) => [v.id, v]))
+  // I video di YouTube non sono episodi: «Parte 2» nel titolo non fa una serie.
   const raggruppati = raggruppaSerie(
-    mostrati.map((v) => ({ id: v.id, name: v.name, cartella: v.cartella, serie: v.serie ?? null, voce: archivio.get(v.id) })),
+    mostrati.filter((v) => !eYoutube(v)).map((v) => ({ id: v.id, name: v.name, cartella: v.cartella, serie: v.serie ?? null, voce: archivio.get(v.id) })),
     vistiNelDiario,
   )
+  const diYoutube = mostrati.filter(eYoutube).map((v) => v.id)
   // Le righe dell'elenco: i film e una per serie.
-  const film: FilmDellElenco[] = raggruppati.sciolti.map((id) => {
+  const film: FilmDellElenco[] = [...raggruppati.sciolti, ...diYoutube].map((id) => {
     const v = videoPerId.get(id) as VideoFile
     const voce = archivio.get(id)
     return {
@@ -56,7 +59,8 @@ export function componiVideoteca(
         ...infoDi(voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : ''),
         aggiunto: v.aggiunto ?? null,
         guardato: voce && voce.posizione > 0 ? (voce.updated_at ?? null) : null,
-        daSistemare: !voce?.tmdb_id || !voce.poster_path,
+        // Un video di YouTube TMDB non lo conosce: non c'è niente da sistemare.
+        daSistemare: !eYoutube(v) && (!voce?.tmdb_id || !voce.poster_path),
       },
     }
   })

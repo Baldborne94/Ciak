@@ -1,3 +1,4 @@
+import { miniaturaDi } from './youtube'
 import { CARTELLA_CIAK, type VideoFile } from './fileVideo'
 import { sottotitoliPerVideo, stagioneDaCartella } from './sottotitoli'
 import { cartellaDaChiudere, pianoCancellazione } from './pianoCancellazione'
@@ -36,10 +37,19 @@ const uguale = (a: string, b: string) => a.localeCompare(b, undefined, { sensiti
 // SERIE TV…), poi la cartella del film o della stagione, e sopra la stagione
 // la serie. Chi sceglie la cartella che contiene «Ciak» (E:\) la ritrova lo
 // stesso: si scende in «Ciak» da soli.
+// Le cartelle e i file di sistema, che non sono videoteca: nascosti («.»), il
+// cestino di Windows ($RECYCLE.BIN), il cestino e le miniature di un NAS
+// Synology (#recycle, @eaDir). Il cestino del NAS, con la cartella su una sua
+// condivisione, faceva ricomparire i film cancellati in una scheda «#recycle».
+const DI_SISTEMA = /^[.$#@]/
+export function diSistema(nome: string): boolean {
+  return DI_SISTEMA.test(nome)
+}
+
 export function videoDaPercorsi(voci: VoceCartella[]): VideoFile[] {
   const conCiak = voci.length > 0 && voci.every((v) => v.percorso.length > 1 && uguale(v.percorso[0], CARTELLA_CIAK))
   return voci
-    .filter((v) => ESTENSIONE_VIDEO.test(v.percorso[v.percorso.length - 1]))
+    .filter((v) => ESTENSIONE_VIDEO.test(v.percorso[v.percorso.length - 1]) && !v.percorso.some(diSistema))
     .map((v) => {
       const percorso = conCiak ? v.percorso.slice(1) : v.percorso
       const nome = percorso[percorso.length - 1]
@@ -193,7 +203,8 @@ function percorsoScelto(f: File): string[] {
 // dove sta ogni file: i video restano sul disco finché non si guardano.
 export function usaFileCartella(tutti: File[]): string {
   const nome = (tutti[0]?.webkitRelativePath || '').split('/')[0] || 'Cartella'
-  const video = tutti.filter((f) => ESTENSIONE_VIDEO.test(f.name))
+  // Senza quelli di sistema già qui: sotto, video ed elenco si abbinano per posizione.
+  const video = tutti.filter((f) => ESTENSIONE_VIDEO.test(f.name) && !percorsoScelto(f).some(diSistema))
   const elenco = videoDaPercorsi(video.map((f) => ({ percorso: percorsoScelto(f), dimensione: f.size, modificato: f.lastModified })))
   const perCartella = new Map<string, File[]>()
   for (const f of tutti) {
@@ -254,7 +265,7 @@ async function pronta(): Promise<Salvato> {
 async function* visita(cartella: Cartella, percorso: string[]): AsyncGenerator<{ percorso: string[]; file: FileSystemFileHandle }> {
   for await (const voce of cartella.values()) {
     // Le cartelle di sistema e i file nascosti (Thumbs.db, $RECYCLE.BIN…).
-    if (voce.name.startsWith('.') || voce.name.startsWith('$')) continue
+    if (diSistema(voce.name)) continue
     if (voce.kind === 'directory') yield* visita(voce as Cartella, [...percorso, voce.name])
     else yield { percorso: [...percorso, voce.name], file: voce as FileSystemFileHandle }
   }
@@ -357,6 +368,51 @@ export async function fileDallaCartella(id: string): Promise<FilmAperto | null> 
   s = await pronta()
   const nuovo = new Map(s.indice).get(id)
   return nuovo ? apriDaPercorso(s, id, nuovo) : null
+}
+
+// ── Le miniature dei video di YouTube ──────────────────────────────────────
+
+// Per i video della sezione YouTube: la miniatura accanto a ciascuno (vedi
+// miniaturaDi), per farne la copertina. Una cartella letta una volta sola per
+// tutti i suoi video; `getFile` non legge l'immagine, la legge il browser
+// quando la mostra. Senza permesso (la cartella da riaprire) niente: la
+// copertina resta il titolo scritto, e un errore qui non deve fermare niente.
+export async function miniatureAccanto(ids: string[]): Promise<Map<string, File>> {
+  const trovate = new Map<string, File>()
+  if (ids.length === 0 || !cartellaCollegata()) return trovate
+  if (cartellaScelta()) {
+    for (const id of ids) {
+      const t = scelta?.file.get(id)
+      const nome = t ? miniaturaDi(t.file.name, t.vicini.map((f) => f.name)) : null
+      const immagine = nome ? t?.vicini.find((f) => f.name === nome) : undefined
+      if (immagine) trovate.set(id, immagine)
+    }
+    return trovate
+  }
+  if (!(await permessoCartella(false))) return trovate
+  const s = await leggiSalvato()
+  if (!s) return trovate
+  const indice = new Map(s.indice)
+  const perCartella = new Map<string, { dir: string[]; video: [string, string][] }>()
+  for (const id of ids) {
+    const percorso = indice.get(id)
+    if (!percorso) continue
+    const dir = percorso.slice(0, -1)
+    const chiave = dir.join('/')
+    const g = perCartella.get(chiave) ?? { dir, video: [] }
+    g.video.push([id, percorso[percorso.length - 1]])
+    perCartella.set(chiave, g)
+  }
+  for (const { dir, video } of perCartella.values()) {
+    const cartella = await cartellaA(s.cartella, dir)
+    const nomi: string[] = []
+    for await (const voce of cartella.values()) if (voce.kind === 'file') nomi.push(voce.name)
+    for (const [id, nomeVideo] of video) {
+      const nome = miniaturaDi(nomeVideo, nomi)
+      if (nome) trovate.set(id, await (await cartella.getFileHandle(nome)).getFile())
+    }
+  }
+  return trovate
 }
 
 // ── Il controllo dei file ──────────────────────────────────────────────────

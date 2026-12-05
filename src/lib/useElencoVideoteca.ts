@@ -1,3 +1,5 @@
+import { useMiniatureYoutube } from './useMiniatureYoutube'
+import { eYoutube } from './youtube'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useProfiloBambini, useEtaTitoli } from './useProfiloBambini'
 import { adatto } from './profiloBambini'
@@ -154,7 +156,8 @@ export function useElencoVideoteca(user: User | null) {
           const noti = new Map(voci.map((v) => [v.drive_file_id, v]))
           setArchivio(noti)
           setVistiNelDiario(diario)
-          const riconosciuti = await riconosciNuovi(user.id, visibili, noti, new Set(esito.video.map((v) => v.id)))
+          // Quelli di YouTube TMDB non li conosce: cercarli voleva dire abbinarli a un film a caso.
+          const riconosciuti = await riconosciNuovi(user.id, visibili.filter((v) => !eYoutube(v)), noti, new Set(esito.video.map((v) => v.id)))
           setArchivio(riconosciuti)
           salvaCopia(chiaveVideotecaArchivio(user.id), [...riconosciuti.values()])
           dimenticaVideoteca()
@@ -329,7 +332,11 @@ export function useElencoVideoteca(user: User | null) {
     })
   }, [profilo, video, archivio, eta])
 
+  // Le copertine dei video di YouTube, dalle miniature accanto.
+  const miniature = useMiniatureYoutube(videoVisibili)
+
   return {
+    miniature,
     archivio,
     setArchivio,
     vistiNelDiario,

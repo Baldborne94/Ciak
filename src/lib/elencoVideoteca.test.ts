@@ -179,3 +179,16 @@ describe('saghe dalla cartella', () => {
     expect(daCartella?.ids).toEqual(['jf-aot3', 'jf-aot4'])
   })
 })
+
+describe('i video di YouTube', () => {
+  it('sono righe sciolte, mai episodi di una serie, e non c’è niente da sistemare', () => {
+    const tubo = [
+      video('loc-a', 'Walkthrough S01E01 [aaaaaaaaaaa].mp4', { categoria: 'YouTube', cartella: 'Games' }),
+      video('loc-b', 'Walkthrough S01E02 [bbbbbbbbbbb].mp4', { categoria: 'YouTube', cartella: 'Games' }),
+    ]
+    const v = componiVideoteca(tubo, new Map(), VUOTE, [])
+    expect(v.serieGruppi).toHaveLength(0)
+    expect(v.film.map((f) => f.riga.nome).sort()).toEqual(['Walkthrough S01E01', 'Walkthrough S01E02'])
+    expect(v.film.every((f) => !f.riga.daSistemare)).toBe(true)
+  })
+})

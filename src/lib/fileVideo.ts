@@ -1,3 +1,4 @@
+import { cartellaYoutube, eYoutube, NOME_SEZIONE, titoloYoutube } from './youtube'
 import { analizzaNomeFilm, cartellaDiExtra, cartellaRaccolta, filmDaCercare, stagioneDaCartella } from './sottotitoli'
 
 // I video della videoteca, da qualunque parte arrivino (la cartella del PC, i
@@ -108,7 +109,8 @@ function contenutiDiFilm(video: DaVagliare[]): (v: DaVagliare) => boolean {
 
 export function senzaExtra<T extends DaVagliare>(video: T[]): { visibili: T[]; extra: number } {
   const diFilm = contenutiDiFilm(video)
-  const visibili = video.filter((v) => !scarto(v) && !diFilm(v))
+  // Un video di YouTube corto (un minuto, pochi MB) non è un promo: si tiene.
+  const visibili = video.filter((v) => eYoutube(v) || (!scarto(v) && !diFilm(v)))
   return { visibili, extra: video.length - visibili.length }
 }
 
@@ -119,6 +121,7 @@ const ORDINE_CATEGORIE = ['film', 'serie tv', 'serie', 'anime', 'cartoni', 'cart
 
 export function nomeCategoria(cartella: string | null): string {
   if (!cartella) return 'Altro'
+  if (cartellaYoutube(cartella)) return NOME_SEZIONE
   const basso = cartella.trim().toLowerCase()
   if (basso === 'serie tv') return 'Serie TV'
   return basso.charAt(0).toUpperCase() + basso.slice(1)
@@ -141,7 +144,9 @@ export function schedeCategorie(video: Pick<VideoFile, 'categoria'>[]): { cartel
 // «Song of the Sea (2014) [1080p]»), altrimenti il nome del file senza
 // estensione. Per un episodio, la serie con stagione ed episodio: senza, tutti
 // gli episodi di una cartella avrebbero lo stesso nome.
-export function titoloVideo(v: Pick<VideoFile, 'name' | 'cartella' | 'serie'>): string {
+export function titoloVideo(v: Pick<VideoFile, 'name' | 'cartella' | 'serie'> & Partial<Pick<VideoFile, 'categoria'>>): string {
+  // Un video di YouTube si chiama come il file: la sua cartella è il canale.
+  if (eYoutube(v)) return titoloYoutube(v.name)
   const nome = filmDaCercare(v.name, v.cartella, v.serie ?? null)
   const episodio = nome.stagione !== undefined && nome.episodio !== undefined ? `S${nome.stagione}E${nome.episodio}` : null
   if (v.serie && stagioneDaCartella(v.cartella)) {
