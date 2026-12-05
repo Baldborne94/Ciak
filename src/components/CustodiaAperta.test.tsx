@@ -164,6 +164,24 @@ describe('CustodiaAperta', () => {
     expect(onGuarda).toHaveBeenCalledTimes(1)
   })
 
+  it('un cofanetto si guarda di fila: dal film a metà, anche da chiusa; un film solo non ha il pulsante', async () => {
+    const dischi: Disco[] = [
+      { videoId: 'loc-f4', file: 'Fast4.mkv', titoloLettore: 'Fast & Furious', titolo: 'Fast & Furious', anno: '2009', episodio: null, stato: 'visto', poster: null },
+      { videoId: 'loc-f5', file: 'Fast5.mkv', titoloLettore: 'Fast & Furious 5', titolo: 'Fast & Furious 5', anno: '2011', episodio: null, stato: 'nuovo', poster: null },
+      { videoId: 'loc-f6', file: 'Fast6.mkv', titoloLettore: 'Fast & Furious 6', titolo: 'Fast & Furious 6', anno: '2013', episodio: null, stato: 'riprendi', poster: null },
+    ]
+    const { onGuarda } = prendi(custodia({ id: 'saga-9485', titolo: 'Fast & Furious', tipo: 'cofanetto', dischi, disco: dischi[1] }))
+    const diFila = screen.getByRole('button', { name: '▶ Guarda di fila' })
+    expect(diFila).toHaveAttribute('title', 'Da «Fast & Furious 6», poi gli altri uno dopo l’altro')
+    await userEvent.click(diFila)
+    await waitFor(() => expect(onGuarda).toHaveBeenCalledWith(dischi[2]))
+    expect(onGuarda).toHaveBeenCalledTimes(1)
+    cleanup()
+
+    prendi()
+    expect(screen.queryByRole('button', { name: '▶ Guarda di fila' })).toBeNull()
+  })
+
   it('una serie con più stagioni ha un disco per stagione: il primo clic lo sceglie e il libretto ne mostra gli episodi, il secondo lo guarda', async () => {
     const d = (videoId: string, stagione: number, episodio: string, stato: Disco['stato']): Disco => ({
       videoId,

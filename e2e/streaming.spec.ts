@@ -2557,6 +2557,18 @@ test('le cartelle dentro Ciak diventano le schede della videoteca', async ({ pag
   await expect(page.getByText('Song of the Sea (2014) [1080p]', { exact: true })).toHaveCount(0)
 })
 
+test('i numeri delle schede contano i titoli: una serie è una, non i suoi episodi', async ({ page }) => {
+  // In SERIE TV: due episodi di South Park e uno di Brooklyn 99.
+  await mockCartella(page, { conSerie: true })
+  await page.goto('/streaming')
+  await collega(page)
+
+  const schede = page.getByRole('tablist', { name: 'Categorie della videoteca' })
+  await expect(schede.getByRole('tab')).toHaveText(['Tutto 3', 'Film 1', 'Serie TV 2'])
+  // I file restano nel suggerimento.
+  await expect(schede.getByRole('tab', { name: /Serie TV/ })).toHaveAttribute('title', '2 titoli · 3 file')
+})
+
 test('la videoteca e «Riprendi a guardare» dicono lo stesso: stessi visti, stesso episodio dopo', async ({ page }) => {
   // La Sala legge il diario degli episodi, la videoteca leggeva solo il
   // lettore: una serie spuntata dalla scheda risultava «0 visti» in videoteca,
