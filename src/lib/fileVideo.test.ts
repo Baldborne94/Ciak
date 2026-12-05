@@ -224,3 +224,11 @@ describe('la sezione YouTube', () => {
     expect(visibili.map((v) => v.name)).toEqual(['Short [abcdefghijk].mp4'])
   })
 })
+
+describe('le cartelle che sono solo un anno', () => {
+  it('raccolgono i film di quell’anno: il titolo è del file, non «1933»', () => {
+    expect(titoloVideo({ name: '061033DVD I Like Mountain Music MM.mkv', cartella: '1933', serie: null })).toBe('I Like Mountain Music (1933)')
+    // Una cartella vera del film resta il titolo.
+    expect(titoloVideo({ name: 'Song.of.the.Sea.2014.1080p.mp4', cartella: 'Song of the Sea (2014) [1080p]', serie: null })).toBe('Song of the Sea (2014) [1080p]')
+  })
+})

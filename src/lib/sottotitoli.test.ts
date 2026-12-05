@@ -725,3 +725,14 @@ describe('filmDaCercare: gli extra numerati con la X', () => {
     expect(filmDaCercare('Malcolm X 1992 1080p.mkv', null, null)).toEqual({ titolo: 'Malcolm X', anno: 1992 })
   })
 })
+
+describe('filmDaCercare: i corti con la data d’uscita davanti', () => {
+  it('«061033DVD I Like Mountain Music MM»: il titolo in mezzo, l’anno dalla data, senza la serie in fondo', () => {
+    expect(filmDaCercare('061033DVD I Like Mountain Music MM.mkv', '1933', null)).toEqual({ titolo: 'I Like Mountain Music', anno: 1933 })
+    expect(filmDaCercare("1933 - 111833DVD Buddy's Beer Garden LT.mkv", '1933', null)).toEqual({ titolo: "Buddy's Beer Garden", anno: 1933 })
+  })
+
+  it('senza la fonte dopo le sei cifre il numero resta del titolo', () => {
+    expect(filmDaCercare('300000 Leagues.mkv', null, null).titolo).toContain('300000')
+  })
+})

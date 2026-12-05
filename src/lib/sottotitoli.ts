@@ -180,12 +180,25 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
       return { titolo, ...(anno !== undefined && { anno }), stagione: 0 }
     }
   }
+  // I corti dei Looney Tunes nelle raccolte per anno: «061033DVD I Like
+  // Mountain Music MM» è la data d'uscita (10 giugno 1933), la fonte, il
+  // titolo e la serie (MM Merrie Melodies, LT Looney Tunes). Cercati così su
+  // TMDB non si trovavano: il titolo è quello in mezzo, l'anno quello della data.
+  const codiceUscita = /^\s*(\d{2})(\d{2})(\d{2})(?:DVD|BD|TV|VHS|LD)\s+(\S.*?)(?:\s+(?:MM|LT))?\s*$/i.exec(senzaGruppo)
+  if (codiceUscita) {
+    const resto = leggiNome(codiceUscita[4])
+    const mese = Number(codiceUscita[1])
+    const giorno = Number(codiceUscita[2])
+    const dataVera = mese >= 1 && mese <= 12 && giorno >= 1 && giorno <= 31
+    if (resto.stagione === undefined) return { ...resto, ...(resto.anno === undefined && dataVera && { anno: 1900 + Number(codiceUscita[3]) }) }
+  }
   // «1940 - Pinocchio»: l'anno davanti, staccato da un trattino. Senza il
   // trattino un anno in testa è del titolo («2001 Odissea nello spazio»).
   const annoDavanti = /^\s*((?:19|20)\d{2})\s+-\s+(\S.*)$/.exec(senzaGruppo)
   if (annoDavanti) {
     const resto = leggiNome(annoDavanti[2])
-    if (resto.anno === undefined && resto.stagione === undefined) return { ...resto, anno: Number(annoDavanti[1]) }
+    const anno = Number(annoDavanti[1])
+    if ((resto.anno === undefined || resto.anno === anno) && resto.stagione === undefined) return { ...resto, anno }
   }
   const s = senzaGruppo
     .replace(GENERE_PRIMA_DELL_ANNO, '')
