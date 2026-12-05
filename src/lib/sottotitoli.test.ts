@@ -713,3 +713,15 @@ describe('ricercaSottotitoli', () => {
   })
 })
 
+
+describe('filmDaCercare: gli extra numerati con la X', () => {
+  it('«S03X01» e «S01E18X01» sono speciali della serie (stagione 0), non file senza numero', () => {
+    expect(filmDaCercare("Robot Chicken S03X01 Robot Chicken's Half-Assed Christmas Special.mkv", 'Season 3', 'Robot Chicken')).toMatchObject({ titolo: 'Robot Chicken', stagione: 0 })
+    expect(filmDaCercare('Robot Chicken S01E18X01 Adultizzle Swizzle.mkv', 'Season 1', 'Robot Chicken')).toMatchObject({ titolo: 'Robot Chicken', stagione: 0 })
+    expect(filmDaCercare('Robot Chicken S01E18X01 Adultizzle Swizzle.mkv', 'Season 1', 'Robot Chicken').episodio).toBeUndefined()
+  })
+
+  it('una X che non segue una stagione resta del titolo', () => {
+    expect(filmDaCercare('Malcolm X 1992 1080p.mkv', null, null)).toEqual({ titolo: 'Malcolm X', anno: 1992 })
+  })
+})

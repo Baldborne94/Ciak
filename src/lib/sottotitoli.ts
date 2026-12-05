@@ -205,13 +205,20 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
   let supposta = false
 
   const ep = EPISODIO_SE.exec(s) ?? /\b(\d{1,2})x(\d{2,3})\b/.exec(s)
+  // Gli extra numerati con la X: «S03X01» (il primo speciale della terza
+  // stagione), «S01E18X01» (quello dopo l'episodio 18). Sono gli speciali di
+  // TMDB, la stagione 0; il numero lì è un altro, e lo dà il titolo (vedi
+  // abbinaSpeciale). Senza, finivano negli «Altri episodi», e cercati col ✎
+  // per titolo («Adultizzle Swizzle») TMDB non trovava niente: cerca serie e
+  // film, non episodi.
+  const extraX = ep ? null : /\bS(\d{1,2})(?:E\d{1,3})?X(\d{1,3})\b/i.exec(s)
   // Gli speciali degli anime: «OADE01», «OVA 3», «Special 1». Su TMDB sono la
   // stagione 0, ed è lì che si spuntano.
-  const speciale = ep ? null : /\b(?:OAD|OVA|ONA|Special|Speciale)\s*E?\s*(\d{1,3})\b/i.exec(s)
+  const speciale = ep || extraX ? null : /\b(?:OAD|OVA|ONA|Special|Speciale)\s*E?\s*(\d{1,3})\b/i.exec(s)
   // «Elements of Chernobyl Episode 3»: una miniserie, senza stagione. Non con
   // un anno nel nome: «Star Wars Episode 4 A New Hope 1977» è un film.
   const episodioNudo =
-    ep || speciale || /\b(?:19|20)\d{2}\b/.test(s) ? null : /\b(?:episode|episodio)\s*(\d{1,3})\b/i.exec(s)
+    ep || extraX || speciale || /\b(?:19|20)\d{2}\b/.test(s) ? null : /\b(?:episode|episodio)\s*(\d{1,3})\b/i.exec(s)
   if (ep && (mezzoEpisodio(nome) || Number(ep[2]) === 0)) {
     // «S01E13.5» è un riassunto fra due episodi: su TMDB sta fra gli speciali,
     // con un numero che dal nome non si ricava. Leggerlo come E13 ne faceva
@@ -223,6 +230,9 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
     risultato.stagione = Number(ep[1])
     risultato.episodio = Number(ep[2])
     fine = Math.min(fine, ep.index)
+  } else if (extraX) {
+    risultato.stagione = 0
+    fine = Math.min(fine, extraX.index)
   } else if (speciale) {
     risultato.stagione = 0
     risultato.episodio = Number(speciale[1])

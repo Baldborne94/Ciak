@@ -77,7 +77,9 @@ function segnaControllato(fileId: string): void {
 // i film rimasti senza titolo.
 // v19: le raccolte di corti numerati («Looney Tunes Bugs Bunny E01 Elmer's
 // Candid Camera (1940)»): si cerca il nome del corto, senza la serie davanti.
-export const VERSIONE_RICONOSCIMENTO = 19
+// v20: gli extra numerati con la X («Robot Chicken S03X01», «S01E18X01»), che
+// finivano negli «Altri episodi»: sono speciali.
+export const VERSIONE_RICONOSCIMENTO = 20
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {
