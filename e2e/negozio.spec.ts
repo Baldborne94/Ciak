@@ -871,3 +871,31 @@ test.describe('sul telefono', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
   })
 })
+
+test.describe('su uno schermo a densità 1,5 (un 4K con Windows al 150%)', () => {
+  // Lì gli scaffali sono disegnati a 1,33 e non al doppio: con una scritta di
+  // misura fissa la custodia era stretta.
+  test.use({ deviceScaleFactor: 1.5 })
+test('una custodia senza copertina porta il titolo scritto a misura della custodia: le parole non vanno a capo a pezzi', async ({ page }) => {
+  // Un file che TMDB non riconosce: sullo scaffale resta il suo nome.
+  await mockCartella(page, [['FILM/Holmes (2009).mp4', 6_100_000]])
+  await page.route('**/api/tmdb*', (route) => {
+    const path = new URL(route.request().url()).searchParams.get('path') ?? ''
+    return path.startsWith('/search') ? route.fulfill({ json: { page: 1, results: [], total_pages: 1, total_results: 0 } }) : route.fallback()
+  })
+  await entra(page)
+  const custodia = scaffali(page).getByRole('button', { name: /^Holmes/ })
+  await expect(custodia).toBeVisible()
+  // Quante righe occupa la parola «Holmes»: una sola.
+  const righe = await custodia.evaluate((el) => {
+    const testo = Array.from(el.querySelectorAll('span')).map((s) => s.firstChild).find((n): n is Text => n?.nodeType === Node.TEXT_NODE && /Holmes/.test(n.textContent ?? ''))
+    if (!testo) return -1
+    const r = document.createRange()
+    const i = (testo.textContent ?? '').indexOf('Holmes')
+    r.setStart(testo, i)
+    r.setEnd(testo, i + 'Holmes'.length)
+    return new Set(Array.from(r.getClientRects(), (q) => Math.round(q.top))).size
+  })
+  expect(righe).toBe(1)
+})
+})
