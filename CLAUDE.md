@@ -167,7 +167,16 @@ Due guardie automatiche, oltre ai test veri e propri:
   formato, peso e nome del file nel suggerimento (`title`). Un titolo «da
   sistemare» dice accanto cosa non va (`problemaFilm`, `problemaSerie`:
   non riconosciuto, senza copertina, file senza numero): il filtro li
-  metteva insieme senza dire perché. Negli E2E le
+  metteva insieme senza dire perché. I titoli riconosciuti (`user_streaming`)
+  si leggono **subito**, in parallelo alla cartella (`primaLettura` in
+  `useElencoVideoteca`), e finché non arrivano (`archivioPronto`) niente
+  «non riconosciuto» né conteggi: con una cartella di rete di tremila file
+  si leggevano dopo averla riletta tutta, e intanto la Salute contava
+  tremila problemi. Fra i «da sistemare» «🔎 Riprova a riconoscerli»
+  (`RiprovaRiconoscimento`, `riprovaRiconoscimento`, `dimenticaTentativi`)
+  ricerca in un colpo i file rimasti senza titolo: ogni file si prova una
+  volta sola per versione, e un catalogo che non rispondeva li lasciava lì
+  per sempre. Negli E2E le
   righe si trovano per nome del file con `getByTitle`, e i test dell'elenco
   a righe lo scelgono in apertura (`ciak:videoteca-forma`).
 - La **sezione YouTube** (`youtube.ts`): i video scaricati da chi usa Ciak

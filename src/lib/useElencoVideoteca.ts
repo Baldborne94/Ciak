@@ -11,7 +11,7 @@ import { dimenticaJellyfin, eJellyfin, elencaVideoJellyfin, ErroreJellyfin, EVEN
 import { riprendiDallAccount, togliDallAccount } from './serverCasaAccount'
 import { cartellaCollegata, elencaVideoCartella, ErroreCartella, EVENTO_CARTELLA, scollegaCartella } from './cartellaLocale'
 import { eLocale } from './filmLocali'
-import { riconosciNuovi } from './riconoscimento'
+import { dimenticaTentativi, riconosciNuovi } from './riconoscimento'
 import { elencaStreaming, salvaStreaming, type VoceStreaming } from './streaming'
 import { listAllWatchedEpisodes, markEpisode, syncSeriesStatus, unmarkEpisode } from './episodes'
 import { contaComeVisto } from './fineVisione'
@@ -61,12 +61,35 @@ export function useElencoVideoteca(user: User | null) {
   // Quante volte la cartella è stata riletta, titoli compresi: le serie tenute
   // in Ciak copiano gli episodi nuovi a ogni lettura (vedi useSerieInCiak).
   const [letture, setLetture] = useState(0)
+  // I titoli riconosciuti sono arrivati (dalla copia o da Supabase). Prima ogni
+  // file sembrava «non riconosciuto»: con una cartella di rete di tremila file
+  // la Salute ne contava tremila, e l'elenco mostrava quattrocento «da sistemare».
+  const [archivioPronto, setArchivioPronto] = useState(false)
+  // I titoli si leggono subito, insieme alla cartella e non dopo: rileggerla
+  // tutta, da un NAS, richiede tempo. `carica` usa questa stessa lettura.
+  const primaLettura = useRef<Promise<[VoceStreaming[], Map<string, string>]> | null>(null)
+  const archivioDaCarica = useRef(false)
 
   // Si parte dall'elenco dell'ultima volta, se c'è: compare subito, invece di
   // una pagina vuota finché la cartella non è stata letta tutta.
   const daCopia = useRef(false)
   // La cartella ha già risposto: la copia arriverebbe tardi, e sarebbe più vecchia.
   const freschi = useRef(false)
+  useEffect(() => {
+    if (!user || primaLettura.current || (!jellyfinCollegato() && !cartellaCollegata())) return
+    const lettura = Promise.all([elencaStreaming(user.id), leggiDiario(user.id)])
+    primaLettura.current = lettura
+    lettura.then(
+      ([voci, diario]) => {
+        if (archivioDaCarica.current) return
+        setArchivio(new Map(voci.map((v) => [v.drive_file_id, v])))
+        setVistiNelDiario(diario)
+        setArchivioPronto(true)
+      },
+      logFailure('Titoli della videoteca, letti in anticipo'),
+    )
+  }, [user, leggiDiario])
+
   useEffect(() => {
     if (!user || daCopia.current || freschi.current || (!jellyfinCollegato() && !cartellaCollegata())) return
     daCopia.current = true
@@ -79,7 +102,10 @@ export function useElencoVideoteca(user: User | null) {
     setNascosti(altri)
     setNonRiproducibili(fuori)
     setExtra(daParte)
-    if (archivioSalvato) setArchivio((attuale) => (attuale.size > 0 ? attuale : new Map(archivioSalvato.dati.map((v) => [v.drive_file_id, v]))))
+    if (archivioSalvato) {
+      setArchivio((attuale) => (attuale.size > 0 ? attuale : new Map(archivioSalvato.dati.map((v) => [v.drive_file_id, v]))))
+      setArchivioPronto(true)
+    }
     setCopiaDel(copia.salvatoIl)
   }, [user])
 
@@ -126,6 +152,7 @@ export function useElencoVideoteca(user: User | null) {
             .then(([voci, diario]) => {
               setArchivio(new Map(voci.map((v) => [v.drive_file_id, v])))
               setVistiNelDiario(diario)
+              setArchivioPronto(true)
             })
             .catch(logFailure('Titoli della videoteca, con la cartella da riaprire'))
         }
@@ -152,10 +179,15 @@ export function useElencoVideoteca(user: User | null) {
       // i file nuovi. Best effort: senza, la lista resta quella dei file.
       if (user) {
         try {
-          const [voci, diario] = await Promise.all([elencaStreaming(user.id), leggiDiario(user.id)])
+          // La prima volta la lettura fatta in anticipo; dopo («Aggiorna») una nuova.
+          const anticipata = archivioDaCarica.current ? null : primaLettura.current
+          archivioDaCarica.current = true
+          const leggi = () => Promise.all([elencaStreaming(user.id), leggiDiario(user.id)])
+          const [voci, diario] = await (anticipata ? anticipata.catch(leggi) : leggi())
           const noti = new Map(voci.map((v) => [v.drive_file_id, v]))
           setArchivio(noti)
           setVistiNelDiario(diario)
+          setArchivioPronto(true)
           // Quelli di YouTube TMDB non li conosce: cercarli voleva dire abbinarli a un film a caso.
           const riconosciuti = await riconosciNuovi(user.id, visibili.filter((v) => !eYoutube(v)), noti, new Set(esito.video.map((v) => v.id)))
           setArchivio(riconosciuti)
@@ -172,6 +204,28 @@ export function useElencoVideoteca(user: User | null) {
       setCaricando(false)
     }
   }, [user, leggiDiario])
+
+  // «Riprova a riconoscerli»: i file senza titolo (non scelti a mano, non di
+  // YouTube) si cercano di nuovo tutti, ora. Sistemarli uno a uno col ✎,
+  // dopo aver copiato centinaia di film, era un pomeriggio. Dice quanti ha
+  // riconosciuto.
+  const [riprovando, setRiprovando] = useState(false)
+  const riprovaRiconoscimento = useCallback(async (): Promise<number> => {
+    if (!user) return 0
+    setRiprovando(true)
+    try {
+      const daCercare = video.filter((v) => !eYoutube(v))
+      const senza = daCercare.filter((v) => !archivio.get(v.id)?.tmdb_id && !archivio.get(v.id)?.abbinato_a_mano)
+      dimenticaTentativi(senza.map((v) => v.id))
+      const esito = await riconosciNuovi(user.id, daCercare, archivio, new Set(video.map((v) => v.id)))
+      setArchivio(esito)
+      salvaCopia(chiaveVideotecaArchivio(user.id), [...esito.values()])
+      dimenticaVideoteca()
+      return senza.filter((v) => esito.get(v.id)?.tmdb_id).length
+    } finally {
+      setRiprovando(false)
+    }
+  }, [user, video, archivio])
 
   // Già collegati (token ancora valido in questa scheda): elenco subito, senza
   // chiedere di nuovo il permesso.
@@ -336,6 +390,9 @@ export function useElencoVideoteca(user: User | null) {
   const miniature = useMiniatureYoutube(videoVisibili)
 
   return {
+    archivioPronto,
+    riprovando,
+    riprovaRiconoscimento,
     miniature,
     archivio,
     setArchivio,

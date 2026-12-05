@@ -1690,6 +1690,32 @@ test('un episodio visto fino in fondo prima di essere riconosciuto si spunta, e 
   await expect(page.getByRole('link', { name: /▶ Guarda S3E6/ })).toHaveAttribute('href', `/streaming/${ID['video-sp-r-0306']}`)
 })
 
+test('fra i «da sistemare» si riprova a riconoscerli tutti insieme, senza il ✎ su ognuno', async ({ page }) => {
+  // La prima volta il catalogo non trova South Park (come quando non rispondeva):
+  // i suoi file restano senza titolo, e non si ricercano da soli.
+  const db = await mockSupabase(page)
+  await mockCartella(page, { conSerie: true })
+  const sp = { id: 2190, media_type: 'tv', name: 'South Park', original_name: 'South Park', first_air_date: '1997-08-13', poster_path: '/sp.jpg', genre_ids: [16, 35] }
+  await cercaTmdb(page, [SONG])
+  await page.goto('/streaming')
+  await collega(page)
+  await page.getByRole('button', { name: /⚠ Da sistemare/ }).click()
+  await expect(page.getByRole('button', { name: /^South Park/ })).toBeVisible()
+
+  // Ora il catalogo la trova: un clic per tutti.
+  await cercaTmdb(page, [SONG, sp], movieDetail(2190, 'South Park', { name: 'South Park', original_name: 'South Park' }))
+  await page.getByRole('button', { name: /🔎 Riprova a riconoscerli \(\d+\)/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: /Riconosciuti 2 titoli/ })).toBeVisible()
+  await expect
+    .poll(() => db.tables.user_streaming?.filter((r) => r.tmdb_id === 2190 && !r.abbinato_a_mano).map((r) => [r.drive_file_id, r.stagione, r.episodio]))
+    .toEqual(
+      expect.arrayContaining([
+        [ID['video-sp-000301'], 3, 1],
+        [ID['video-sp-000302'], 3, 2],
+      ]),
+    )
+})
+
 test('dalla videoteca si sceglie il titolo di una serie intera, e di un film', async ({ page }) => {
   // TMDB la chiama in un altro modo: Ciak da solo non la riconosce.
   const db = await mockSupabase(page)

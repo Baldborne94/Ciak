@@ -22,4 +22,18 @@ describe('FilmVideoteca', () => {
     render(<FilmVideoteca video={{ ...video, name: 'Boh.mp4' }} voce={undefined} nome="Boh" anno={null} scaricato onApri={vi.fn()} onScegli={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Boh/ })).toHaveTextContent(/BohOffline/)
   })
+
+  it('finché i titoli riconosciuti non sono arrivati non dice «non riconosciuto»', () => {
+    const { rerender } = render(<FilmVideoteca video={video} voce={undefined} nome="Alien" anno={null} scaricato={false} inAttesa onApri={vi.fn()} onScegli={vi.fn()} />)
+    expect(screen.queryByText(/Non riconosciuto/)).not.toBeInTheDocument()
+    rerender(<FilmVideoteca video={video} voce={undefined} nome="Alien" anno={null} scaricato={false} onApri={vi.fn()} onScegli={vi.fn()} />)
+    expect(screen.getByText(/Non riconosciuto/)).toBeInTheDocument()
+  })
+
+  it('un video di YouTube non ha niente da sistemare né un titolo da scegliere, e mostra la sua miniatura', () => {
+    render(<FilmVideoteca video={{ ...video, categoria: 'YouTube' }} voce={undefined} nome="Outlast" anno={null} scaricato={false} miniatura="blob:miniatura" onApri={vi.fn()} onScegli={vi.fn()} />)
+    expect(screen.queryByText(/Non riconosciuto/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Scegli il titolo' })).not.toBeInTheDocument()
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('blob:miniatura')
+  })
 })

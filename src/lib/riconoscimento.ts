@@ -93,6 +93,15 @@ function segnaRiprovato(fileId: string): void {
     /* pazienza: si riproverà */
   }
 }
+// «Riprova a riconoscerli»: i file rimasti senza titolo si cercano di nuovo,
+// adesso, invece di aspettare una regola nuova (o di sistemarli uno a uno).
+export function dimenticaTentativi(ids: string[]): void {
+  try {
+    for (const id of ids) localStorage.removeItem(CHIAVE_RIPROVATO + id)
+  } catch {
+    /* pazienza: si riproveranno con la prossima versione */
+  }
+}
 
 // Gli speciali di una serie su TMDB, chiesti una volta per visita: la
 // videoteca si rilegge spesso, gli speciali cambiano di rado. Senza risposta

@@ -30,6 +30,7 @@ export default function FilmVideoteca({
   genere = null,
   scaricato,
   miniatura = null,
+  inAttesa = false,
   onApri,
   onScegli,
 }: {
@@ -44,6 +45,8 @@ export default function FilmVideoteca({
   scaricato: boolean
   // Un video di YouTube: la sua miniatura, e niente titolo da scegliere su TMDB.
   miniatura?: string | null
+  // I titoli riconosciuti non sono ancora arrivati: «non riconosciuto» sarebbe falso.
+  inAttesa?: boolean
   onApri: () => void
   onScegli: () => void
 }) {
@@ -69,7 +72,7 @@ export default function FilmVideoteca({
             <span className="truncate">{[anno, durata ? durataLeggibile(durata) : null, genere, voce?.visto_il ? '✓ Visto' : null, scaricato ? 'Offline' : null].filter(Boolean).join(' · ')}</span>
             {qualita && <span className="shrink-0 rounded border border-zinc-600 px-1 text-[10px] font-semibold leading-4 text-zinc-300">{qualita}</span>}
           </span>
-          {!tubo && problemaFilm(voce) && <span className="block truncate text-xs text-amber-400">⚠ {problemaFilm(voce)}</span>}
+          {!tubo && !inAttesa && problemaFilm(voce) && <span className="block truncate text-xs text-amber-400">⚠ {problemaFilm(voce)}</span>}
           {daRiprendere && (
             <span className="mt-1 block h-1 overflow-hidden rounded bg-theatre-800" aria-hidden="true">
               <span className="block h-full bg-projector" style={{ width: `${Math.round(avanzamento * 100)}%` }} />
