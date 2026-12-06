@@ -7,9 +7,11 @@ import { giocoDaTitolo } from './giochi'
 // una settimana (un gioco appena uscito non ha ancora copertine).
 
 // v2: la prima versione sceglieva a volte il gioco sbagliato (Death Stranding
-// per il 2), e quelle copertine sarebbero rimaste due mesi.
-const CHIAVE = 'ciak:copertine-giochi:v2'
-const VECCHIA = 'ciak:copertine-giochi'
+// per il 2), e quelle copertine sarebbero rimaste due mesi. v3: la v2 si è
+// riempita delle risposte vecchie che il service worker teneva per sé (vedi
+// public/sw.js, /api), le stesse copertine sbagliate.
+const CHIAVE = 'ciak:copertine-giochi:v3'
+const VECCHIE = ['ciak:copertine-giochi', 'ciak:copertine-giochi:v2']
 const VALE_TROVATA = 60 * 86_400_000
 const VALE_MANCANTE = 7 * 86_400_000
 
@@ -17,7 +19,7 @@ type Ricordate = Record<string, { url: string | null; quando: number }>
 
 function leggi(): Ricordate {
   try {
-    localStorage.removeItem(VECCHIA)
+    for (const k of VECCHIE) localStorage.removeItem(k)
     return (JSON.parse(localStorage.getItem(CHIAVE) ?? '{}') as Ricordate) ?? {}
   } catch {
     // Una copia rovinata si ricostruisce chiedendo di nuovo.
