@@ -131,3 +131,22 @@ describe('service worker: le funzioni del server (/api)', () => {
     expect(await caches.keys()).not.toContain('ciak-v5')
   })
 })
+
+describe('service worker: la pagina per quando la rete non c’è', () => {
+  it('a ogni apertura si salva la pagina, anche quando il browser ne ha già letto la risposta', async () => {
+    // La copia si faceva dentro una promessa, dopo aver dato la risposta alla
+    // pagina: a quel punto il browser l'aveva già letta, e `clone` falliva
+    // («Response body is already used»). La pagina offline non si salvava mai.
+    const { gestori, caches } = avviaWorker()
+    // Come nel browser: la cache si apre dopo che la pagina ha cominciato a
+    // leggere la risposta.
+    const apri = caches.open
+    caches.open = (nome: string) => new Promise((r) => setTimeout(() => r(apri(nome)), 5))
+    let risposta: Promise<Response> | null = null
+    gestori.fetch({ request: { method: 'GET', url: 'https://ciak.test/streaming', mode: 'navigate' }, respondWith: (p: Promise<Response>) => (risposta = p) })
+    expect(await (await risposta!).text()).toBe('rete')
+    await new Promise((r) => setTimeout(r, 20))
+    const salvata = await (await apri('ciak-v6')).match('/index.html')
+    expect(await salvata?.text()).toBe('rete')
+  })
+})
