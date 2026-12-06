@@ -56,6 +56,12 @@ describe('chiavi.html', () => {
     expect(testo).toContain('TMDB_API_KEY=tmdb\n')
   })
 
+  it('ciak legge tutto il .env: una chiave nuova non va aggiunta anche al docker-compose.yaml', () => {
+    const compose = readFileSync(resolve(__dirname, '../../nas/docker-compose.yaml'), 'utf8')
+    const ciak = /\n {2}ciak:\n([\s\S]*?)\n {2}[a-z]+:\n/.exec(compose)?.[1] ?? ''
+    expect(ciak).toMatch(/^ {4}env_file: \.env$/m)
+  })
+
   it('una password con «$» o «#» resta com’è, fra apici', () => {
     const testo = Chiavi.componi({ OPENSUBTITLES_PASSWORD: 'ab$c#1' }, {})
     expect(testo).toContain("OPENSUBTITLES_PASSWORD='ab$c#1'\n")

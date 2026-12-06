@@ -14,6 +14,10 @@ services:
   ciak:
     image: ghcr.io/baldborne94/ciak:latest
     container_name: ciak
+    # Tutto il .env, oltre alle voci qui sotto: una chiave nuova (com'è stato
+    # per STEAMGRIDDB_API_KEY) basta aggiungerla al .env. Elencata solo qui,
+    # su un NAS col docker-compose.yaml dell'installazione non arrivava.
+    env_file: .env
     restart: unless-stopped
     depends_on:
       auth:
