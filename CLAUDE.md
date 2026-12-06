@@ -198,7 +198,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   `useMiniatureYoutube`: indirizzi `blob:` in `elenco.miniature`) o, dal
   server di casa (una libreria «Home video» sulla cartella Youtube),
   l'immagine che Jellyfin ha (`copertineJellyfin`: si chiede in una volta chi
-  ce l'ha, niente 404 per chi no), e nella
+  ce l'ha, niente 404 per chi no). Un video di un gioco (il titolo dice
+  «Gameplay», «Walkthrough»…: `giocoDaTitolo` in `giochi.ts`) prende la
+  copertina del gioco, che vince sulle altre: `api/copertina-gioco.ts` la
+  chiede a SteamGridDB con la chiave del NAS (`STEAMGRIDDB_API_KEY`,
+  facoltativa: senza, il server dice 503 e il browser smette di chiedere),
+  prova le varianti del nome (senza «Remake», il numero in cifre romane) e
+  sceglie il gioco solo se il nome torna (`sceltaGioco`: meglio nessuna
+  copertina che quella di un altro); `copertineGiochi.ts` le ricorda sul
+  dispositivo (`ciak:copertine-giochi`, ricostruibile). E nella
   Cineteca gli scaffali sono le sottocartelle, canali o playlist
   (`Custodia.canale`, `canaleYoutube`), al posto del genere. Un video di
   YouTube lasciato a metà sta anche nel «Riprendi a guardare» della Sala

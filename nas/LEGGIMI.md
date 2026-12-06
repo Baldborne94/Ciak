@@ -124,6 +124,19 @@ da cui spedirla: aggiungi al `.env` `SMTP_HOST`, `SMTP_PORT`, `SMTP_UTENTE`,
 `SMTP_PASSWORD` e `SMTP_EMAIL` (per Gmail: `smtp.gmail.com`, `587`, la tua
 email, una «password per le app»). Senza, tutto il resto funziona lo stesso.
 
+**Copertine dei giochi.** I video della sezione YouTube che sono di un gioco
+(«… Gameplay Walkthrough …») prendono la copertina del gioco da SteamGridDB.
+Serve una chiave gratuita: entra su steamgriddb.com con Steam → Preferenze →
+«API» → genera la chiave, e aggiungi al `.env` `STEAMGRIDDB_API_KEY=` seguita
+dalla chiave (o rifai il `.env` con `chiavi.html`). Poi riavvia `ciak`:
+
+```
+sudo docker compose up -d ciak
+```
+
+Senza la chiave i video tengono la miniatura di YouTube o il fotogramma di
+Jellyfin.
+
 ## Se qualcosa non va
 
 - **La pagina non si apre**: il progetto `ciak` è avviato? E `tailscale`, con
