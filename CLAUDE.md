@@ -763,6 +763,14 @@ la scarica da solo.
 - Una variabile nuova in `nas/docker-compose.yaml` senza valore predefinito va
   prodotta anche da `nas/chiavi.html` (il generatore del `.env`, che lavora sul
   PC dell'utente): lo controlla `src/lib/chiaviNas.test.ts`.
+- Da **fuori casa** si arriva al NAS solo con Tailscale: le Impostazioni
+  hanno il promemoria («🌍 Da fuori casa», `FuoriCasaImpostazioni`,
+  `fuoriCasa.ts`). L'indirizzo non sta nel codice: `main.tsx` lo ricorda la
+  prima volta che Ciak si apre da un indirizzo `…ts.net`
+  (`ciak:indirizzo-fuori-casa`), così si sa dire anche aperti da casa; e se il
+  server di casa è collegato con un indirizzo che risponde solo in casa
+  (`soloDiCasa`: 192.168…, il nome del NAS, `.local`) lo si avvisa, perché
+  fuori la videoteca si vedrebbe ma i video non partirebbero.
 - I file `supabase/schema_vN_*.sql` sul NAS si lanciano dal pannello
   (`https://…:8444`, SQL Editor), come prima nel SQL Editor del cloud.
 

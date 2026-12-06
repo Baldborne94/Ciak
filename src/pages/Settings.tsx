@@ -23,6 +23,7 @@ import { backfillGenreIds, type EsitoBackfill } from '../lib/userTitles'
 import ProfiloBambiniImpostazioni from '../components/ProfiloBambiniImpostazioni'
 import AddobbiImpostazioni from '../components/AddobbiImpostazioni'
 import SguardoImpostazioni from '../components/SguardoImpostazioni'
+import FuoriCasaImpostazioni from '../components/FuoriCasaImpostazioni'
 
 function quando(iso: string): string {
   return new Date(iso).toLocaleString('it-IT', {
@@ -409,11 +410,13 @@ export default function Settings() {
       <PageHeader
         eyebrow="Il tuo profilo"
         title="Impostazioni"
-        subtitle="Accesso, notifiche, backup, profilo bambini e diagnostica."
+        subtitle="Accesso, da fuori casa, notifiche, backup, profilo bambini e diagnostica."
       />
 
       <div className="grid gap-6 md:grid-cols-2">
         <AccessoSettings />
+
+        <FuoriCasaImpostazioni />
 
         <IntegrationsSettings />
 
