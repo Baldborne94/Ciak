@@ -14,7 +14,10 @@ interface CapitoloGrezzo {
   Name?: string
 }
 
-const GENERICO = /^\s*(chapter|capitolo|kapitel|chapitre|cap[íi]tulo|scene|scena)?\s*\d*\s*$/i
+// Un nome che non dice niente: solo un numero («Chapter 03», «Ch. 2»), o solo
+// l'ora d'inizio, come li scrivono MakeMKV e mkvmerge («00:05:12.000»).
+// Tacche così sulla barra erano stanghette senza senso.
+const GENERICO = /^\s*(?:(?:chapter|capitolo|kapitel|chapitre|cap[íi]tulo|scene|scena|ch|cap)\.?\s*\d*|\d*|\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?)\s*$/i
 
 export function capitoliDa(grezzi: CapitoloGrezzo[] | undefined): Capitolo[] {
   const capitoli = (grezzi ?? [])

@@ -9,6 +9,7 @@ import FilmDaRiprendere from '../components/FilmDaRiprendere'
 import { filmAMeta } from '../lib/filmAMeta'
 import { CHIAVE_TOLTI, togli, type Tolti } from '../lib/continuaAGuardare'
 import { useVideoteca } from '../lib/useVideoteca'
+import { useYoutubeDellaVideoteca } from '../lib/useYoutubeDellaVideoteca'
 import type { VoceStreaming } from '../lib/streaming'
 import { posterUrl, getSagaContinuations, type SagaContinuation } from '../lib/tmdb'
 import { useAuth } from '../lib/auth'
@@ -127,7 +128,9 @@ export default function Dashboard() {
   )
   // I film lasciati a metà nella videoteca, col ✕ condiviso con la Cineteca.
   const [tolti, setTolti] = usePersistedState<Tolti>(CHIAVE_TOLTI, {})
-  const filmDaRiprendere = useMemo(() => filmAMeta(videoteca, tolti), [videoteca, tolti])
+  // E i video di YouTube lasciati a metà, che TMDB non conosce.
+  const youtube = useYoutubeDellaVideoteca(user?.id)
+  const filmDaRiprendere = useMemo(() => filmAMeta(videoteca, tolti, new Set(youtube.keys())), [videoteca, tolti, youtube])
 
   useEffect(() => {
     if (!user) {
@@ -220,6 +223,7 @@ export default function Dashboard() {
                 <FilmDaRiprendere
                   key={f.voce.drive_file_id}
                   film={f}
+                  youtube={f.youtube ? youtube.get(f.voce.drive_file_id) : undefined}
                   onTogli={() => setTolti((t) => togli(t, { id: f.voce.drive_file_id, inCorso: f.voce.updated_at ?? '' }))}
                 />
               ))}
