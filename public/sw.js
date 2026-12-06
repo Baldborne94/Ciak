@@ -6,14 +6,16 @@
 //  - Le locandine di TMDB: cache-first in una cache a parte, con un tetto.
 //    Senza, offline la collezione si apre ma è una griglia di riquadri vuoti —
 //    e una collezione di film senza copertine non si riconosce.
-//  - Tutto il resto cross-origin (API TMDB, Supabase, Anthropic) non si tocca:
-//    sono dati che cambiano e richieste autenticate, non roba da cache muta.
+//  - Tutto il resto cross-origin (Supabase, Jellyfin…) e le funzioni del
+//    server (/api, anche se sulla stessa origine) non si tocca: sono dati che
+//    cambiano e richieste autenticate, non roba da cache muta.
 
 // Cambiare il nome butta la cache vecchia all'attivazione: v4 per il manifest
 // rimasto in v3 (vedi sotto, /manifest.webmanifest); v5 per l'icona nuova (il
 // teschio col basco), perché ciak.svg e le PNG non hanno l'impronta nel nome e,
-// servite cache-first, sarebbero rimaste il ciak vecchio per sempre.
-const CACHE = 'ciak-v5'
+// servite cache-first, sarebbero rimaste il ciak vecchio per sempre; v6 per
+// le risposte di /api rimaste lì (vedi sotto).
+const CACHE = 'ciak-v6'
 // I film salvati in Ciak per vederli offline. Una cache a parte, che
 // sopravvive ai deploy come quella delle immagini: ributtarla vorrebbe dire
 // perdere gigabyte a ogni aggiornamento dell'app. La legge la pagina.
@@ -77,6 +79,11 @@ self.addEventListener('fetch', (event) => {
   // Sul NAS Supabase sta sulla stessa origine dell'app (il server di Ciak lo
   // inoltra): le sue risposte sono dati dell'utente, mai roba da cache.
   if (url.pathname.startsWith('/rest/v1/') || url.pathname.startsWith('/auth/v1/')) return
+  // Le funzioni del server (catalogo, sigle, copertine dei giochi…) sulla
+  // stessa origine: dati che cambiano, non file con l'impronta nel nome.
+  // Servite cache-first restavano quelle della prima volta per sempre: una
+  // copertina sbagliata, corretta sul server, al browser arrivava sbagliata.
+  if (url.pathname.startsWith('/api/')) return
 
   // La versione pubblicata va chiesta sempre alla rete: servita dalla cache
   // direbbe per sempre che non c'è niente di nuovo.

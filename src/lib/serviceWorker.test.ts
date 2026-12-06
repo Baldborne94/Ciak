@@ -108,3 +108,26 @@ describe('service worker: Supabase sul NAS', () => {
     expect(respondWith).not.toHaveBeenCalled()
   })
 })
+
+describe('service worker: le funzioni del server (/api)', () => {
+  it('passano sempre dalla rete: una risposta vecchia restava per sempre', () => {
+    // Le copertine dei giochi corrette sul server continuavano ad arrivare
+    // sbagliate al browser (Death Stranding per il 2): il worker serviva
+    // cache-first anche /api, quindi il catalogo, le sigle, le copertine.
+    const { gestori } = avviaWorker()
+    const respondWith = vi.fn()
+    gestori.fetch({ request: new Request('https://ciak.test/api/copertina-gioco?nome=DEATH%20STRANDING%202'), respondWith })
+    gestori.fetch({ request: new Request('https://ciak.test/api/tmdb?path=%2Ftv%2F1399'), respondWith })
+    gestori.fetch({ request: new Request('https://ciak.test/api/sigle?tmdb_id=1&season=1&episode=1'), respondWith })
+    expect(respondWith).not.toHaveBeenCalled()
+  })
+
+  it('un worker nuovo butta la cache dove erano rimaste le risposte di /api', async () => {
+    const { gestori, caches } = avviaWorker()
+    await (await caches.open('ciak-v5')).put('/api/copertina-gioco?nome=DEATH%20STRANDING%202', new Response('{"url":"vecchia"}'))
+    const attese: Promise<unknown>[] = []
+    gestori.activate({ waitUntil: (p: Promise<unknown>) => attese.push(p) })
+    await Promise.all(attese)
+    expect(await caches.keys()).not.toContain('ciak-v5')
+  })
+})

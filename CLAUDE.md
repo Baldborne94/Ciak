@@ -750,7 +750,12 @@ la scarica da solo.
   li scrive il server in index.html (`window.__CIAK__`), e l'immagine è la
   stessa per ogni NAS.
 - Sul NAS Supabase sta sulla stessa origine dell'app: il service worker non
-  deve mai servire `/rest/v1` e `/auth/v1` dalla cache.
+  deve mai servire `/rest/v1` e `/auth/v1` dalla cache. Né `/api/`: le
+  funzioni del server danno dati che cambiano, e servite cache-first
+  restavano per sempre quelle della prima volta (una copertina di gioco
+  corretta sul server arrivava ancora sbagliata). Togliere qualcosa dalla
+  cache del worker vuol dire anche alzare `CACHE` in `public/sw.js`, perché
+  ciò che c'è già sparisca all'attivazione.
 - Una variabile nuova in `nas/docker-compose.yaml` senza valore predefinito va
   prodotta anche da `nas/chiavi.html` (il generatore del `.env`, che lavora sul
   PC dell'utente): lo controlla `src/lib/chiaviNas.test.ts`.
