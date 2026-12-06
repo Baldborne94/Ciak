@@ -208,8 +208,12 @@ Due guardie automatiche, oltre ai test veri e propri:
   in quello del gioco; mai un gioco col nome *dentro* quello cercato,
   «Death Stranding» per il 2; fra omonimi, dopo un «Remake», il più
   recente). I nomi dei file di yt-dlp su Windows hanno «｜» e «：» larghi: si
-  normalizzano (NFKC) prima di leggerli. `copertineGiochi.ts` le ricorda sul
-  dispositivo (`ciak:copertine-giochi:v3`, ricostruibile). E nella
+  normalizzano (NFKC) prima di leggerli. Fra le copertine del gioco, prima le
+  grandi (600×900 e più, `sceltaCopertina`: le piccole, più votate, si
+  sgranavano). `copertineGiochi.ts` le ricorda sul dispositivo
+  (`ciak:copertine-giochi:v<VERSIONE_SCELTA>`, ricostruibile): chi cambia le
+  regole di `giochi.ts` alza `VERSIONE_SCELTA`, o il browser continua a
+  mostrare per due mesi le copertine scelte con le regole di prima. E nella
   Cineteca gli scaffali sono le sottocartelle, canali o playlist
   (`Custodia.canale`, `canaleYoutube`), al posto del genere. Un video di
   YouTube lasciato a metà sta anche nel «Riprendi a guardare» della Sala

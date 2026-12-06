@@ -110,9 +110,20 @@ export interface Griglia {
   epilepsy?: boolean
 }
 
-// La copertina fra quelle del gioco: verticale, ferma, senza scherzi, la più
-// votata dalla comunità.
+// La copertina fra quelle del gioco: verticale, ferma, senza scherzi; prima
+// le grandi (600×900 e più), poi la più votata dalla comunità. Le piccole
+// (342×482) solo se non c'è altro (LUTO): più votate, vincevano, e ingrandite
+// sullo scaffale si sgranavano.
+const GRANDE = 900
 export function sceltaCopertina(griglie: Griglia[]): string | null {
   const buone = griglie.filter((g) => g.url && !g.nsfw && !g.humor && !g.epilepsy && (!g.width || !g.height || g.height > g.width))
-  return buone.sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0]?.url ?? null
+  const grande = (g: Griglia) => ((g.height ?? GRANDE) >= GRANDE ? 1 : 0)
+  return buone.sort((a, b) => grande(b) - grande(a) || (b.score ?? 0) - (a.score ?? 0))[0]?.url ?? null
 }
+
+// La versione delle regole qui sopra. Il browser ricorda le copertine trovate
+// per due mesi (copertineGiochi.ts): chi cambia come si sceglie il gioco o la
+// copertina la alza, e le scelte vecchie si buttano su ogni dispositivo.
+// Senza, una regola corretta sul server continuava a mostrare le copertine
+// di prima (è successo due volte: giochi sbagliati, poi copertine sgranate).
+export const VERSIONE_SCELTA = 4
