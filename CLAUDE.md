@@ -209,7 +209,7 @@ Due guardie automatiche, oltre ai test veri e propri:
   «Death Stranding» per il 2; fra omonimi, dopo un «Remake», il più
   recente). I nomi dei file di yt-dlp su Windows hanno «｜» e «：» larghi: si
   normalizzano (NFKC) prima di leggerli. `copertineGiochi.ts` le ricorda sul
-  dispositivo (`ciak:copertine-giochi:v2`, ricostruibile). E nella
+  dispositivo (`ciak:copertine-giochi:v3`, ricostruibile). E nella
   Cineteca gli scaffali sono le sottocartelle, canali o playlist
   (`Custodia.canale`, `canaleYoutube`), al posto del genere. Un video di
   YouTube lasciato a metà sta anche nel «Riprendi a guardare» della Sala
