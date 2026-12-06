@@ -36,4 +36,24 @@ describe('trovaCopertina', () => {
   it('nessun gioco giusto, nessuna copertina', async () => {
     expect(await trovaCopertina('UN GIOCO CHE NON ESISTE', async () => ({ success: true, data: [] }))).toBeNull()
   })
+
+  it('dal «Remake» si prende il gioco più recente col nome uguale, non l’originale', async () => {
+    const trovata = await trovaCopertina('SILENT HILL 2 REMAKE', async (url) => {
+      if (url.endsWith('SILENT%20HILL%202%20REMAKE')) return { success: true, data: [] }
+      if (url.endsWith('SILENT%20HILL%202')) {
+        return { success: true, data: [{ id: 1, name: 'Silent Hill 2', release_date: 999_302_400 }, { id: 2, name: 'SILENT HILL 2', release_date: 1_728_000_000 }] }
+      }
+      return { success: true, data: [{ url: url.includes('/game/2') ? 'https://cdn/remake.png' : 'https://cdn/2001.png', width: 600, height: 900 }] }
+    })
+    expect(trovata?.url).toBe('https://cdn/remake.png')
+  })
+
+  it('le copertine verticali di tutte le misure, non solo 600×900', async () => {
+    const chieste: string[] = []
+    await trovaCopertina('LUTO', async (url) => {
+      chieste.push(url)
+      return url.includes('autocomplete') ? { success: true, data: [{ id: 9, name: 'Luto' }] } : { success: true, data: [] }
+    })
+    expect(chieste[1]).toContain('dimensions=600x900,342x482,660x930')
+  })
 })

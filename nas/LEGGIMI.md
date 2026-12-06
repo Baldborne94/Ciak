@@ -137,8 +137,19 @@ echo 'STEAMGRIDDB_API_KEY=la-tua-chiave' | sudo tee -a .env
 
 **Non rifare il `.env` con `chiavi.html`**: inventa password nuove per il
 database, e con quelle Ciak non entra più nel database che c'è. Una chiave
-nuova si aggiunge, sempre. Poi si ricrea `ciak` (un riavvio dall'app Docker
-non rilegge il `.env`):
+nuova si aggiunge, sempre.
+
+Il `docker-compose.yaml` del NAS è la copia presa all'installazione: le
+immagini si aggiornano da sole, lui no. Ciak riceve solo le chiavi che vi
+sono elencate, quindi se il tuo è più vecchio della chiave nuova aggiungi la
+riga anche lì, sotto `THEINTRODB_API_KEY`:
+
+```
+sudo sed -i 's/^\(\s*\)THEINTRODB_API_KEY: \${THEINTRODB_API_KEY:-}$/&\n\1STEAMGRIDDB_API_KEY: ${STEAMGRIDDB_API_KEY:-}/' docker-compose.yaml
+```
+
+Poi si ricrea `ciak` (un riavvio dall'app Docker non rilegge il `.env`): deve
+dire «Recreated», non «Running».
 
 ```
 sudo docker compose up -d ciak

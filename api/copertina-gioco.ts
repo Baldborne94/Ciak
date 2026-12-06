@@ -5,7 +5,7 @@
 // La chiave (STEAMGRIDDB_API_KEY) sta solo qui, mai nel browser. Non è un
 // proxy aperto: accetta un nome e chiama due indirizzi fissi.
 
-import { sceltaCopertina, sceltaGioco, variantiNome, type GiocoTrovato, type Griglia } from '../src/lib/giochi'
+import { eRifacimento, sceltaCopertina, sceltaGioco, variantiNome, type GiocoTrovato, type Griglia } from '../src/lib/giochi'
 
 type Query = Record<string, string | string[] | undefined>
 
@@ -20,13 +20,16 @@ export function leggiNome(query: Query): string | null {
 
 type Chiedi = (url: string) => Promise<{ success?: boolean; data?: unknown }>
 
-// Per ogni variante del nome: la ricerca, poi le copertine del gioco trovato.
+// Per ogni variante del nome: la ricerca, poi le copertine del gioco trovato,
+// verticali di ogni misura (un gioco piccolo come LUTO può non averne a 600×900).
 export async function trovaCopertina(nome: string, chiedi: Chiedi): Promise<{ url: string; gioco: string } | null> {
   for (const variante of variantiNome(nome)) {
     const ricerca = await chiedi(`${BASE}/search/autocomplete/${encodeURIComponent(variante)}`)
-    const gioco = sceltaGioco((ricerca.data as GiocoTrovato[] | undefined) ?? [], variante)
+    // Tolto il «Remake», col nome uguale resta anche l'originale: si prende il più nuovo.
+    const piuRecente = eRifacimento(nome) && !eRifacimento(variante)
+    const gioco = sceltaGioco((ricerca.data as GiocoTrovato[] | undefined) ?? [], variante, { piuRecente })
     if (!gioco) continue
-    const griglie = await chiedi(`${BASE}/grids/game/${gioco.id}?dimensions=600x900&types=static&nsfw=false&humor=false&epilepsy=false`)
+    const griglie = await chiedi(`${BASE}/grids/game/${gioco.id}?dimensions=600x900,342x482,660x930&types=static&nsfw=false&humor=false&epilepsy=false`)
     const url = sceltaCopertina((griglie.data as Griglia[] | undefined) ?? [])
     if (url) return { url, gioco: gioco.name }
   }

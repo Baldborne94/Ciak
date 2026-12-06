@@ -12,6 +12,9 @@ describe('giocoDaTitolo', () => {
       ['RESONANCE A PLAGUE TALE LEGACY Gameplay Walkthrough FULL GAME [4K 60FPS PC ULTRA] - No Commentary', 'RESONANCE A PLAGUE TALE LEGACY'],
       ['SILENT HILL 2 REMAKE Gameplay Walkthrough FULL GAME [PS5 4K 60FPS] - No Commentary', 'SILENT HILL 2 REMAKE'],
       ['Star Wars: Outlaws Walkthrough Part 1', 'Star Wars: Outlaws'],
+      // yt-dlp su Windows mette «｜» e «：» larghi al posto di «|» e «:».
+      ['LUTO ｜ FULL GAME MOVIE ｜ 4K⧸60fps ｜ Longplay Walkthrough Gameplay No Commentary', 'LUTO'],
+      ['Outlast 2：Full Game Walkthrough (4K 60fps)', 'Outlast 2'],
     ]
     for (const [titolo, gioco] of casi) expect(giocoDaTitolo(titolo)).toBe(gioco)
   })
@@ -37,14 +40,22 @@ describe('sceltaGioco', () => {
     expect(sceltaGioco([r(1, 'Resonance: A Plague Tale Requiem'), r(2, 'Resonance: A Plague Tale Legacy')], 'RESONANCE A PLAGUE TALE LEGACY')?.id).toBe(2)
   })
 
-  it('se no il più lungo contenuto nel nome, poi il più corto che lo contiene', () => {
-    expect(sceltaGioco([r(1, 'Silent Hill'), r(2, 'Silent Hill 2')], 'SILENT HILL 2 REMAKE')?.id).toBe(2)
-    expect(sceltaGioco([r(3, 'Death Stranding 2: On the Beach'), r(4, 'Death Stranding 2: On the Beach Deluxe')], 'DEATH STRANDING 2')?.id).toBe(3)
+  it('se no il più corto che lo contiene («Death Stranding 2: On the Beach»)', () => {
+    expect(sceltaGioco([r(1, 'Death Stranding'), r(3, 'Death Stranding 2: On the Beach'), r(4, 'Death Stranding 2: On the Beach Deluxe')], 'DEATH STRANDING 2')?.id).toBe(3)
   })
 
-  it('un gioco diverso no: meglio nessuna copertina', () => {
-    expect(sceltaGioco([r(1, 'Final Fantasy VII')], 'FINAL FANTASY 16')).toBeNull()
+  it('un gioco col nome dentro quello cercato è un altro gioco: «Death Stranding» non è il 2, «Final Fantasy» non è il XVI', () => {
+    expect(sceltaGioco([r(1, 'Death Stranding')], 'DEATH STRANDING 2')).toBeNull()
+    expect(sceltaGioco([r(1, 'Final Fantasy'), r(2, 'Final Fantasy VII')], 'FINAL FANTASY 16')).toBeNull()
+    // Né «Final Fantasy 16» è «Final Fantasy 1».
+    expect(sceltaGioco([r(1, 'Final Fantasy 16')], 'FINAL FANTASY 1')).toBeNull()
     expect(sceltaGioco([], 'SCORN')).toBeNull()
+  })
+
+  it('due giochi con lo stesso nome (Silent Hill 2 del 2001 e il remake): col «Remake» il più recente, se no il primo', () => {
+    const giochi = [{ id: 1, name: 'Silent Hill 2', release_date: 999_302_400 }, { id: 2, name: 'SILENT HILL 2', release_date: 1_728_000_000 }]
+    expect(sceltaGioco(giochi, 'SILENT HILL 2', { piuRecente: true })?.id).toBe(2)
+    expect(sceltaGioco(giochi, 'SILENT HILL 2')?.id).toBe(1)
   })
 })
 

@@ -6,7 +6,10 @@ import { giocoDaTitolo } from './giochi'
 // sta in RICOSTRUIBILI). Trovata, vale due mesi; non trovata si riprova dopo
 // una settimana (un gioco appena uscito non ha ancora copertine).
 
-const CHIAVE = 'ciak:copertine-giochi'
+// v2: la prima versione sceglieva a volte il gioco sbagliato (Death Stranding
+// per il 2), e quelle copertine sarebbero rimaste due mesi.
+const CHIAVE = 'ciak:copertine-giochi:v2'
+const VECCHIA = 'ciak:copertine-giochi'
 const VALE_TROVATA = 60 * 86_400_000
 const VALE_MANCANTE = 7 * 86_400_000
 
@@ -14,6 +17,7 @@ type Ricordate = Record<string, { url: string | null; quando: number }>
 
 function leggi(): Ricordate {
   try {
+    localStorage.removeItem(VECCHIA)
     return (JSON.parse(localStorage.getItem(CHIAVE) ?? '{}') as Ricordate) ?? {}
   } catch {
     // Una copia rovinata si ricostruisce chiedendo di nuovo.
