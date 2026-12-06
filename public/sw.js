@@ -98,7 +98,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          caches.open(CACHE).then((c) => c.put('/index.html', res.clone()))
+          // La copia si fa subito: dentro la promessa la pagina aveva già
+          // letto la risposta, `clone` falliva («body is already used») e la
+          // pagina per quando la rete non c'è non si salvava mai.
+          const copia = res.ok ? res.clone() : null
+          if (copia) caches.open(CACHE).then((c) => c.put('/index.html', copia))
           return res
         })
         .catch(() => caches.match('/index.html').then((r) => r ?? caches.match('/'))),
