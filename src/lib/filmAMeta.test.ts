@@ -59,4 +59,14 @@ describe('filmAMeta', () => {
     expect(ids([voce({})], tolti)).toEqual([])
     expect(ids([voce({ updated_at: '2026-12-02T21:00:00Z' })], tolti)).toEqual(['loc-a'])
   })
+
+  it('un video di YouTube lasciato a metà c’è anche se TMDB non lo conosce; gli altri file sconosciuti no', () => {
+    const tubo = voce({ drive_file_id: 'jf-tubo', tmdb_id: null, media_type: null, titolo: null, nome_file: 'Outlast 2 [pnvFiYTsaYk].mkv' })
+    const ignoto = voce({ drive_file_id: 'loc-ignoto', tmdb_id: null, media_type: null })
+    const [f, ...altri] = filmAMeta([tubo, ignoto], {}, new Set(['jf-tubo']))
+    expect(altri).toEqual([])
+    expect(f).toMatchObject({ youtube: true, voce: { drive_file_id: 'jf-tubo' } })
+    // Due video di YouTube diversi restano due (niente titolo di TMDB per unirli).
+    expect(filmAMeta([tubo, { ...tubo, drive_file_id: 'jf-altro' }], {}, new Set(['jf-tubo', 'jf-altro']))).toHaveLength(2)
+  })
 })

@@ -46,6 +46,7 @@
         <label>OPENSUBTITLES_USERNAME <small>(il tuo nome utente su OpenSubtitles)</small></label><input name="OPENSUBTITLES_USERNAME" />
         <label>OPENSUBTITLES_PASSWORD <small>(la tua password di OpenSubtitles)</small></label><input name="OPENSUBTITLES_PASSWORD" />
         <label>THEINTRODB_API_KEY <small>(facoltativa: salta sigla; vuota, Ciak usa i tempi di Jellyfin e dei file)</small></label><input name="THEINTRODB_API_KEY" />
+        <label>STEAMGRIDDB_API_KEY <small>(facoltativa: copertine dei giochi nella sezione YouTube; steamgriddb.com → Preferenze → «API»)</small></label><input name="STEAMGRIDDB_API_KEY" />
         <h2>Le notifiche</h2>
         <p>Lasciale vuote e la pagina ne crea di nuove.</p>
         <label>VAPID_PUBLIC_KEY</label><input name="VAPID_PUBLIC_KEY" />
@@ -130,7 +131,7 @@
             riga('INDIRIZZO_PUBBLICO', indirizzo),
             '',
             '# Le chiavi dei servizi',
-            ...['TMDB_API_KEY', 'ANTHROPIC_API_KEY', 'AI_DAILY_LIMIT', 'OPENSUBTITLES_API_KEY', 'OPENSUBTITLES_USERNAME', 'OPENSUBTITLES_PASSWORD', 'THEINTRODB_API_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].map((k) => riga(k, campi[k])),
+            ...['TMDB_API_KEY', 'ANTHROPIC_API_KEY', 'AI_DAILY_LIMIT', 'OPENSUBTITLES_API_KEY', 'OPENSUBTITLES_USERNAME', 'OPENSUBTITLES_PASSWORD', 'THEINTRODB_API_KEY', 'STEAMGRIDDB_API_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].map((k) => riga(k, campi[k])),
             '',
             '# Database e login: inventati da chiavi.html. Non cambiarli dopo il primo',
             '# avvio (il database ricorda la sua password).',

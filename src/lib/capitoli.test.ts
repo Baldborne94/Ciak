@@ -17,6 +17,16 @@ describe('capitoliDa', () => {
     expect(capitoliDa([c(0, 'Capitolo 1'), c(300, '02')])).toEqual([])
   })
 
+  it('nemmeno quelli che portano solo l’ora d’inizio (MakeMKV, mkvmerge) o un «Ch. 3»: tacche che non dicono niente', () => {
+    expect(capitoliDa([c(0, '00:00:00.000'), c(312, '00:05:12.000'), c(700, '00:11:40.125')])).toEqual([])
+    expect(capitoliDa([c(0, '0:00'), c(312, '5:12')])).toEqual([])
+    expect(capitoliDa([c(0, 'Ch. 1'), c(312, 'Ch. 2'), c(700, 'Chapter 03')])).toEqual([])
+  })
+
+  it('i capitoli di YouTube (yt-dlp --embed-chapters) sì: hanno un nome', () => {
+    expect(capitoliDa([c(0, 'Intro'), c(95, 'Chapter 1: The Swamp'), c(1800, 'Boss: Val')]).map((x) => x.nome)).toEqual(['Intro', 'Chapter 1: The Swamp', 'Boss: Val'])
+  })
+
   it('uno solo, nessuno o doppioni allo stesso punto non fanno una barra di capitoli', () => {
     expect(capitoliDa([c(0, 'Tutto il film')])).toEqual([])
     expect(capitoliDa(undefined)).toEqual([])

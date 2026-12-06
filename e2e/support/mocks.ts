@@ -64,6 +64,9 @@ export interface TmdbOverrides {
   // Il codice Q dei premi per voce di Wikipedia (l'API di Wikidata). Una voce
   // che non c'è risulta inesistente, come su Wikidata.
   wikidataVoci?: Record<string, string>
+  // Le copertine dei giochi (api/copertina-gioco, SteamGridDB) per nome del
+  // gioco. Senza, nessuna: ma la richiesta resta intercettata.
+  copertineGiochi?: Record<string, string>
 }
 
 // Conta le chiamate a discover per verificare, ad esempio, che cambiare
@@ -83,6 +86,11 @@ export async function mockTmdb(page: Page, over: TmdbOverrides = {}): Promise<Tm
     const voce = new URL(route.request().url()).searchParams.get('titles') ?? ''
     const qid = over.wikidataVoci?.[voce]
     await route.fulfill({ json: { entities: qid ? { [qid]: { id: qid } } : { '-1': { site: 'enwiki', title: voce, missing: '' } } } })
+  })
+
+  await page.route('**/api/copertina-gioco*', async (route) => {
+    const nome = new URL(route.request().url()).searchParams.get('nome') ?? ''
+    await route.fulfill({ json: { url: over.copertineGiochi?.[nome] ?? null } })
   })
 
   await page.route(PROXY, async (route: Route) => {

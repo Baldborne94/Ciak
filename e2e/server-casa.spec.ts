@@ -292,11 +292,22 @@ test('un film a episodi che Jellyfin tiene come versioni (Memories) è un film s
   await expect(page).toHaveURL(new RegExp(`/streaming/jf-${parti[1].id}$`))
 })
 
-test('un video di YouTube del server di casa ha per copertina l’immagine che Jellyfin ha per lui', async ({ page }) => {
+test('un video di YouTube del server di casa ha per copertina quella del gioco, se no l’immagine che Jellyfin ha per lui', async ({ page }) => {
   const OUTLAST = 'd'.repeat(32)
   const SENZA = 'e'.repeat(32)
+  const DEATH = 'f'.repeat(32)
   await mockSupabase(page)
   await mockJellyfin(page)
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  // Le copertine dei giochi (SteamGridDB, dal NAS): Scorn e Death Stranding 2 ce l'hanno, Outlast 2 no.
+  const giochi: Record<string, string> = { SCORN: 'https://cdn2.steamgriddb.com/grid/scorn.png', 'DEATH STRANDING 2': 'https://cdn2.steamgriddb.com/grid/ds2.png' }
+  const chiestiGiochi: string[] = []
+  await page.route('**/api/copertina-gioco*', async (route) => {
+    const nome = new URL(route.request().url()).searchParams.get('nome') ?? ''
+    chiestiGiochi.push(nome)
+    await route.fulfill({ json: { url: giochi[nome] ?? null } })
+  })
+  await page.route('https://cdn2.steamgriddb.com/**', (route) => route.fulfill({ body: png, contentType: 'image/png' }))
   const chiesteImmagini: string[] = []
   await page.route(`${SERVER}/**`, async (route) => {
     const url = new URL(route.request().url())
@@ -304,31 +315,33 @@ test('un video di YouTube del server di casa ha per copertina l’immagine che J
     if (url.pathname === '/Library/VirtualFolders') return json([{ Name: 'YouTube', CollectionType: 'homevideos', Locations: ['/data/Youtube'] }])
     if (url.pathname === '/Items' && url.searchParams.get('Ids')) {
       chiesteImmagini.push(url.searchParams.get('Ids') ?? '')
-      return json({ Items: [{ Id: OUTLAST, ImageTags: { Primary: 'tag1' } }, { Id: SENZA, ImageTags: {} }] })
+      return json({ Items: [{ Id: OUTLAST, ImageTags: { Primary: 'tag1' } }, { Id: SENZA, ImageTags: {} }, { Id: DEATH, ImageTags: { Primary: 'tag2' } }] })
     }
     if (url.pathname === '/Items') {
       return json({
         Items: [
           { Id: OUTLAST, Type: 'Video', Name: 'Outlast 2', Path: '/data/Youtube/Giochi/Outlast 2 Full Game Walkthrough [pnvFiYTsaYk].mkv' },
           { Id: SENZA, Type: 'Video', Name: 'Scorn', Path: '/data/Youtube/Giochi/SCORN Walkthrough [2D_kF0xWabc].mkv' },
+          { Id: DEATH, Type: 'Video', Name: 'Death Stranding 2', Path: '/data/Youtube/Giochi/DEATH STRANDING 2 Gameplay Walkthrough FULL GAME [4K 60FPS PS5 PRO] - No Commentary [abcdefghijk].mkv' },
         ],
-        TotalRecordCount: 2,
+        TotalRecordCount: 3,
       })
     }
     // Una vera immagine da 1×1: con un errore il riquadro tornerebbe al titolo scritto.
-    if (url.pathname === `/Items/${OUTLAST}/Images/Primary`) {
-      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
-      return route.fulfill({ body: png, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } })
-    }
+    if (url.pathname.endsWith('/Images/Primary')) return route.fulfill({ body: png, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } })
     return route.fallback()
   })
   await collega(page)
 
   await expect(page.getByTitle(/Outlast 2 Full Game Walkthrough/)).toBeVisible()
-  // Una richiesta sola per sapere chi ha un'immagine; l'indirizzo solo per chi ce l'ha.
+  // Il gioco vince sul fotogramma di Jellyfin; senza gioco trovato resta Jellyfin.
+  await expect(page.locator('img[src="https://cdn2.steamgriddb.com/grid/ds2.png"]')).toBeVisible()
+  await expect(page.locator('img[src="https://cdn2.steamgriddb.com/grid/scorn.png"]')).toBeVisible()
   await expect(page.locator(`img[src*="/Items/${OUTLAST}/Images/Primary"]`)).toBeVisible()
-  await expect(page.locator(`img[src*="/Items/${SENZA}/Images/Primary"]`)).toHaveCount(0)
-  expect(chiesteImmagini).toEqual([[OUTLAST, SENZA].sort().join(',')])
+  await expect(page.locator(`img[src*="/Items/${DEATH}/Images/Primary"]`)).toHaveCount(0)
+  // Una richiesta sola per sapere chi ha un'immagine su Jellyfin; un gioco una volta.
+  expect(chiesteImmagini).toEqual([[OUTLAST, SENZA, DEATH].sort().join(',')])
+  expect([...chiestiGiochi].sort()).toEqual(['DEATH STRANDING 2', 'Outlast 2', 'SCORN'])
 })
 
 test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa alla conversione', async ({ page }) => {

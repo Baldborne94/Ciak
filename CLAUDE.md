@@ -198,9 +198,20 @@ Due guardie automatiche, oltre ai test veri e propri:
   `useMiniatureYoutube`: indirizzi `blob:` in `elenco.miniature`) o, dal
   server di casa (una libreria «Home video» sulla cartella Youtube),
   l'immagine che Jellyfin ha (`copertineJellyfin`: si chiede in una volta chi
-  ce l'ha, niente 404 per chi no), e nella
+  ce l'ha, niente 404 per chi no). Un video di un gioco (il titolo dice
+  «Gameplay», «Walkthrough»…: `giocoDaTitolo` in `giochi.ts`) prende la
+  copertina del gioco, che vince sulle altre: `api/copertina-gioco.ts` la
+  chiede a SteamGridDB con la chiave del NAS (`STEAMGRIDDB_API_KEY`,
+  facoltativa: senza, il server dice 503 e il browser smette di chiedere),
+  prova le varianti del nome (senza «Remake», il numero in cifre romane) e
+  sceglie il gioco solo se il nome torna (`sceltaGioco`: meglio nessuna
+  copertina che quella di un altro); `copertineGiochi.ts` le ricorda sul
+  dispositivo (`ciak:copertine-giochi`, ricostruibile). E nella
   Cineteca gli scaffali sono le sottocartelle, canali o playlist
-  (`Custodia.canale`, `canaleYoutube`), al posto del genere.
+  (`Custodia.canale`, `canaleYoutube`), al posto del genere. Un video di
+  YouTube lasciato a metà sta anche nel «Riprendi a guardare» della Sala
+  (`filmAMeta` con gli id della sezione, da `useYoutubeDellaVideoteca`: la
+  copia dell'ultima lettura), senza scheda: la copertina lo fa ripartire.
 - Più **file dello stesso film** (le parti di Memories, due copie) nell'elenco
   dicono cosa li distingue (`distinguiFile`, `partiFilm.ts`); le parti
   numerate non sono doppioni nella Salute (`sonoParti`), e sono **un film
@@ -510,7 +521,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   - i **capitoli** del file (`capitoli.ts`, `InfoJellyfin.capitoli`): tacche
     cliccabili appena sopra la barra (sopra la barra stessa ruberebbero il
     trascinamento) e il nome nell'anteprima. Quelli che Jellyfin inventa ogni
-    cinque minuti («Chapter 1»…) non contano;
+    cinque minuti («Chapter 1»…) non contano, né quelli che portano solo
+    l'ora d'inizio («00:05:12.000», MakeMKV): erano stanghette senza senso.
+    Quelli di YouTube ci sono se yt-dlp li ha messi nel file
+    (`--embed-chapters`);
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
   - i **tempi di TheIntroDB si correggono** (`PuntiSigla.scarto`,
