@@ -9,7 +9,7 @@ import { senzaExtra, soloRiproducibili, type VideoFile } from './fileVideo'
 import { chiaveVideotecaArchivio, chiaveVideoteca, leggiCopia, salvaCopia } from './offlineCache'
 import { dimenticaJellyfin, eJellyfin, elencaVideoJellyfin, ErroreJellyfin, EVENTO_JELLYFIN, jellyfinCollegato, scansionaCasa, scollegaJellyfin, segnaScollegatoQui, unisciFonti } from './jellyfin'
 import { riprendiDallAccount, togliDallAccount } from './serverCasaAccount'
-import { cartellaCollegata, elencaVideoCartella, ErroreCartella, EVENTO_CARTELLA, scollegaCartella } from './cartellaLocale'
+import { cartellaCollegata, categorieCoperte, elencaVideoCartella, ErroreCartella, EVENTO_CARTELLA, scollegaCartella } from './cartellaLocale'
 import { eLocale } from './filmLocali'
 import { dimenticaTentativi, riconosciNuovi } from './riconoscimento'
 import { elencaStreaming, salvaStreaming, type VoceStreaming } from './streaming'
@@ -114,13 +114,14 @@ export function useElencoVideoteca(user: User | null) {
     setCaricando(true)
     try {
       // La cartella del PC e il server di casa insieme: uno che non risponde
-      // (il PC spento) non deve nascondere l'altro.
+      // (il PC spento) non deve nascondere l'altro. Prima il server di casa,
+      // che è veloce: le categorie che ha già non si rileggono dalla cartella
+      // (vedi categorieCoperte). Se non risponde, la cartella si legge tutta.
       const daCasa = jellyfinCollegato()
       const daCartella = cartellaCollegata() !== null
-      const [aCasa, inCartella] = await Promise.allSettled([
-        daCasa ? elencaVideoJellyfin() : Promise.resolve([] as VideoFile[]),
-        daCartella ? elencaVideoCartella() : Promise.resolve([] as VideoFile[]),
-      ])
+      const [aCasa] = await Promise.allSettled([daCasa ? elencaVideoJellyfin() : Promise.resolve([] as VideoFile[])])
+      const salta = aCasa.status === 'fulfilled' ? categorieCoperte(aCasa.value) : new Set<string>()
+      const [inCartella] = await Promise.allSettled([daCartella ? elencaVideoCartella({ salta }) : Promise.resolve([] as VideoFile[])])
       if (aCasa.status === 'rejected') {
         // Un token che il server non riconosce più: se un altro dispositivo
         // si è ricollegato, l'account ne ha uno nuovo e si riprova con quello

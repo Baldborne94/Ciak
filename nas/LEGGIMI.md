@@ -140,20 +140,54 @@ database, e con quelle Ciak non entra più nel database che c'è. Una chiave
 nuova si aggiunge, sempre.
 
 Il `docker-compose.yaml` del NAS è la copia presa all'installazione: le
-immagini si aggiornano da sole, lui no. Ciak riceve solo le chiavi che vi
-sono elencate, quindi se il tuo è più vecchio della chiave nuova aggiungi la
-riga anche lì, sotto `THEINTRODB_API_KEY`:
+immagini si aggiornano da sole, lui no. Da dicembre 2026 `ciak` legge tutto il
+`.env` (`env_file: .env`), quindi una chiave nuova basta aggiungerla lì. Se il
+tuo `docker-compose.yaml` è più vecchio (`grep env_file docker-compose.yaml`
+non trova niente), aggiungi la riga una volta sola, dalla cartella di Ciak:
 
 ```
-sudo sed -i 's/^\(\s*\)THEINTRODB_API_KEY: \${THEINTRODB_API_KEY:-}$/&\n\1STEAMGRIDDB_API_KEY: ${STEAMGRIDDB_API_KEY:-}/' docker-compose.yaml
+sudo sed -i 's/^\(\s*\)container_name: ciak$/&\n\1env_file: .env/' docker-compose.yaml
 ```
 
-Poi si ricrea `ciak` (un riavvio dall'app Docker non rilegge il `.env`): deve
-dire «Recreated», non «Running».
+Dopo ogni chiave nuova si ricrea `ciak` (un riavvio dall'app Docker non
+rilegge il `.env`): deve dire «Recreated» o «Started», non «Running».
 
 ```
 sudo docker compose up -d ciak
 ```
+
+**Video fluidi: l'accelerazione hardware di Jellyfin.** Ciak chiede a
+Jellyfin di copiare i video che il browser sa leggere (H.264, HEVC, AV1);
+quelli che non sa leggere (vecchi AVI, DivX, audio DTS) Jellyfin li converte
+mentre li manda. Senza accelerazione lo fa il processore, e un film può
+fermarsi a caricare; l'N100 del DXP2800 ha la grafica Intel che lo fa da sé
+(Quick Sync). Per accenderla:
+
+1. Al container di Jellyfin va data la scheda grafica: nell'app Docker,
+   Jellyfin → Modifica → dispositivi, aggiungi `/dev/dri` → `/dev/dri`; o
+   nel suo docker-compose, sotto il servizio:
+
+   ```
+       devices:
+         - /dev/dri:/dev/dri
+       group_add:
+         - "NUMERO"
+   ```
+
+   dove NUMERO è il gruppo della scheda, che si legge così:
+
+   ```
+   stat -c '%g' /dev/dri/renderD128
+   ```
+
+2. Riavvia Jellyfin. In Jellyfin: Pannello di controllo → Riproduzione →
+   Transcodifica → «Accelerazione hardware»: **Intel QuickSync (QSV)**,
+   dispositivo `/dev/dri/renderD128`. Spunta la decodifica per H264, HEVC,
+   HEVC 10bit, VP9, VP9 10bit, AV1, MPEG2, VC1, e «Abilita la codifica
+   hardware». Lascia spenta la codifica in HEVC (Ciak chiede H.264). Salva.
+3. Prova: guarda in Ciak un video che va convertito (un AVI), e in Jellyfin
+   → Pannello di controllo → Attività deve dire «Transcodifica» con «HW».
+   Se il video non parte, prova «VA-API» al posto di QSV.
 
 Senza la chiave i video tengono la miniatura di YouTube o il fotogramma di
 Jellyfin.

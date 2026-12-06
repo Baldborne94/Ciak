@@ -256,25 +256,45 @@ async function pronta(): Promise<Salvato> {
   return s
 }
 
-async function* visita(cartella: Cartella, percorso: string[]): AsyncGenerator<{ percorso: string[]; file: FileSystemFileHandle }> {
+// Le categorie (Film, Serie tv, Youtube…) che il server di casa ha già: la
+// stessa videoteca vista da Jellyfin. Rileggerle anche dalla cartella di rete
+// voleva dire migliaia di file in più per niente (la copia di casa vince
+// comunque, vedi unisciFonti): l'elenco restava minuti su «la aggiorno
+// dalla cartella…».
+export function categorieCoperte(daCasa: { categoria?: string | null }[]): Set<string> {
+  return new Set(daCasa.flatMap((v) => (v.categoria ? [v.categoria.trim().toLowerCase()] : [])))
+}
+
+// Una cartella di categoria da saltare: in cima alla cartella collegata, o
+// subito dentro «Ciak». Più giù, una cartella col nome di una categoria è un
+// film o una serie, e si legge.
+export function daSaltare(percorso: string[], nome: string, salta: ReadonlySet<string>): boolean {
+  if (salta.size === 0) return false
+  const inCima = percorso.length === 0 || (percorso.length === 1 && percorso[0].toLowerCase() === CARTELLA_CIAK.toLowerCase())
+  return inCima && salta.has(nome.trim().toLowerCase())
+}
+
+async function* visita(cartella: Cartella, percorso: string[], salta: ReadonlySet<string> = new Set()): AsyncGenerator<{ percorso: string[]; file: FileSystemFileHandle }> {
   for await (const voce of cartella.values()) {
     // Le cartelle di sistema e i file nascosti (Thumbs.db, $RECYCLE.BIN…).
     if (diSistema(voce.name)) continue
-    if (voce.kind === 'directory') yield* visita(voce as Cartella, [...percorso, voce.name])
+    if (voce.kind === 'directory' && daSaltare(percorso, voce.name, salta)) continue
+    if (voce.kind === 'directory') yield* visita(voce as Cartella, [...percorso, voce.name], salta)
     else yield { percorso: [...percorso, voce.name], file: voce as FileSystemFileHandle }
   }
 }
 
 // Tutti i video della cartella. Si ricorda dove sta
-// ciascuno, per il lettore.
-export async function elencaVideoCartella(): Promise<VideoFile[]> {
+// ciascuno, per il lettore. `salta`: le categorie che il server di casa ha
+// già (vedi categorieCoperte), che non si rileggono.
+export async function elencaVideoCartella({ salta = new Set<string>() }: { salta?: ReadonlySet<string> } = {}): Promise<VideoFile[]> {
   if (cartellaScelta()) {
     if (!scelta) throw daRiscegliere()
     return scelta.video
   }
   const s = await pronta()
   const voci: VoceCartella[] = []
-  for await (const { percorso, file } of visita(s.cartella, [])) {
+  for await (const { percorso, file } of visita(s.cartella, [], salta)) {
     if (!ESTENSIONE_VIDEO.test(file.name)) continue
     const f = await file.getFile()
     voci.push({ percorso, dimensione: f.size, modificato: f.lastModified })

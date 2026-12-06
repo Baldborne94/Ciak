@@ -135,6 +135,12 @@ Due guardie automatiche, oltre ai test veri e propri:
     se il browser lo legge, altrimenti un MP4 che Jellyfin converte mentre lo
     manda, nella lingua scelta. Salvato prima di aprirlo, il lettore usa la
     copia e il server non lo chiama nemmeno: col PC spento si guarda lo stesso.
+  Con tutte e due, si legge **prima il server di casa** e dalla cartella si
+  saltano le categorie che ha già (`categorieCoperte`, `daSaltare`: le
+  cartelle di primo livello, o dentro «Ciak»): la copia di casa vince
+  comunque (`unisciFonti`), e rileggere tremila file di rete teneva l'elenco
+  minuti su «la aggiorno dalla cartella…». Se il server non risponde, la
+  cartella si legge tutta.
   Un video del disco ha id `loc-<impronta>` dal nome e dalla dimensione del
   file: tutto ciò che è legato all'id (`user_streaming`, punto di ripresa,
   episodio dopo) lo ritrova riaprendolo, senza tabelle nuove. La colonna si
@@ -760,6 +766,11 @@ la scarica da solo.
   corretta sul server arrivava ancora sbagliata). Togliere qualcosa dalla
   cache del worker vuol dire anche alzare `CACHE` in `public/sw.js`, perché
   ciò che c'è già sparisca all'attivazione.
+- `ciak` legge tutto il `.env` (`env_file: .env`, lo controlla
+  `chiaviNas.test.ts`): il `docker-compose.yaml` del NAS è la copia
+  dell'installazione e non si aggiorna con l'immagine, e una chiave elencata
+  solo in `environment:` non arrivava (STEAMGRIDDB_API_KEY). L'elenco in
+  `environment:` resta, coi valori predefiniti.
 - Una variabile nuova in `nas/docker-compose.yaml` senza valore predefinito va
   prodotta anche da `nas/chiavi.html` (il generatore del `.env`, che lavora sul
   PC dell'utente): lo controlla `src/lib/chiaviNas.test.ts`.

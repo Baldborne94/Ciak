@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { videoDaPercorsi } from './cartellaLocale'
+import { categorieCoperte, daSaltare, videoDaPercorsi } from './cartellaLocale'
 import { idLocale } from './filmLocali'
 import { titoloVideo } from './fileVideo'
 
@@ -64,5 +64,23 @@ describe('le cartelle di sistema', () => {
       { percorso: ['Film', '.nascosta', 'Prova.mp4'], dimensione: 6_000_000 },
     ])
     expect(v.map((x) => x.name)).toEqual(['Alien.1979.mp4'])
+  })
+})
+
+describe('le cartelle che il server di casa legge già', () => {
+  it('le categorie del server di casa, senza badare alle maiuscole', () => {
+    expect(categorieCoperte([{ categoria: 'Film' }, { categoria: 'Serie tv' }, { categoria: null }, { categoria: 'Film' }])).toEqual(new Set(['film', 'serie tv']))
+  })
+
+  it('si salta solo la cartella di categoria (in cima, o dentro «Ciak»), non una cartella con lo stesso nome più giù', () => {
+    const salta = new Set(['film', 'youtube'])
+    expect(daSaltare([], 'Film', salta)).toBe(true)
+    expect(daSaltare([], 'YOUTUBE', salta)).toBe(true)
+    expect(daSaltare(['Ciak'], 'Film', salta)).toBe(true)
+    // Quelle che il server di casa non ha si leggono.
+    expect(daSaltare([], 'Anime', salta)).toBe(false)
+    // «Film» dentro un'altra cartella è un film, non la categoria.
+    expect(daSaltare(['Serie tv', 'Making of'], 'Film', salta)).toBe(false)
+    expect(daSaltare([], 'Film', new Set())).toBe(false)
   })
 })
