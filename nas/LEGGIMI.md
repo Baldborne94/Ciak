@@ -127,8 +127,18 @@ email, una «password per le app»). Senza, tutto il resto funziona lo stesso.
 **Copertine dei giochi.** I video della sezione YouTube che sono di un gioco
 («… Gameplay Walkthrough …») prendono la copertina del gioco da SteamGridDB.
 Serve una chiave gratuita: entra su steamgriddb.com con Steam → Preferenze →
-«API» → genera la chiave, e aggiungi al `.env` `STEAMGRIDDB_API_KEY=` seguita
-dalla chiave (o rifai il `.env` con `chiavi.html`). Poi riavvia `ciak`:
+«API» → genera la chiave, e aggiungi in fondo al `.env` una riga
+`STEAMGRIDDB_API_KEY=` seguita dalla chiave: dal PC col Blocco note
+(`\\<NAS>\docker\ciak\.env`), o in SSH dalla cartella di Ciak:
+
+```
+echo 'STEAMGRIDDB_API_KEY=la-tua-chiave' | sudo tee -a .env
+```
+
+**Non rifare il `.env` con `chiavi.html`**: inventa password nuove per il
+database, e con quelle Ciak non entra più nel database che c'è. Una chiave
+nuova si aggiunge, sempre. Poi si ricrea `ciak` (un riavvio dall'app Docker
+non rilegge il `.env`):
 
 ```
 sudo docker compose up -d ciak
