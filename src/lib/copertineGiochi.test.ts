@@ -52,14 +52,16 @@ describe('copertineGiochi', () => {
     expect(chiesta).toHaveBeenCalledTimes(1)
   })
 
-  it('le copie vecchie, con le copertine sbagliate, si buttano: il gioco si chiede di nuovo', async () => {
+  it('le copie di una scelta vecchia (copertine sbagliate o sgranate) si buttano: il gioco si chiede di nuovo', async () => {
     localStorage.setItem('ciak:copertine-giochi:v2', JSON.stringify({ 'silent hill f': { url: 'https://cdn/sbagliata.png', quando: Date.now() } }))
+    localStorage.setItem('ciak:copertine-giochi:v3', JSON.stringify({ 'silent hill f': { url: 'https://cdn/sgranata.png', quando: Date.now() } }))
     localStorage.setItem('ciak:copertine-giochi', '{}')
     const { copertineGiochi } = await import('./copertineGiochi')
     const chiesta = vi.fn(async () => new Response(JSON.stringify({ url: 'https://cdn/giusta.png' })))
     vi.stubGlobal('fetch', chiesta)
     expect((await copertineGiochi(titoli)).get('jf-1')).toBe('https://cdn/giusta.png')
     expect(localStorage.getItem('ciak:copertine-giochi:v2')).toBeNull()
+    expect(localStorage.getItem('ciak:copertine-giochi:v3')).toBeNull()
     expect(localStorage.getItem('ciak:copertine-giochi')).toBeNull()
   })
 })

@@ -60,6 +60,18 @@ describe('sceltaGioco', () => {
 })
 
 describe('sceltaCopertina', () => {
+  it('prima le grandi (600×900 e più), anche se una piccola ha più voti: ingrandita sullo scaffale si sgranava', () => {
+    expect(
+      sceltaCopertina([
+        { url: 'piccola', width: 342, height: 482, score: 30 },
+        { url: 'grande', width: 600, height: 900, score: 2 },
+        { url: 'grandissima', width: 660, height: 930, score: 1 },
+      ]),
+    ).toBe('grande')
+    // Senza grandi, la piccola va bene: meglio di nessuna (LUTO).
+    expect(sceltaCopertina([{ url: 'piccola', width: 342, height: 482 }])).toBe('piccola')
+  })
+
   it('verticale, senza scherzi, la più votata', () => {
     expect(
       sceltaCopertina([

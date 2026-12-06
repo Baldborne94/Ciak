@@ -1,17 +1,17 @@
 import { logFailure } from './logFailure'
-import { giocoDaTitolo } from './giochi'
+import { giocoDaTitolo, VERSIONE_SCELTA } from './giochi'
 
 // Le copertine dei giochi chieste al NAS (api/copertina-gioco, SteamGridDB),
 // ricordate sul dispositivo: una copia ricostruibile (`ciak:copertine-giochi`
 // sta in RICOSTRUIBILI). Trovata, vale due mesi; non trovata si riprova dopo
 // una settimana (un gioco appena uscito non ha ancora copertine).
 
-// v2: la prima versione sceglieva a volte il gioco sbagliato (Death Stranding
-// per il 2), e quelle copertine sarebbero rimaste due mesi. v3: la v2 si è
-// riempita delle risposte vecchie che il service worker teneva per sé (vedi
-// public/sw.js, /api), le stesse copertine sbagliate.
-const CHIAVE = 'ciak:copertine-giochi:v3'
-const VECCHIE = ['ciak:copertine-giochi', 'ciak:copertine-giochi:v2']
+// La copia porta la versione delle regole di scelta (VERSIONE_SCELTA in
+// giochi.ts): quando cambiano, quelle scelte prima si buttano. v2 e v3 erano
+// giochi sbagliati (Death Stranding per il 2; risposte vecchie del service
+// worker), la v4 le copertine grandi prima delle piccole.
+const CHIAVE = `ciak:copertine-giochi:v${VERSIONE_SCELTA}`
+const VECCHIE = ['ciak:copertine-giochi', ...Array.from({ length: VERSIONE_SCELTA - 1 }, (_, i) => `ciak:copertine-giochi:v${i + 1}`)]
 const VALE_TROVATA = 60 * 86_400_000
 const VALE_MANCANTE = 7 * 86_400_000
 
