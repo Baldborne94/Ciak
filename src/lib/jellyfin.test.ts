@@ -26,6 +26,7 @@ import {
   infoVideoJellyfin,
   sottotitoloEsternoDa,
   parametriVideo,
+  copertineJellyfin,
 } from './jellyfin'
 
 beforeEach(() => {
@@ -279,6 +280,34 @@ describe('infoVideoJellyfin con più versioni (le parti di Memories)', () => {
     expect(info.anteprime).toMatchObject({ larghezza: 320, colonne: 10, numero: 500, base: `https://casa.ts.net/Videos/${id}/Trickplay/320/` })
     expect(info.anteprime?.query).toContain(`MediaSourceId=${id}`)
     expect(info.anteprime?.query).toContain('ApiKey=t')
+  })
+})
+
+describe('copertineJellyfin', () => {
+  it('chiede in una volta quali video hanno un’immagine, e dà l’indirizzo solo di quelli', async () => {
+    const config = { url: 'https://casa.ts.net', token: 't', userId: 'u', utente: 'ale' }
+    const chieste: string[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        chieste.push(url)
+        return new Response(JSON.stringify({ Items: [{ Id: ID, ImageTags: { Primary: 'abc' } }, { Id: ID2, ImageTags: {} }] }))
+      }),
+    )
+    const copertine = await copertineJellyfin([`jf-${ID}`, `jf-${ID2}`, 'loc-123'], config)
+    expect(chieste).toHaveLength(1)
+    expect(chieste[0]).toContain(`Ids=${ID},${ID2}`)
+    expect([...copertine.keys()]).toEqual([`jf-${ID}`])
+    const url = new URL(copertine.get(`jf-${ID}`) ?? '')
+    expect(url.pathname).toBe(`/Items/${ID}/Images/Primary`)
+    expect(url.searchParams.get('tag')).toBe('abc')
+  })
+
+  it('senza server collegato non chiede niente', async () => {
+    const fetchFinto = vi.fn()
+    vi.stubGlobal('fetch', fetchFinto)
+    expect((await copertineJellyfin([`jf-${ID}`], null)).size).toBe(0)
+    expect(fetchFinto).not.toHaveBeenCalled()
   })
 })
 

@@ -638,6 +638,33 @@ export function riproducibileDirettamente(info: InfoJellyfin): boolean {
   return videoOk && audioOk
 }
 
+// Le copertine dei video di YouTube dal server di casa: l'immagine che
+// Jellyfin ha per ognuno (la miniatura incorporata da yt-dlp, o un fotogramma
+// che estrae da sé). Si chiede quali ce l'hanno, a gruppi, invece di provare
+// l'indirizzo di ognuno: un video senza immagine sarebbe un 404 in console.
+// Il `tag` cambia quando l'immagine cambia, così il browser la tiene in cache.
+const COPERTINE_PER_RICHIESTA = 100
+export async function copertineJellyfin(fileIds: string[], config = leggiJellyfin()): Promise<Map<string, string>> {
+  const copertine = new Map<string, string>()
+  if (!config) return copertine
+  const ids = fileIds.map(idJellyfin).filter((id): id is string => !!id)
+  for (let i = 0; i < ids.length; i += COPERTINE_PER_RICHIESTA) {
+    const gruppo = ids.slice(i, i + COPERTINE_PER_RICHIESTA)
+    const { Items } = await richiesta<{ Items?: { Id: string; ImageTags?: { Primary?: string } }[] }>(
+      `/Items?userId=${config.userId}&Ids=${gruppo.join(',')}&EnableImageTypes=Primary&ImageTypeLimit=1&EnableUserData=false`,
+      {},
+      config,
+    )
+    for (const e of Items ?? []) {
+      const tag = e.ImageTags?.Primary
+      if (!tag) continue
+      const q = new URLSearchParams({ tag, fillHeight: '450', quality: '90', ...chiaveJellyfin(config.token) })
+      copertine.set(`${PREFISSO_JELLYFIN}${e.Id.toLowerCase()}`, `${config.url}/Items/${e.Id}/Images/Primary?${q.toString()}`)
+    }
+  }
+  return copertine
+}
+
 // Il token negli indirizzi che il browser apre da sé (<video>, hls.js), dove
 // non si può mettere un'intestazione. Jellyfin 10.11 non accetta più
 // `api_key` (l'«autorizzazione legacy», spenta di serie): il video tornava
