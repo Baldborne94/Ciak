@@ -292,6 +292,45 @@ test('un film a episodi che Jellyfin tiene come versioni (Memories) è un film s
   await expect(page).toHaveURL(new RegExp(`/streaming/jf-${parti[1].id}$`))
 })
 
+test('un video di YouTube del server di casa ha per copertina l’immagine che Jellyfin ha per lui', async ({ page }) => {
+  const OUTLAST = 'd'.repeat(32)
+  const SENZA = 'e'.repeat(32)
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  const chiesteImmagini: string[] = []
+  await page.route(`${SERVER}/**`, async (route) => {
+    const url = new URL(route.request().url())
+    const json = (dati: unknown) => route.fulfill({ json: dati, headers: { 'Access-Control-Allow-Origin': '*' } })
+    if (url.pathname === '/Library/VirtualFolders') return json([{ Name: 'YouTube', CollectionType: 'homevideos', Locations: ['/data/Youtube'] }])
+    if (url.pathname === '/Items' && url.searchParams.get('Ids')) {
+      chiesteImmagini.push(url.searchParams.get('Ids') ?? '')
+      return json({ Items: [{ Id: OUTLAST, ImageTags: { Primary: 'tag1' } }, { Id: SENZA, ImageTags: {} }] })
+    }
+    if (url.pathname === '/Items') {
+      return json({
+        Items: [
+          { Id: OUTLAST, Type: 'Video', Name: 'Outlast 2', Path: '/data/Youtube/Giochi/Outlast 2 Full Game Walkthrough [pnvFiYTsaYk].mkv' },
+          { Id: SENZA, Type: 'Video', Name: 'Scorn', Path: '/data/Youtube/Giochi/SCORN Walkthrough [2D_kF0xWabc].mkv' },
+        ],
+        TotalRecordCount: 2,
+      })
+    }
+    // Una vera immagine da 1×1: con un errore il riquadro tornerebbe al titolo scritto.
+    if (url.pathname === `/Items/${OUTLAST}/Images/Primary`) {
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+      return route.fulfill({ body: png, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } })
+    }
+    return route.fallback()
+  })
+  await collega(page)
+
+  await expect(page.getByTitle(/Outlast 2 Full Game Walkthrough/)).toBeVisible()
+  // Una richiesta sola per sapere chi ha un'immagine; l'indirizzo solo per chi ce l'ha.
+  await expect(page.locator(`img[src*="/Items/${OUTLAST}/Images/Primary"]`)).toBeVisible()
+  await expect(page.locator(`img[src*="/Items/${SENZA}/Images/Primary"]`)).toHaveCount(0)
+  expect(chiesteImmagini).toEqual([[OUTLAST, SENZA].sort().join(',')])
+})
+
 test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa alla conversione', async ({ page }) => {
   const db = await mockSupabase(page)
   const richieste = await mockJellyfin(page)

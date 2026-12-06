@@ -195,7 +195,10 @@ Due guardie automatiche, oltre ai test veri e propri:
   (`senzaExtra`). Mai episodi (`componiVideoteca` li tiene sciolti). Il titolo
   è il nome del file senza il codice di yt-dlp (`titoloYoutube`), la
   copertina la miniatura accanto (`miniaturaDi`, `miniatureAccanto`,
-  `useMiniatureYoutube`: indirizzi `blob:` in `elenco.miniature`), e nella
+  `useMiniatureYoutube`: indirizzi `blob:` in `elenco.miniature`) o, dal
+  server di casa (una libreria «Home video» sulla cartella Youtube),
+  l'immagine che Jellyfin ha (`copertineJellyfin`: si chiede in una volta chi
+  ce l'ha, niente 404 per chi no), e nella
   Cineteca gli scaffali sono le sottocartelle, canali o playlist
   (`Custodia.canale`, `canaleYoutube`), al posto del genere.
 - Più **file dello stesso film** (le parti di Memories, due copie) nell'elenco
