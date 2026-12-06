@@ -14,7 +14,11 @@ const DI_GIOCO = /\b(?:gameplay|walkthrough|longplay|playthrough|full\s+game|let
 const FINE_NOME =
   /\s*(?:\||\[|\(|\s[-–—]\s|\b(?:gameplay|walkthrough|longplay|playthrough|full\s+game|let'?s\s+play|all\s+cutscenes|game\s+movie|no\s+commentary|guida\s+completa|soluzione|part|parte|episode|episodio|ep\.?\s*\d|ending|finale|\d{1,3}%|4k|8k|1080p|1440p|2160p|60\s*fps|ps[345]\b|pc\b|xbox|switch|ultra\b|hdr\b))/i
 
-export function giocoDaTitolo(titolo: string): string | null {
+// yt-dlp su Windows mette nei nomi dei file «｜» e «：» larghi al posto di «|»
+// e «:», che lì non sono ammessi: la forma compatibile li riporta normali.
+// Senza, «LUTO ｜ FULL GAME» dava «LUTO ｜», e nessuna copertina.
+export function giocoDaTitolo(grezzo: string): string | null {
+  const titolo = grezzo.normalize('NFKC')
   if (!DI_GIOCO.test(titolo)) return null
   const fine = titolo.search(FINE_NOME)
   const nome = (fine >= 0 ? titolo.slice(0, fine) : titolo).replace(/[\s:;,.\-–—|]+$/, '').trim()
@@ -63,23 +67,37 @@ const normale = (s: string) =>
 export interface GiocoTrovato {
   id: number
   name: string
+  // In secondi, come la manda SteamGridDB.
+  release_date?: number
 }
 
 // Quale risultato della ricerca è il gioco: quello col nome uguale; se no il
-// più lungo contenuto nel nome cercato («Silent Hill 2» per «Silent Hill 2
-// Remake», non «Silent Hill»); se no il più corto che lo contiene («Death
-// Stranding 2: On the Beach» per «Death Stranding 2»). Niente di tutto questo,
-// meglio nessuna copertina che quella di un altro gioco.
-export function sceltaGioco(risultati: GiocoTrovato[], cercato: string): GiocoTrovato | null {
+// più corto che lo contiene («Death Stranding 2: On the Beach» per «Death
+// Stranding 2»), purché non continui con una cifra («Final Fantasy 16» non è
+// «Final Fantasy 1»). Un risultato col nome *dentro* quello cercato no:
+// «Death Stranding» per «Death Stranding 2», o il primo Final Fantasy per il
+// XVI, erano copertine di un altro gioco. «Silent Hill 2 Remake» lo trova la
+// sua variante senza «Remake» (vedi variantiNome).
+// Con più giochi dallo stesso nome (Silent Hill 2 del 2001 e del 2024),
+// `piuRecente` (il titolo diceva «Remake») sceglie l'ultimo uscito.
+export function sceltaGioco(risultati: GiocoTrovato[], cercato: string, opzioni: { piuRecente?: boolean } = {}): GiocoTrovato | null {
   const c = normale(cercato)
   if (!c) return null
   const conNome = risultati.map((r) => ({ r, n: normale(r.name) })).filter((x) => x.n)
-  const uguale = conNome.find((x) => x.n === c)
-  if (uguale) return uguale.r
-  const dentro = conNome.filter((x) => c.includes(x.n) && x.n.length >= 4).sort((a, b) => b.n.length - a.n.length)[0]
-  if (dentro) return dentro.r
-  const contiene = conNome.filter((x) => x.n.includes(c)).sort((a, b) => a.n.length - b.n.length)[0]
+  const uguali = conNome.filter((x) => x.n === c)
+  if (uguali.length > 0) {
+    if (!opzioni.piuRecente) return uguali[0].r
+    return [...uguali].sort((a, b) => (b.r.release_date ?? 0) - (a.r.release_date ?? 0))[0].r
+  }
+  const contiene = conNome
+    .filter((x) => x.n.includes(c) && !/^\d/.test(x.n.slice(x.n.indexOf(c) + c.length)))
+    .sort((a, b) => a.n.length - b.n.length)[0]
   return contiene?.r ?? null
+}
+
+// Il nome era un rifacimento («Remake», «Remastered»), e la variante l'ha tolto.
+export function eRifacimento(nome: string): boolean {
+  return /\b(?:remake|remastered|remaster)\b/i.test(nome)
 }
 
 export interface Griglia {
