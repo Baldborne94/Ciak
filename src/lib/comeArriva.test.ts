@@ -149,3 +149,14 @@ describe('comeArriva: Jellyfin converte, e si dice perché', () => {
     expect(a).toMatchObject({ etichetta: 'convertito', convertito: true })
   })
 })
+
+describe('daMostrare', () => {
+  it('il bollino c’è quando si perde qualcosa o c’è qualcosa da sapere, non nel caso normale', async () => {
+    const { daMostrare } = await import('./comeArriva')
+    expect(daMostrare({ etichetta: 'convertito a 1080p', motivo: '', convertito: true })).toBe(true)
+    expect(daMostrare({ etichetta: '4K · diretto', motivo: '', convertito: false })).toBe(true)
+    expect(daMostrare({ etichetta: '1080p HDR · diretto', motivo: '', convertito: false })).toBe(true)
+    expect(daMostrare({ etichetta: '1080p · diretto', motivo: '', convertito: false })).toBe(false)
+    expect(daMostrare({ etichetta: 'diretto', motivo: '', convertito: false })).toBe(false)
+  })
+})

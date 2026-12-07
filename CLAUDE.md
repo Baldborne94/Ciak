@@ -640,7 +640,9 @@ Due guardie automatiche, oltre ai test veri e propri:
     di hls.js è di due minuti (150 MB): il tetto di 60 MB a 20 Mbps erano 24
     secondi;
   - il **bollino di come arriva il video** (`ComeArriva`, `comeArriva.ts`,
-    `useFlussoCasa().arrivo`), solo dal server di casa: in alto a sinistra,
+    `useFlussoCasa().arrivo`), solo dal server di casa e solo quando c'è da
+    dire (`daMostrare`: un 1080p diretto è il caso normale, e il bollino sopra
+    ogni episodio era rumore): in alto a sinistra,
     coi comandi, «4K HDR · diretto» quando il file arriva com'è o copiato,
     «convertito a 1080p» quando Jellyfin converte, col perché nel
     suggerimento, nella descrizione per i lettori di schermo e, toccandolo,
