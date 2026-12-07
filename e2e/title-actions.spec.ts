@@ -210,7 +210,7 @@ test('togliere il voto non toglie lo stato', async ({ page }) => {
   await expect(page.getByRole('button', { name: '✓ Visto' })).toBeVisible()
 })
 
-test('la scheda ha «Vai a» per le sezioni; di una serie gli episodi vengono subito, e il trailer non prende tutto lo schermo', async ({ page }) => {
+test('la scheda ha «Vai a» per le sezioni; di una serie gli episodi vengono subito, e il trailer non si ripete sotto la testata', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mockTmdb(page, {
     detailOf: () => movieDetail(126308, 'Shōgun', {
@@ -233,9 +233,10 @@ test('la scheda ha «Vai a» per le sezioni; di una serie gli episodi vengono su
   expect(dove('📺 Episodi')).toBeGreaterThan(-1)
   expect(dove('📺 Episodi')).toBeLessThan(dove('Trailer'))
 
-  // A tutta pagina il trailer era alto quasi uno schermo.
-  const trailer = (await page.getByRole('img', { name: 'Trailer' }).boundingBox())!
-  expect(trailer.width).toBeLessThanOrEqual(768)
+  // Sul computer il trailer va in cima alla scheda: la sezione non lo ripete
+  // (era un doppione), e «▶ Guarda il trailer» lo mostra lassù.
+  await expect(page.getByRole('img', { name: 'Trailer' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '▶ Guarda il trailer' })).toBeVisible()
 
   const indice = page.getByRole('navigation', { name: 'Vai a' })
   await indice.getByRole('button', { name: '📋 Scheda tecnica' }).click()
@@ -268,7 +269,16 @@ test('la testata come su una piattaforma: il logo al posto del titolo, l’età,
   await expect(riquadro).not.toHaveClass(/opacity-0/)
   // L'audio si attiva dal pulsante tondo: il comando arriva al lettore.
   await page.getByRole('button', { name: 'Attiva l’audio del trailer di Alien' }).click()
-  await expect.poll(() => riquadro.contentFrame().locator('html').evaluate(() => document.title)).toBe('unMute')
+  await expect.poll(() => riquadro.contentFrame().locator('html').evaluate(() => document.title)).toContain('unMute')
+  // La sezione «Trailer» non ripete il video: «▶ Guarda il trailer» lo
+  // mostra in cima, intero, con l'audio e da capo; il testo si fa da parte.
+  await expect(page.getByRole('img', { name: 'Trailer' })).toHaveCount(0)
+  await page.getByRole('button', { name: '▶ Guarda il trailer' }).click()
+  await expect(titolo).toHaveCount(0)
+  await expect.poll(() => riquadro.contentFrame().locator('html').evaluate(() => document.title)).toMatch(/seekTo,unMute,playVideo$/)
+  // Esc torna alla scheda.
+  await page.keyboard.press('Escape')
+  await expect(titolo).toBeVisible()
   // Fermato, non riparte: è una scelta che si ricorda anche sulla scheda dopo.
   await page.getByRole('button', { name: 'Trailer in sottofondo' }).click()
   await expect(riquadro).toHaveCount(0)
@@ -289,4 +299,6 @@ test('sul telefono il trailer non parte da solo', async ({ page }) => {
   await page.waitForTimeout(3200)
   await expect(page.locator('iframe[src*="youtube-nocookie.com"]')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Trailer in sottofondo' })).toHaveCount(0)
+  // E sotto c'è il riquadro di sempre, da far partire.
+  await expect(page.getByRole('img', { name: 'Trailer' })).toBeVisible()
 })

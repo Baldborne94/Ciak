@@ -30,8 +30,8 @@ export function indirizzoSottofondo(chiave: string, origine: string): string {
 }
 
 // Un comando al lettore di YouTube («playVideo», «pauseVideo», «mute», «unMute»).
-export function comando(funzione: 'playVideo' | 'pauseVideo' | 'mute' | 'unMute'): string {
-  return JSON.stringify({ event: 'command', func: funzione, args: [] })
+export function comando(funzione: 'playVideo' | 'pauseVideo' | 'mute' | 'unMute' | 'seekTo', args: unknown[] = []): string {
+  return JSON.stringify({ event: 'command', func: funzione, args })
 }
 
 // Il messaggio con cui ci si mette in ascolto: senza, YouTube non dice niente.
@@ -65,4 +65,15 @@ export function statoDaMessaggio(dati: unknown): StatoTrailer {
 export const LARGHEZZA_MINIMA = 768
 export function puoPartire({ menoAnimazioni, online, risparmioDati, larghezza }: { menoAnimazioni: boolean; online: boolean; risparmioDati: boolean; larghezza: number }): boolean {
   return !menoAnimazioni && online && !risparmioDati && larghezza >= LARGHEZZA_MINIMA
+}
+
+// Se qui il trailer in sottofondo può partire, da ciò che il browser dice.
+export function sottofondoConsentito(): boolean {
+  if (typeof window === 'undefined') return false
+  return puoPartire({
+    menoAnimazioni: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+    online: navigator.onLine !== false,
+    risparmioDati: !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+    larghezza: window.innerWidth,
+  })
 }

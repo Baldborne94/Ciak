@@ -19,8 +19,25 @@ function dettaglioConTrailer(chiave: string | null) {
   })
 }
 
+// Sul telefono la sezione ha il riquadro del trailer (sul computer il
+// trailer va in cima alla scheda, e la sezione non lo ripete).
 test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await signIn(page)
+})
+
+test('sul computer il trailer scelto da te è anche quello in cima alla scheda', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await mockTmdb(page, { detail: dettaglioConTrailer(CHIAVE_TMDB) })
+  await mockSupabase(page, {
+    user_titles: [],
+    user_trailers: [{ id: 'ct-1', user_id: E2E_USER.id, tmdb_id: 550, media_type: 'movie', youtube_key: CHIAVE_MIA, created_at: '2026-01-01T00:00:00Z' }],
+  })
+  await page.goto('/title/movie/550')
+  await expect(page.locator(`iframe[src*="youtube-nocookie.com/embed/${CHIAVE_MIA}"]`)).toHaveCount(1, { timeout: 6000 })
+  await expect(page.locator(`iframe[src*="${CHIAVE_TMDB}"]`)).toHaveCount(0)
+  // E si cambia dalla sezione, come sempre.
+  await expect(page.getByRole('button', { name: /Usa quello di TMDB/ })).toBeVisible()
 })
 
 test('il trailer scelto da te sostituisce quello di TMDB', async ({ page }) => {
