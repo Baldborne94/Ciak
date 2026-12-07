@@ -635,7 +635,11 @@ Due guardie automatiche, oltre ai test veri e propri:
     «h264,hevc» (Jellyfin converte nel primo, copia se il file è in uno
     qualunque), un bitrate che non impedisca la copia (Jellyfin copia solo
     entro quello chiesto: un Blu-ray da 30 Mbps col tetto di 20 si
-    riconvertiva) e, solo convertendo, al più 1080p. Se il browser poi la
+    riconvertiva) e, solo convertendo, al più 1080p, con un bitrate che
+    tiene conto di ciò che si perde (`bitrateConversione`: il doppio da HEVC,
+    VP9 e AV1, almeno 8 Mbps in alta definizione e una volta e mezza a 60
+    fotogrammi: un walkthrough di YouTube in VP9 1080p60 convertito a 6 Mbps
+    si impastava). Se il browser poi la
     copia non la legge, `useFlussoCasa` torna all'H.264 una volta. La scorta
     di hls.js è di due minuti (150 MB): il tetto di 60 MB a 20 Mbps erano 24
     secondi;
