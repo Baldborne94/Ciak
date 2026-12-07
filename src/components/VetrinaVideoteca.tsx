@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Locandina } from './GrigliaVideoteca'
-import { backdropUrl } from '../lib/tmdb'
-import { useRetroCustodia } from '../lib/useRetroCustodia'
+import SchedaScena from './SchedaScena'
+import CaroselloVetrina from './CaroselloVetrina'
+import { chiaveScena } from '../lib/sceneTitoli'
+import { useSceneTitoli } from '../lib/useSceneTitoli'
+import { etichettaNovita, primiPiani } from '../lib/vetrina'
 import { arredoPer } from '../lib/negozioArredo'
 import { chiaviViste, consiglia, pesiGeneri } from '../lib/commesso'
 import FilaScorrevole from './FilaScorrevole'
@@ -14,10 +16,11 @@ import type { Custodia } from '../lib/negozio'
 import type { UserTitle } from '../lib/types'
 
 // La vetrina in cima alla videoteca, come la prima pagina di un servizio di
-// streaming: ciò che stavi guardando, grande, col suo fotogramma (lo stesso
-// del retro della custodia) e «▶ Riprendi»; sotto, file che scorrono: ciò
-// che è in corso, gli ultimi arrivi (gli espositori della Cineteca) e ciò
-// che il commesso consiglia. Qui una locandina fa partire subito il suo disco.
+// streaming: un carosello coi titoli in primo piano (ciò che stavi guardando
+// per primo), ognuno con la sua scena, il logo e «▶ Riprendi»; sotto, file
+// che scorrono: ciò che è in corso, gli ultimi arrivi (gli espositori della
+// Cineteca) e ciò che il commesso consiglia, in schede orizzontali con la
+// scena del film. Qui una scheda fa partire subito il suo disco.
 // Le file scorrono con le frecce ai lati, non con una barra sotto; da
 // «Continua a guardare» un titolo si toglie (✕) o, se è un film, si segna
 // visto (✓), come sulle piattaforme di streaming.
@@ -62,36 +65,42 @@ export default function VetrinaVideoteca({
       .map((p) => p.custodia)
   }, [custodie, titoli, nomiGeneri, tolti])
 
-  const inPrimoPiano = inCorso[0] ?? consigliati[0] ?? null
+  const piani = useMemo(() => primiPiani({ inCorso, novita, consigliati }), [inCorso, novita, consigliati])
   const file: { titolo: string; custodie: Custodia[] }[] = [
-    { titolo: 'Continua a guardare', custodie: inCorso.filter((c) => c !== inPrimoPiano) },
+    { titolo: 'Continua a guardare', custodie: inCorso },
     { titolo: 'Aggiunti di recente', custodie: novita },
-    { titolo: 'Il commesso consiglia', custodie: consigliati.filter((c) => c !== inPrimoPiano) },
+    { titolo: 'Il commesso consiglia', custodie: consigliati },
   ].filter((f) => f.custodie.length > 0)
-  if (!inPrimoPiano && file.length === 0) return null
+  // Le scene delle schede: quelle già note subito, le altre arrivano dal catalogo.
+  const scene = useSceneTitoli(file.flatMap((f) => f.custodie.flatMap((c) => chiaveScena(c) ?? [])))
+  // «Nuovo» solo su ciò che è fra gli arrivi (una cartella copiata in blocco non lo è).
+  const adesso = Date.now()
+  const arrivi = new Set(novita.map((c) => c.id))
+  if (piani.length === 0 && file.length === 0) return null
 
   return (
-    <div className="mb-8 space-y-6">
-      {inPrimoPiano && (
-        <PrimoPiano custodia={inPrimoPiano} inCorso={inCorso[0] === inPrimoPiano} onGuarda={onGuarda} onTogli={inCorso[0] === inPrimoPiano ? () => setTolti((t) => togli(t, inPrimoPiano)) : undefined} />
-      )}
+    <div className="mb-8 space-y-7">
+      <CaroselloVetrina voci={piani} nomiGeneri={nomiGeneri} onGuarda={onGuarda} onTogli={(c) => setTolti((t) => togli(t, c))} />
       {file.map((f) => (
         <section key={f.titolo} aria-label={f.titolo}>
           <h2 className="mb-2 font-display text-xl tracking-wide text-zinc-100">{f.titolo}</h2>
           {/* La chiave è l'ordine della fila: quando cambia (i gusti dall'archivio
               arrivano dopo e riordinano i consigli) la fila riparte dalla prima
-              locandina. Senza, il browser seguiva la locandina agganciata fino al
+              scheda. Senza, il browser seguiva la scheda agganciata fino al
               suo posto nuovo, e sul telefono la fila si apriva già scorsa a metà. */}
           <FilaScorrevole key={f.custodie.map((c) => c.id).join('|')} etichetta={f.titolo}>
-            {f.custodie.map((c) => (
-              // La larghezza sta qui, sull'elemento della fila: sul pulsante la fila lo schiacciava.
-              <li key={c.id} className="group/carta relative w-36 shrink-0 snap-start sm:w-40">
-                <Locandina voce={vocePer(c)} onApri={onGuarda} parteSubito />
-                {f.titolo === 'Continua a guardare' && (
-                  <AzioniInCorso custodia={c} onTogli={() => setTolti((t) => togli(t, c))} onSegnaVisto={onSegnaVisto && c.tipo !== 'serie' ? () => onSegnaVisto(c) : undefined} />
-                )}
-              </li>
-            ))}
+            {f.custodie.map((c) => {
+              const chiave = chiaveScena(c)
+              return (
+                // La larghezza sta qui, sull'elemento della fila: sul pulsante la fila lo schiacciava.
+                <li key={c.id} className="group/carta relative w-60 shrink-0 snap-start sm:w-72">
+                  <SchedaScena voce={vocePer(c)} scena={chiave ? scene.get(chiave) : undefined} etichetta={arrivi.has(c.id) ? etichettaNovita(c, adesso) : null} onApri={onGuarda} />
+                  {f.titolo === 'Continua a guardare' && (
+                    <AzioniInCorso custodia={c} onTogli={() => setTolti((t) => togli(t, c))} onSegnaVisto={onSegnaVisto && c.tipo !== 'serie' ? () => onSegnaVisto(c) : undefined} />
+                  )}
+                </li>
+              )
+            })}
           </FilaScorrevole>
         </section>
       ))}
@@ -99,7 +108,7 @@ export default function VetrinaVideoteca({
   )
 }
 
-// Sopra la locandina di un titolo in corso, nell'angolo: ✓ visto (un film) e
+// Sopra la scheda di un titolo in corso, nell'angolo: ✓ visto (un film) e
 // ✕ togli dalla fila. Compaiono passandoci sopra; dove non c'è il mouse ci
 // sono sempre, se no col dito non si troverebbero.
 function AzioniInCorso({ custodia: c, onTogli, onSegnaVisto }: { custodia: Custodia; onTogli: () => void; onSegnaVisto?: () => void }) {
@@ -117,35 +126,5 @@ function AzioniInCorso({ custodia: c, onTogli, onSegnaVisto }: { custodia: Custo
         ✕
       </button>
     </span>
-  )
-}
-
-// Il titolo in primo piano, col suo fotogramma a tutta larghezza.
-function PrimoPiano({ custodia: c, inCorso, onGuarda, onTogli }: { custodia: Custodia; inCorso: boolean; onGuarda: (c: Custodia) => void; onTogli?: () => void }) {
-  const retro = useRetroCustodia(c, true)
-  const pronto = retro.stato === 'pronto' ? retro.retro : null
-  const sfondo = pronto?.immagine ? backdropUrl(pronto.immagine, 'w1280') : null
-  const verbo = c.disco.stato === 'riprendi' ? 'Riprendi' : inCorso ? 'Continua' : 'Guarda'
-  return (
-    <section aria-label="In primo piano" className="relative overflow-hidden rounded-2xl border border-theatre-800 bg-theatre-900">
-      {sfondo && <img src={sfondo} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />}
-      <div className="absolute inset-0 bg-gradient-to-r from-theatre-950 via-theatre-950/80 to-transparent" aria-hidden="true" />
-      <div className="relative flex min-h-56 max-w-xl flex-col justify-end gap-2 p-6 sm:min-h-72 sm:p-8">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-projector">{inCorso ? 'Continua a guardare' : 'Il commesso consiglia'}</p>
-        <h2 className="font-display text-4xl leading-none tracking-wide text-zinc-50 sm:text-5xl">{c.titolo}</h2>
-        {pronto?.slogan && <p className="text-sm italic text-zinc-300">{pronto.slogan}</p>}
-        <div className="mt-2 flex flex-wrap items-center gap-3">
-          <button type="button" className="btn-primary" onClick={() => onGuarda(c)}>
-            ▶ {verbo}
-            {c.disco.episodio ? ` ${c.disco.episodio}` : c.tipo === 'cofanetto' ? ` «${c.disco.titolo}»` : ''}
-          </button>
-          {onTogli && (
-            <button type="button" onClick={onTogli} className="text-sm text-zinc-300 underline-offset-4 hover:text-zinc-50 hover:underline">
-              ✕ Togli da Continua a guardare
-            </button>
-          )}
-        </div>
-      </div>
-    </section>
   )
 }

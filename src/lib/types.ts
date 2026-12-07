@@ -64,6 +64,10 @@ export interface MediaDetail extends MediaItem {
   seasons: Season[]
   // Raccolta/saga di cui il film fa parte (es. "Grindhouse Collection"), se presente.
   collection: Collection | null
+  // Il titolo disegnato (percorso TMDB), per la testata; null se non ce n'è uno adatto.
+  logoPath: string | null
+  // L'età consigliata, dalle classificazioni per paese (vedi etaConsigliata.ts).
+  eta: number | null
 }
 
 export interface Season {

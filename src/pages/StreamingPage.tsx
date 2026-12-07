@@ -42,6 +42,7 @@ import { daDoveCominciare, statoPerLettore, type FilmInCoda } from '../lib/marat
 import { vocePerGriglia, schedaDellaSerie } from '../lib/grigliaVideoteca'
 import { GrigliaVideoteca } from '../components/GrigliaVideoteca'
 import VetrinaVideoteca from '../components/VetrinaVideoteca'
+import FilePerGenere from '../components/FilePerGenere'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import RiprovaRiconoscimento from '../components/RiprovaRiconoscimento'
 import { useInfoTitoli } from '../lib/useInfoTitoli'
@@ -88,7 +89,7 @@ export default function StreamingPage() {
   // viene riconosciuta, e la lista aperta si richiudeva da sola.
   const [serieAperte, setSerieAperte] = useState<Set<string>>(new Set())
   // Locandine (la parete) o righe (l'elenco di prima): si ricorda.
-  const [forma, setForma] = usePersistedState<'griglia' | 'lista'>('ciak:videoteca-forma', 'griglia')
+  const [forma, setForma] = usePersistedState<'griglia' | 'generi' | 'lista'>('ciak:videoteca-forma', 'griglia')
   // La serie o la saga aperta dalla griglia, nella sua finestra.
   const [dettagli, setDettagli] = useState<string | null>(null)
   // «Scegli il titolo» dalla videoteca: per una serie intera o per un film.
@@ -207,6 +208,7 @@ export default function StreamingPage() {
   // Le locandine: le custodie della Cineteca, una per riga dell'elenco.
   const custodie = new Map(custodieDaVideoteca(composta, archivio, undefined, undefined, elenco.miniature).map((c) => [c.id, c]))
   const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
+  const vociMostrate = elencoMostrato.flatMap((riga) => (custodie.has(riga.id) ? [vocePer(custodie.get(riga.id) as Custodia)] : []))
   // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
   const guarda = (c: Custodia) => navigate(`/streaming/${c.disco.videoId}`, { state: { titolo: c.disco.titoloLettore, file: c.disco.file } })
   // Un film parte; una serie riconosciuta apre la sua scheda, all'episodio da
@@ -436,7 +438,7 @@ export default function StreamingPage() {
         />
       ) : caricando && !caricato && copiaDel === null ? (
         // La forma che si è scelta: la parete di locandine o le righe.
-        forma === 'griglia' ? <ScheletroLocandine griglia={GRIGLIA_VIDEOTECA} quante={12} /> : <ScheletroRighe quante={6} />
+        forma !== 'lista' ? <ScheletroLocandine griglia={GRIGLIA_VIDEOTECA} quante={12} /> : <ScheletroRighe quante={6} />
       ) : caricato && video.length === 0 ? (
         <EmptyState
           title={nascosti > 0 ? 'Nessun film in MP4' : `La cartella «${CARTELLA_CIAK}» è vuota`}
@@ -498,15 +500,15 @@ export default function StreamingPage() {
             </p>
           )}
           <div role="group" aria-label="Come mostrare la videoteca" className="mb-3 flex justify-end gap-1 text-sm">
-            {(['griglia', 'lista'] as const).map((f) => (
+            {(['griglia', 'generi', 'lista'] as const).map((f) => (
               <button key={f} type="button" aria-pressed={forma === f} onClick={() => setForma(f)} className={`rounded-lg px-3 py-1 transition ${forma === f ? 'bg-theatre-800 text-projector' : 'text-zinc-400 hover:text-zinc-100'}`}>
-                {f === 'griglia' ? '▦ Locandine' : '≡ Righe'}
+                {f === 'griglia' ? '▦ Locandine' : f === 'generi' ? '▤ Generi' : '≡ Righe'}
               </button>
             ))}
           </div>
           {elencoMostrato.length === 0 ? (
             <EmptyState title="Nessun titolo" message="Nessun video corrisponde alla ricerca o al genere scelto." icon="🔍" />
-          ) : forma === 'griglia' ? (
+          ) : forma !== 'lista' ? (
             <>
               {/* La vetrina solo sulla parete intera: cercando o filtrando si vuole l'elenco. */}
               {!query.trim() && genereValido === null && !filtroDaSistemare && (
@@ -522,13 +524,12 @@ export default function StreamingPage() {
                   <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">Tutta la videoteca</h2>
                 </>
               )}
-              <GrigliaVideoteca
-                voci={elencoMostrato.flatMap((riga) => {
-                  const c = custodie.get(riga.id)
-                  return c ? [vocePer(c)] : []
-                })}
-                onApri={apri}
-              />
+              {/* Per genere si sfoglia; scelto un genere (anche da «Vedi tutti») c'è la parete. */}
+              {forma === 'generi' && genereValido === null ? (
+                <FilePerGenere voci={vociMostrate} nomiGeneri={nomiGeneri} onApri={apri} onTutti={setGenere} />
+              ) : (
+                <GrigliaVideoteca voci={vociMostrate} onApri={apri} />
+              )}
             </>
           ) : (
             <ul aria-label="Video della videoteca" className="divide-y divide-theatre-800 rounded-2xl border border-theatre-800 bg-theatre-900/40">

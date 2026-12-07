@@ -289,3 +289,14 @@
 @media (prefers-reduced-motion: reduce) {
   .pagina-scorre, .pagina-dissolve { animation: none; }
 }
+
+/* Il carosello della vetrina: il pallino del titolo mostrato si riempie nel
+   tempo che manca al prossimo (la durata la dà il componente), e il testo del
+   titolo che arriva sale appena. Solo opacità e spostamento, mai su un
+   antenato di qualcosa di fisso. */
+@keyframes carosello-avanza { from { width: 0; } to { width: 100%; } }
+.carosello-avanza { animation: carosello-avanza linear forwards; }
+@keyframes carosello-entra { from { opacity: 0; transform: translateY(0.75rem); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .carosello-entra { animation: carosello-entra 500ms ease-out both; }
+}

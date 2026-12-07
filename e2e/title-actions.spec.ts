@@ -239,3 +239,51 @@ test('la scheda ha «Vai a» per le sezioni; di una serie gli episodi vengono su
   await expect(page.getByRole('heading', { name: /Scheda tecnica/ })).toBeInViewport()
   await expect(page).toHaveURL(/\/title\/tv\/126308$/)
 })
+
+test('la testata come su una piattaforma: il logo al posto del titolo, l’età, e il trailer che parte da solo in sottofondo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await mockTmdb(page, {
+    detailOf: () => movieDetail(348, 'Alien', {
+      videos: { results: [{ key: 'trailer-alien', site: 'YouTube', type: 'Trailer', official: true }] },
+      images: { logos: [{ file_path: '/logo-alien.png', iso_639_1: 'it', aspect_ratio: 4 }] },
+      release_dates: { results: [{ iso_3166_1: 'IT', release_dates: [{ certification: 'VM14' }] }] },
+    }),
+  })
+  await mockSupabase(page)
+  await page.goto('/title/movie/348')
+
+  // Il titolo è il suo logo, ma si chiama ancora «Alien».
+  const titolo = page.getByRole('heading', { level: 1, name: 'Alien' })
+  await expect(titolo.getByRole('img', { name: 'Alien' })).toHaveAttribute('src', /\/logo-alien\.png$/)
+  await expect(page.getByTitle('Età consigliata')).toHaveText('14+')
+
+  // Il trailer parte da solo dopo un attimo, muto, e si mostra quando suona.
+  const riquadro = page.locator('iframe[src*="youtube-nocookie.com/embed/trailer-alien"]')
+  await expect(riquadro).toHaveCount(0)
+  await expect(riquadro).toHaveCount(1, { timeout: 6000 })
+  await expect(riquadro).toHaveAttribute('src', /autoplay=1&mute=1/)
+  await expect(riquadro).not.toHaveClass(/opacity-0/)
+  // L'audio si attiva dal pulsante tondo: il comando arriva al lettore.
+  await page.getByRole('button', { name: 'Attiva l’audio del trailer di Alien' }).click()
+  await expect.poll(() => riquadro.contentFrame().locator('html').evaluate(() => document.title)).toBe('unMute')
+  // Fermato, non riparte: è una scelta che si ricorda anche sulla scheda dopo.
+  await page.getByRole('button', { name: 'Trailer in sottofondo' }).click()
+  await expect(riquadro).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Trailer in sottofondo' })).toHaveAttribute('aria-pressed', 'false')
+  await page.waitForTimeout(3200)
+  await expect(riquadro).toHaveCount(0)
+})
+
+test('sul telefono il trailer non parte da solo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await mockTmdb(page, {
+    detailOf: () => movieDetail(348, 'Alien', { videos: { results: [{ key: 'trailer-alien', site: 'YouTube', type: 'Trailer', official: true }] } }),
+  })
+  await mockSupabase(page)
+  await page.goto('/title/movie/348')
+  await expect(page.getByRole('heading', { level: 1, name: 'Alien' })).toBeVisible()
+  await page.waitForTimeout(3200)
+  await expect(page.locator('iframe[src*="youtube-nocookie.com"]')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Trailer in sottofondo' })).toHaveCount(0)
+})

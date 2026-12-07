@@ -72,7 +72,13 @@ const persone = (regista: string, ...attori: string[]) => ({
 
 const DETTAGLI: Record<string, Record<string, unknown>> = {
   'movie-348': movieDetail(348, 'Alien', { release_date: '1979-05-25', genres: [{ id: 27, name: 'Horror' }], ...persone('Ridley Scott', 'Sigourney Weaver', 'Tom Skerritt') }),
-  'movie-679': movieDetail(679, 'Aliens', { release_date: '1986-07-18', genres: [{ id: 28, name: 'Azione' }], ...persone('James Cameron', 'Sigourney Weaver', 'Michael Biehn') }),
+  'movie-679': movieDetail(679, 'Aliens', {
+    release_date: '1986-07-18',
+    genres: [{ id: 28, name: 'Azione' }],
+    ...persone('James Cameron', 'Sigourney Weaver', 'Michael Biehn'),
+    // Il logo del titolo, come lo manda TMDB con le immagini.
+    images: { logos: [{ file_path: '/logo-aliens.png', iso_639_1: 'en', aspect_ratio: 3.2, vote_average: 5 }] },
+  }),
   'movie-110416': movieDetail(110416, 'La canzone del mare', { original_title: 'Song of the Sea', release_date: '2014-09-06', genres: [{ id: 35, name: 'Commedia' }], ...persone('Tomm Moore', 'David Rawle') }),
   'tv-126308': {
     ...movieDetail(126308, 'Shōgun', persone('Rachel Kondo', 'Hiroyuki Sanada')),
@@ -151,17 +157,40 @@ test('da «Continua a guardare» un titolo si toglie col ✕, e le file scorrono
   await apri(page)
   const fila = page.getByRole('region', { name: 'Continua a guardare' })
   const inPrimoPiano = page.getByRole('region', { name: 'In primo piano' })
-  // Due titoli in corso: uno in primo piano, l'altro nella fila.
-  await expect(fila.getByRole('listitem')).toHaveCount(1)
+  // Due titoli in corso: tutti e due nella fila, il più recente anche in primo piano.
+  await expect(fila.getByRole('listitem')).toHaveCount(2)
   await inPrimoPiano.getByRole('button', { name: '✕ Togli da Continua a guardare' }).click()
-  // Tolto quello in primo piano, ci va l'altro, e la fila resta vuota.
-  await expect(fila).toHaveCount(0)
+  // Tolto quello in primo piano, esce anche dalla fila, e in primo piano va un altro.
+  await expect(fila.getByRole('listitem')).toHaveCount(1)
   await expect(inPrimoPiano.getByRole('heading')).toBeVisible()
   // Niente barra di scorrimento sotto le file.
   const barra = await page.getByRole('list', { name: 'Aggiunti di recente' }).or(page.getByRole('list', { name: 'Il commesso consiglia' })).first().evaluate((el) => getComputedStyle(el).scrollbarWidth)
   expect(barra).toBe('none')
   // Resta tolto: è una scelta del dispositivo, ricordata.
   expect(Object.keys(JSON.parse((await page.evaluate(() => localStorage.getItem('ciak:continua-tolti'))) ?? '{}'))).toHaveLength(1)
+})
+
+test('la vetrina è un carosello: logo al posto del titolo, pallini per cambiare, schede con la scena', async ({ page }) => {
+  await apri(page)
+  const primo = page.getByRole('region', { name: 'In primo piano' })
+  // Aliens è l'ultimo lasciato a metà: il suo titolo è il logo di TMDB.
+  await expect(primo.getByRole('img', { name: 'Aliens' })).toHaveAttribute('src', /\/w500\/logo-aliens\.png$/)
+  await expect(primo.getByRole('link', { name: 'ⓘ Dettagli' })).toHaveAttribute('href', '/title/movie/679')
+  // Coi pallini si passa a un altro titolo, e si torna.
+  const pallini = primo.getByRole('group', { name: 'Titoli in primo piano' }).getByRole('button')
+  expect(await pallini.count()).toBeGreaterThan(1)
+  await pallini.nth(1).click()
+  await expect(pallini.nth(1)).toHaveAttribute('aria-current', 'true')
+  await expect(primo.getByRole('img', { name: 'Aliens' })).toHaveCount(0)
+  await pallini.nth(0).click()
+  await expect(primo.getByRole('heading', { name: 'Aliens' })).toBeVisible()
+  // Nelle file le schede sono orizzontali, con la scena del film.
+  const scheda = page.getByRole('region', { name: 'Continua a guardare' }).getByRole('button', { name: 'Aliens (1986) · Riprendi' })
+  const misure = await scheda.locator('span').first().boundingBox()
+  expect(misure!.width).toBeGreaterThan(misure!.height * 1.5)
+  // Il «▶» della scheda fa partire il film.
+  await scheda.click()
+  await expect(page).toHaveURL(new RegExp(`/streaming/${id('aliens')}$`))
 })
 
 test('locandine o righe: la scelta si ricorda; cercando, la vetrina lascia il posto ai risultati', async ({ page }) => {
@@ -174,6 +203,23 @@ test('locandine o righe: la scelta si ricorda; cercando, la vetrina lascia il po
   await page.getByRole('button', { name: '▦ Locandine' }).click()
   await page.getByRole('searchbox').fill('song')
   await expect(page.getByRole('region', { name: 'In primo piano' })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: 'Locandine della videoteca' }).getByRole('listitem')).toHaveCount(1)
+})
+
+test('per genere: la videoteca a file, come la pagina dei film di una piattaforma, e la scelta si ricorda', async ({ page }) => {
+  await apri(page)
+  await page.getByRole('button', { name: '▤ Generi' }).click()
+  // Quattro titoli di quattro generi: nessun genere ne ha abbastanza per una
+  // fila sua, e stanno tutti in «Altro». La parete non c'è più.
+  const altro = page.getByRole('region', { name: 'Altro' })
+  await expect(altro.getByRole('listitem')).toHaveCount(4)
+  await expect(page.getByRole('list', { name: 'Locandine della videoteca' })).toHaveCount(0)
+  // La vetrina resta in cima.
+  await expect(page.getByRole('region', { name: 'In primo piano' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: '▤ Generi' })).toHaveAttribute('aria-pressed', 'true')
+  // Scelto un genere dal filtro, si torna alla parete di quel genere.
+  await page.getByRole('combobox', { name: 'Filtra per genere' }).selectOption({ label: 'Horror (1)' })
   await expect(page.getByRole('list', { name: 'Locandine della videoteca' }).getByRole('listitem')).toHaveCount(1)
 })
 

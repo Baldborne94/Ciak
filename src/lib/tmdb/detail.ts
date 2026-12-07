@@ -3,6 +3,7 @@ import { PAROLE_SOTTOGENERI } from '../subgenres'
 import { PAROLE_STAGIONI } from '../stagioneCineteca'
 import { classificazioniDa, etaDaClassificazioni } from '../etaConsigliata'
 import { tmdbFetch } from './client'
+import { scegliLogo, type LogoTmdb } from './images'
 import { normalise, countryName, scegliTrailer, type RawMedia, type RawDetail, type RawEpisode, type RawProvider, type RawPerson } from './raw'
 import { patchReadableTitles, fallbackReadableTitle, isReadableTitle, readablePersonName } from './titles'
 import { readableCompanyName } from './companies'
@@ -151,10 +152,11 @@ export async function getDetail(
   id: number,
 ): Promise<MediaDetail> {
   const [raw, enRecs, enSims] = await Promise.all([
-    tmdbFetch<RawDetail>(`/${type}/${id}`, {
-      append_to_response:
-        'credits,recommendations,similar,videos,watch/providers,translations,alternative_titles',
+    tmdbFetch<RawDetail & { images?: { logos?: LogoTmdb[] } }>(`/${type}/${id}`, {
+      // Le immagini per il logo della testata, le classificazioni per l'età.
+      append_to_response: `credits,recommendations,similar,videos,watch/providers,translations,alternative_titles,images,${type === 'movie' ? 'release_dates' : 'content_ratings'}`,
       include_video_language: 'it,en',
+      include_image_language: 'it,en,null',
     }),
     tmdbFetch<{ results: RawMedia[] }>(`/${type}/${id}/recommendations`, { language: 'en-US' })
       .catch(() => ({ results: [] as RawMedia[] })),
@@ -287,6 +289,8 @@ export async function getDetail(
     cast: cast.map(readableName),
     crew: crew.map(readableName),
     recommendations,
+    logoPath: scegliLogo(raw.images?.logos),
+    eta: etaDaClassificazioni(classificazioniDa(raw.release_dates, raw.content_ratings)),
     originalTitle: raw.original_title ?? raw.original_name ?? null,
     originalLanguage: raw.original_language ?? null,
     status: raw.status ?? null,

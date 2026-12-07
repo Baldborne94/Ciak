@@ -12,6 +12,8 @@ import LogDiaryButton from '../components/LogDiaryButton'
 import ShareTitleButton from '../components/ShareTitleButton'
 import SeasonsSection from '../components/SeasonsSection'
 import TestataLocandina from '../components/TestataLocandina'
+import TrailerSottofondo from '../components/TrailerSottofondo'
+import LogoTitolo from '../components/LogoTitolo'
 import DoveGuardarlo from '../components/DoveGuardarlo'
 import RecensioniUtenti from '../components/RecensioniUtenti'
 import ListeUtenti from '../components/ListeUtenti'
@@ -111,15 +113,23 @@ export default function TitleDetail() {
       {/* Testata col fotogramma di fondo e i colori della locandina. */}
       <TestataLocandina
         posterPath={detail.posterPath}
-        sfondo={backdrop && (
-          <div className="absolute inset-0 overflow-hidden rounded-2xl">
-            <img src={backdrop} alt="" className="h-full w-full object-cover opacity-30" />
-            <div className="absolute inset-0 bg-gradient-to-t from-theatre-950 via-theatre-950/80 to-transparent" />
-          </div>
-        )}
+        sfondo={
+          <>
+            {backdrop && (
+              <div className="absolute inset-0 overflow-hidden rounded-2xl">
+                <img src={backdrop} alt="" className="h-full w-full object-cover object-top opacity-50" />
+              </div>
+            )}
+            {/* Il trailer parte da solo dietro la testata, muto; la chiave lo fa ripartire a ogni titolo. */}
+            <TrailerSottofondo key={`${detail.mediaType}-${detail.id}`} chiave={detail.trailerKey} titolo={displayTitle(detail)} />
+            {/* I veli stanno sopra scena e trailer: a sinistra e in basso, dove c'è il testo. */}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-r from-theatre-950 via-theatre-950/75 to-transparent" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-t from-theatre-950 via-theatre-950/50 to-transparent" />
+          </>
+        }
       >
 
-        <div className="relative flex flex-col gap-6 p-6 sm:flex-row sm:p-8">
+        <div className="relative flex flex-col gap-6 p-6 sm:min-h-[30rem] sm:flex-row sm:items-end sm:p-8">
           <div className="w-40 flex-shrink-0 sm:w-52">
             {poster ? (
               <img
@@ -138,8 +148,11 @@ export default function TitleDetail() {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-projector/80">
               {detail.mediaType === 'tv' ? 'Serie TV' : 'Film'} · {year}
             </p>
+            {/* Il titolo disegnato (il logo di TMDB) quando c'è: si chiama comunque come il titolo. */}
             <h1 className="mt-1 font-display text-4xl tracking-wide text-zinc-100 sm:text-5xl">
-              {displayTitle(detail)}
+              <LogoTitolo titolo={displayTitle(detail)} logo={detail.logoPath} className="max-h-24 max-w-[min(26rem,90%)] sm:max-h-32">
+                {displayTitle(detail)}
+              </LogoTitolo>
             </h1>
             {/* Il titolo originale sotto quello italiano, sempre che dica altro. */}
             {originale && (
@@ -161,6 +174,14 @@ export default function TitleDetail() {
               </span>
               {detail.runtime && (
                 <span className="text-zinc-400">⏱️ {detail.runtime} min</span>
+              )}
+              {detail.mediaType === 'tv' && !!detail.numberOfSeasons && (
+                <span className="text-zinc-400">{detail.numberOfSeasons === 1 ? '1 stagione' : `${detail.numberOfSeasons} stagioni`}</span>
+              )}
+              {detail.eta !== null && (
+                <span className="rounded border border-zinc-500 px-1.5 py-0.5 text-xs font-semibold text-zinc-200" title="Età consigliata">
+                  {detail.eta === 0 ? 'Per tutti' : `${detail.eta}+`}
+                </span>
               )}
               {detail.genres.map((g) => (
                 <span
