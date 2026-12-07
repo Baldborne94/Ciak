@@ -135,6 +135,9 @@ Serve una chiave gratuita: entra su steamgriddb.com con Steam → Preferenze →
 echo 'STEAMGRIDDB_API_KEY=la-tua-chiave' | sudo tee -a .env
 ```
 
+Senza la chiave i video tengono la miniatura di YouTube o il fotogramma di
+Jellyfin.
+
 **Non rifare il `.env` con `chiavi.html`**: inventa password nuove per il
 database, e con quelle Ciak non entra più nel database che c'è. Una chiave
 nuova si aggiunge, sempre.
@@ -188,9 +191,6 @@ fermarsi a caricare; l'N100 del DXP2800 ha la grafica Intel che lo fa da sé
 3. Prova: guarda in Ciak un video che va convertito (un AVI), e in Jellyfin
    → Pannello di controllo → Attività deve dire «Transcodifica» con «HW».
    Se il video non parte, prova «VA-API» al posto di QSV.
-
-Senza la chiave i video tengono la miniatura di YouTube o il fotogramma di
-Jellyfin.
 
 ## Se qualcosa non va
 
