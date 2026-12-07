@@ -355,6 +355,8 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   const video = page.locator('video')
   await expect(video).toHaveAttribute('src', `${SERVER}/Videos/${FILM}/stream?static=true&ApiKey=TOKEN-CASA&api_key=TOKEN-CASA`)
   await expect(page.locator('iframe')).toHaveCount(0)
+  // Il bollino dice che il file arriva com'è.
+  await expect(page.getByRole('button', { name: /^Come arriva il video: .*diretto$/ })).toHaveCount(1)
   await expect(page.getByRole('button', { name: /Usa il lettore di Drive/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Scarica per l'offline/ })).toHaveCount(0)
 
@@ -471,6 +473,14 @@ test('un MKV si apre già convertito dal server', async ({ page }) => {
   // hls.js riempie il <video> da sé (un indirizzo blob:), non col file.
   await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
   await expect(page.getByText(/Jellyfin converte il video al volo/)).toBeVisible()
+  // Il video di questo MKV è H.264: Jellyfin cambia l'involucro ma l'immagine
+  // arriva com'è. Il bollino lo dice, e toccandolo si legge perché.
+  const bollino = page.getByRole('button', { name: /^Come arriva il video: .*diretto$/ })
+  // Muovendo il mouse sul film tornano i comandi, e con loro il bollino.
+  await page.getByRole('button', { name: 'Pausa o riprendi' }).hover({ position: { x: 300, y: 200 } })
+  await bollino.click()
+  await expect(bollino).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByText(/Jellyfin cambia solo l’involucro del file/)).toBeVisible()
 })
 
 test('un file che Jellyfin non sa leggere (torrent non finito) lo si dice, senza provare a convertirlo', async ({ page }) => {
@@ -586,6 +596,8 @@ test('un video del server di casa senza sottotitoli li cerca online, e li tiene 
   await page.goto(`/streaming/jf-${JACK}`)
 
   await expect(page.getByText(/Italiano · da OpenSubtitles/)).toBeVisible()
+  // Un AVI in MPEG-4 nessun browser lo legge: il bollino dice che è convertito.
+  await expect(page.getByRole('button', { name: /^Come arriva il video: convertito/ })).toHaveAttribute('title', /MPEG-4.*nessun browser legge/)
   await expect(page.getByRole('combobox', { name: 'Mostra' }).locator('option')).toHaveText(['Nessun sottotitolo', 'Italiano'])
   // Cercato per nome della serie, stagione ed episodio, presi dal percorso sul NAS.
   const cerca = richieste.find((r) => r.azione === 'cerca')!
