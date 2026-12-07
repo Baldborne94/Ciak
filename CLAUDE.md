@@ -643,7 +643,10 @@ Due guardie automatiche, oltre ai test veri e propri:
     `useFlussoCasa().arrivo`), solo dal server di casa e solo quando c'è da
     dire (`daMostrare`: un 1080p diretto è il caso normale, e il bollino sopra
     ogni episodio era rumore): in alto a sinistra,
-    coi comandi, «4K HDR · diretto» quando il file arriva com'è o copiato,
+    coi comandi ma solo per qualche secondo (`DURATA_BOLLINO_MS`: col film
+    in pausa o il mouse sul lettore copriva l'angolo per tutto il tempo;
+    torna quando i comandi ricompaiono, e aperto o sotto il mouse non
+    scade), «4K HDR · diretto» quando il file arriva com'è o copiato,
     «convertito a 1080p» quando Jellyfin converte, col perché nel
     suggerimento, nella descrizione per i lettori di schermo e, toccandolo,
     sotto (sul tablet un suggerimento non compare): questo browser non legge
