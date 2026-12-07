@@ -47,6 +47,11 @@ describe('ComeArriva', () => {
     expect(bollino).toHaveFocus()
   })
 
+  it('il caso normale, un 1080p che arriva com’è, non ha bollino: niente da dire', () => {
+    render(<ComeArriva arrivo={{ etichetta: '1080p · diretto', motivo: 'Il file arriva così com’è.', convertito: false }} visibile />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
   it('per un video del disco non c’è', () => {
     render(<ComeArriva arrivo={null} visibile />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()

@@ -355,8 +355,8 @@ test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa 
   const video = page.locator('video')
   await expect(video).toHaveAttribute('src', `${SERVER}/Videos/${FILM}/stream?static=true&ApiKey=TOKEN-CASA&api_key=TOKEN-CASA`)
   await expect(page.locator('iframe')).toHaveCount(0)
-  // Il bollino dice che il file arriva com'è.
-  await expect(page.getByRole('button', { name: /^Come arriva il video: .*diretto$/ })).toHaveCount(1)
+  // Il file arriva com'è, in qualità normale: niente bollino, non c'è niente da dire.
+  await expect(page.getByRole('button', { name: /^Come arriva il video/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Usa il lettore di Drive/ })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Scarica per l'offline/ })).toHaveCount(0)
 
@@ -474,13 +474,9 @@ test('un MKV si apre già convertito dal server', async ({ page }) => {
   await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
   await expect(page.getByText(/Jellyfin converte il video al volo/)).toBeVisible()
   // Il video di questo MKV è H.264: Jellyfin cambia l'involucro ma l'immagine
-  // arriva com'è. Il bollino lo dice, e toccandolo si legge perché.
-  const bollino = page.getByRole('button', { name: /^Come arriva il video: .*diretto$/ })
-  // Muovendo il mouse sul film tornano i comandi, e con loro il bollino.
+  // arriva com'è. È il caso normale: niente bollino sopra il film.
   await page.getByRole('button', { name: 'Pausa o riprendi' }).hover({ position: { x: 300, y: 200 } })
-  await bollino.click()
-  await expect(bollino).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByText(/Jellyfin cambia solo l’involucro del file/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Come arriva il video/ })).toHaveCount(0)
 })
 
 test('un file che Jellyfin non sa leggere (torrent non finito) lo si dice, senza provare a convertirlo', async ({ page }) => {
@@ -697,6 +693,14 @@ test('tre sottotitoli inglesi senza nome: si parte da quello completo, non dai s
   await expect(page.getByText('dopo di 0,25 s')).toBeVisible()
   await page.getByRole('button', { name: 'Rimetti in sincrono' }).click()
   await expect(page.getByText('in sincrono')).toBeVisible()
+  // Trenta secondi coi pulsanti erano centoventi clic: lo spostamento si scrive.
+  await page.getByRole('button', { name: /^Spostamento dei sottotitoli: .*Scrivilo$/ }).click()
+  await page.getByRole('textbox', { name: /Spostamento dei sottotitoli in secondi/ }).fill('-30')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('prima di 30,00 s')).toBeVisible()
+  // Resta per questo video, anche ricaricando.
+  await page.reload()
+  await expect(page.getByText('prima di 30,00 s')).toBeVisible()
 })
 
 test('con la rete che non tiene il passo passa da solo alla qualità ridotta, e si torna alla piena', async ({ page }) => {

@@ -640,7 +640,9 @@ Due guardie automatiche, oltre ai test veri e propri:
     di hls.js è di due minuti (150 MB): il tetto di 60 MB a 20 Mbps erano 24
     secondi;
   - il **bollino di come arriva il video** (`ComeArriva`, `comeArriva.ts`,
-    `useFlussoCasa().arrivo`), solo dal server di casa: in alto a sinistra,
+    `useFlussoCasa().arrivo`), solo dal server di casa e solo quando c'è da
+    dire (`daMostrare`: un 1080p diretto è il caso normale, e il bollino sopra
+    ogni episodio era rumore): in alto a sinistra,
     coi comandi, «4K HDR · diretto» quando il file arriva com'è o copiato,
     «convertito a 1080p» quando Jellyfin converte, col perché nel
     suggerimento, nella descrizione per i lettori di schermo e, toccandolo,
@@ -816,6 +818,11 @@ Due guardie automatiche, oltre ai test veri e propri:
   mai le scelte dell'utente. Una cache nuova in localStorage aggiunge il suo
   prefisso a `RICOSTRUIBILI`, e tiene solo ciò che serve (delle parole chiave
   di TMDB, solo quelle dei sottogeneri).
+- La **sincronia dei sottotitoli** si sposta con G e H (un quarto di secondo)
+  o **si scrive** (`RigaSottotitoli`: toccato «prima di 0,50 s ✎», un campo;
+  `spostamentoDaTesto` legge «-30», «+1,5», «prima 30»; Invio o uscire lo
+  applica, Esc no; `scrivi` in `useSceltaSottotitoli` lo tiene al centesimo,
+  non sui passi): trenta secondi coi pulsanti erano centoventi clic.
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak

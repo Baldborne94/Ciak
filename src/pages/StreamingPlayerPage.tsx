@@ -582,7 +582,7 @@ function LettoreStreaming() {
         sincronia={
           cc.scelto < 0
             ? null
-            : { spostamento: cc.spostamento, onSposta: cc.sposta, auto: <SincronizzaDaSolo videoRef={videoRef} suono={elementoAudio} vtt={tracce[cc.scelto]?.vtt ?? null} onImposta={cc.imposta} /> }
+            : { spostamento: cc.spostamento, onSposta: cc.sposta, onImposta: cc.scrivi, auto: <SincronizzaDaSolo videoRef={videoRef} suono={elementoAudio} vtt={tracce[cc.scelto]?.vtt ?? null} onImposta={cc.imposta} /> }
         }
       />
 

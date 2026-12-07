@@ -53,6 +53,16 @@ export function useSceltaSottotitoli(tracce: TracciaConLingua[], videoId = '') {
     },
     [videoId],
   )
+  // Uno spostamento scritto a mano: com'è scritto (al centesimo), non sui
+  // passi: chi scrive 1,3 vuole 1,3. G e H poi lo ritoccano da lì.
+  const scrivi = useCallback(
+    (secondi: number) => {
+      const dopo = Math.round(secondi * 100) / 100
+      salvaSpostamento(videoId, dopo)
+      setSpostamento(dopo)
+    },
+    [videoId],
+  )
   const [dimensione, setDimensione] = useState(leggiDimensioneSottotitoli)
   const cambiaDimensione = useCallback((i: number) => {
     setDimensione(i)
@@ -77,5 +87,6 @@ export function useSceltaSottotitoli(tracce: TracciaConLingua[], videoId = '') {
     spostamento,
     sposta,
     imposta,
+    scrivi,
   }
 }

@@ -56,6 +56,14 @@ export interface Arrivo {
   convertito: boolean
 }
 
+// Se il bollino va mostrato. Il caso normale (il file arriva com'è, in alta
+// definizione) non ha niente da dire: «1080p · diretto» sopra ogni episodio
+// era rumore. Si dice ciò che si perde (convertito: a che misura e perché) e
+// ciò che vale la pena sapere di avere (4K, HDR).
+export function daMostrare(a: Arrivo): boolean {
+  return a.convertito || /\b(4K|HDR)\b/.test(a.etichetta)
+}
+
 // I nomi dei formati come li si legge in giro, non come li chiama ffmpeg.
 const NOMI: Record<string, string> = {
   h264: 'H.264',

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useChiusuraMenu } from '../lib/useChiusuraMenu'
-import type { Arrivo } from '../lib/comeArriva'
+import { daMostrare, type Arrivo } from '../lib/comeArriva'
 
 // Il bollino in alto nel lettore, per i video del server di casa: dice se il
 // video arriva com'è («4K HDR · diretto») o convertito («convertito a 1080p»),
-// e perché (vedi comeArriva.ts). C'è coi comandi e sparisce con loro: sempre
+// e perché (vedi comeArriva.ts). Solo quando c'è da dire (`daMostrare`: un
+// 1080p diretto è il caso normale, e il bollino era rumore). C'è coi comandi
+// e sparisce con loro: sempre
 // sopra il film sarebbe un marchio. Il perché sta nel suggerimento e nella
 // descrizione per i lettori di schermo; toccando il bollino si legge anche
 // sul telefono e sul tablet, dove un suggerimento non compare mai.
@@ -25,7 +27,7 @@ export default function ComeArriva({ arrivo, visibile, onAperto }: Props) {
   const chiudi = useCallback(() => setAperto(false), [])
   useChiusuraMenu(aperto, chiudi, contenitore, pulsante)
 
-  if (!arrivo) return null
+  if (!arrivo || !daMostrare(arrivo)) return null
   return (
     <div ref={contenitore} className={`transition-opacity duration-300 ${visibile ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`}>
       <button
