@@ -15,6 +15,7 @@ vi.mock('../lib/identityCtx', () => ({ useIdentityCtx: vi.fn() }))
 // che niente lo segnalasse. Questi test guardano che il menu le mostri tutte.
 
 beforeEach(() => {
+  localStorage.clear()
   vi.mocked(useAuth).mockReturnValue({
     user: { id: 'u1', email: 'io@ciak.test' },
     signOut: vi.fn(),
@@ -105,5 +106,81 @@ describe('Navbar, il marchio', () => {
     const icona = container.querySelector('a[href="/"] img')
     expect(icona).toHaveAttribute('src', '/ciak.svg')
     expect(icona).toHaveAttribute('alt', '')
+  })
+})
+
+// Sul computer le voci stanno in una capsula e quella della pagina aperta è
+// una pillola piena. Il colore lo vede l'occhio; ciò che dice dove si è a chi
+// non lo vede, e ai test, è `aria-current`: una sola voce per volta.
+describe('Navbar, la capsula del computer', () => {
+  const accese = () =>
+    [...screen.getAllByRole('link'), ...screen.getAllByRole('button')]
+      .filter((e) => e.getAttribute('aria-current') === 'page')
+      .map((e) => e.textContent?.replace('▾', '').trim())
+
+  it('la voce della pagina aperta lo dichiara, e solo lei', () => {
+    monta('/search')
+    expect(screen.getByRole('link', { name: 'Cerca' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Sala' })).not.toHaveAttribute('aria-current')
+    expect(accese()).toEqual(['Cerca'])
+  })
+
+  it('nella Cineteca è accesa la Videoteca; negli strumenti la loro tendina, non la Videoteca', () => {
+    const cineteca = monta('/streaming/cineteca')
+    expect(accese()).toEqual(['🎬 Videoteca'])
+    cineteca.unmount()
+
+    monta('/streaming/salute')
+    expect(screen.getByRole('button', { name: /🧰 Strumenti/ })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '🎬 Videoteca' })).not.toHaveAttribute('aria-current')
+    expect(accese()).toEqual(['🧰 Strumenti'])
+  })
+
+  it('in una pagina di una tendina è accesa la tendina, e dentro la sua voce', async () => {
+    const utente = userEvent.setup()
+    monta('/premi')
+    const scopri = screen.getByRole('button', { name: /Scopri/ })
+    expect(scopri).toHaveAttribute('aria-current', 'page')
+    await utente.click(scopri)
+    expect(screen.getByRole('link', { name: '🏅 Premi' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '📚 Saghe' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('le tre tendine si aprono, una per volta', async () => {
+    const utente = userEvent.setup()
+    monta()
+    for (const [tendina, voce] of [
+      [/Le mie liste/, 'Da vedere'],
+      [/Scopri/, '🗓️ In arrivo'],
+      [/🧰 Strumenti/, '🩺 Salute'],
+    ] as const) {
+      const pulsante = screen.getByRole('button', { name: tendina })
+      expect(pulsante).toHaveAttribute('aria-expanded', 'false')
+      await utente.click(pulsante)
+      expect(pulsante).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('link', { name: voce })).toBeInTheDocument()
+      // Andando alla tendina dopo, il mouse esce da questa, che si richiude.
+      await utente.unhover(pulsante)
+      expect(pulsante).toHaveAttribute('aria-expanded', 'false')
+    }
+  })
+
+  it('le icone a destra tengono il loro nome: cerca, Guida, Impostazioni', () => {
+    monta('/guida')
+    expect(screen.getByRole('button', { name: 'Cerca ovunque' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Guida' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Impostazioni' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Esci' })).toBeInTheDocument()
+  })
+
+  it('col profilo bambini la capsula ha solo Videoteca e Cineteca', () => {
+    localStorage.setItem('ciak:profilo-bambini', JSON.stringify({ eta: 10, impronta: 'abc' }))
+    monta('/streaming/cineteca')
+    const barra = screen.getByRole('navigation', { name: 'Menu principale' })
+    expect(within(barra).getAllByRole('link').map((l) => l.textContent)).toEqual(['🎬 Videoteca', '🎞️ Cineteca'])
+    expect(within(barra).getByRole('link', { name: '🎞️ Cineteca' })).toHaveAttribute('aria-current', 'page')
+    // «end»: la Videoteca non resta accesa anche dentro la Cineteca.
+    expect(within(barra).getByRole('link', { name: '🎬 Videoteca' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('button', { name: /Scopri/ })).toBeNull()
   })
 })

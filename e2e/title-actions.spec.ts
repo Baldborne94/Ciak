@@ -223,12 +223,15 @@ test('la scheda ha «Vai a» per le sezioni; di una serie gli episodi vengono su
   await page.goto('/title/tv/126308')
 
   // Gli episodi stavano sotto trailer e scheda tecnica: ora vengono prima.
-  await expect(page.getByRole('heading', { name: /Stagioni ed episodi/ })).toBeVisible()
+  // Di livello 2: «Episodio 1» è anche il titolo (livello 3) di una riga.
+  await expect(page.getByRole('heading', { name: '📺 Episodi', level: 2 })).toBeVisible()
+  // Una stagione sola: niente tendina per sceglierla.
+  await expect(page.getByRole('combobox', { name: 'Stagione', exact: true })).toHaveCount(0)
   const titoli = await page.getByRole('heading', { level: 2 }).allTextContents()
   const dove = (testo: string) => titoli.findIndex((t) => t.includes(testo))
   await expect(page.getByRole('heading', { name: /Trailer/ })).toBeVisible()
-  expect(dove('Stagioni')).toBeGreaterThan(-1)
-  expect(dove('Stagioni')).toBeLessThan(dove('Trailer'))
+  expect(dove('📺 Episodi')).toBeGreaterThan(-1)
+  expect(dove('📺 Episodi')).toBeLessThan(dove('Trailer'))
 
   // A tutta pagina il trailer era alto quasi uno schermo.
   const trailer = (await page.getByRole('img', { name: 'Trailer' }).boundingBox())!

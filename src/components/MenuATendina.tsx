@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { classeVoceBarra } from '../lib/voceBarra'
 
 export interface VoceMenu {
   to: string
@@ -54,32 +55,35 @@ export default function MenuATendina({ etichetta, voci, attivo }: { etichetta: s
         aria-haspopup="true"
         aria-expanded={aperto}
         aria-current={attivo ? 'page' : undefined}
-        className={`flex items-center gap-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-          attivo ? 'bg-theatre-800 text-projector' : 'text-zinc-400 hover:text-zinc-100'
-        }`}
+        className={`flex items-center gap-1 ${classeVoceBarra(attivo)}`}
       >
         {etichetta}
         <span className="text-xs" aria-hidden="true">▾</span>
       </button>
       {aperto && (
-        <ul className="absolute left-0 top-full z-40 min-w-[11rem] overflow-hidden rounded-lg border border-theatre-800 bg-theatre-900 py-1 shadow-reel">
-          {voci.map((v) => (
-            <li key={v.to}>
-              <NavLink
-                to={v.to}
-                end={v.end}
-                onClick={() => setAperto(false)}
-                className={({ isActive }) =>
-                  `block whitespace-nowrap px-4 py-2 text-sm transition ${
-                    isActive ? 'bg-theatre-800 text-projector' : 'text-zinc-300 hover:bg-theatre-800 hover:text-zinc-100'
-                  }`
-                }
-              >
-                {v.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        // Il distacco dalla capsula è un padding dell'involucro, non un
+        // margine dell'elenco: sopra un margine il mouse sarebbe «fuori», e la
+        // tendina si chiuderebbe mentre la si raggiunge.
+        <div className="absolute left-0 top-full z-40 pt-3">
+          <ul className="min-w-[11rem] overflow-hidden rounded-2xl border border-white/10 bg-theatre-900 p-1 shadow-xl shadow-black/40">
+            {voci.map((v) => (
+              <li key={v.to}>
+                <NavLink
+                  to={v.to}
+                  end={v.end}
+                  onClick={() => setAperto(false)}
+                  className={({ isActive }) =>
+                    `block whitespace-nowrap rounded-xl px-3 py-2 text-sm transition ${
+                      isActive ? 'bg-projector/15 text-projector' : 'text-zinc-300 hover:bg-white/10 hover:text-zinc-100'
+                    }`
+                  }
+                >
+                  {v.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </li>
   )

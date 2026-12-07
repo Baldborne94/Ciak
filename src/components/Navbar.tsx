@@ -6,6 +6,7 @@ import { EVENTO_CERCA_OVUNQUE } from '../lib/ricercaUnica'
 import { EVENTO_APRI_MENU } from '../lib/barraInBasso'
 import { useProfiloBambini } from '../lib/useProfiloBambini'
 import MenuATendina, { type VoceMenu } from './MenuATendina'
+import { CAPSULA_BARRA, classeIconaBarra, classeVoceBarra } from '../lib/voceBarra'
 
 // La barra in alto ha poche voci, e le altre in tre tendine: con dieci voci
 // in fila (Premi, Guida, In arrivo… accanto a Sala e Cerca) non si capiva
@@ -58,10 +59,18 @@ const dentro = (percorso: string, voci: VoceMenu[]) =>
     return percorso === to || (!v.end && percorso.startsWith(`${to}/`))
   })
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-    isActive ? 'bg-theatre-800 text-projector' : 'text-zinc-400 hover:text-zinc-100'
-  }`
+const linkClass = ({ isActive }: { isActive: boolean }) => classeVoceBarra(isActive)
+const iconaClass = ({ isActive }: { isActive: boolean }) => classeIconaBarra(isActive)
+
+// Sul computer la barra ha tre colonne: il marchio, la capsula con le voci al
+// centro, le icone a destra. Le due ai lati sono larghe uguali (1fr), così la
+// capsula sta al centro dello schermo e non «fra» due gruppi di larghezza
+// diversa; se a 1280 pixel non ci stanno uguali, ognuna si allarga quanto le
+// serve e la capsula si sposta di qualche pixel invece di andare a capo.
+const TRE_COLONNE = 'xl:grid xl:grid-cols-[1fr_auto_1fr]'
+// Sul computer la capsula è la barra: la riga sotto, a tutta larghezza, la
+// tagliava in due.
+const TESTATA = 'sticky top-0 z-30 border-b border-theatre-800/80 bg-theatre-950/80 backdrop-blur xl:border-transparent'
 
 export default function Navbar() {
   const { user, signOut } = useAuth()
@@ -101,33 +110,38 @@ export default function Navbar() {
   // le altre pagine riporterebbero comunque lì.
   if (bambini) {
     return (
-      <header className="sticky top-0 z-30 border-b border-theatre-800/80 bg-theatre-950/80 backdrop-blur">
-        <nav aria-label="Menu principale" className="mx-auto flex h-16 w-full max-w-[120rem] items-center gap-4 px-4 sm:px-6 lg:px-10">
+      <header className={TESTATA}>
+        <nav aria-label="Menu principale" className={`mx-auto flex h-16 w-full max-w-[120rem] items-center gap-4 px-4 sm:px-6 lg:px-10 ${TRE_COLONNE}`}>
           <span className="flex items-center gap-2 font-display text-2xl tracking-wide text-zinc-100">
             <img src="/ciak.svg" alt="" width={28} height={28} className="h-7 w-7" />
             Ciak
           </span>
-          <NavLink to="/streaming" end className={linkClass}>
-            🎬 Videoteca
-          </NavLink>
-          <NavLink to="/streaming/cineteca" className={linkClass}>
-            🎞️ Cineteca
-          </NavLink>
+          {/* Le due voci stanno nella stessa capsula della barra intera. Sul
+              telefono restano in fila accanto al marchio: lì questa barra è
+              l'unico menu (la barra in basso col profilo bambini non c'è). */}
+          <div className={`flex items-center gap-4 xl:gap-1 ${CAPSULA_BARRA}`}>
+            <NavLink to="/streaming" end className={linkClass}>
+              🎬 Videoteca
+            </NavLink>
+            <NavLink to="/streaming/cineteca" className={linkClass}>
+              🎞️ Cineteca
+            </NavLink>
+          </div>
         </nav>
       </header>
     )
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-theatre-800/80 bg-theatre-950/80 backdrop-blur">
+    <header className={TESTATA}>
       {/* La barra completa, con nove voci, vuole circa 1100px: nel contenitore
           delle pagine (1088px) non ci stava a nessuna larghezza, e sotto i
           1280px «Esci» finiva oltre il bordo. Compare solo da xl: un tablet
           girato in orizzontale (1024-1280px) ha il menu compatto, come in
           verticale. Larga quanto le pagine (container-cine), così il marchio
           e «Esci» stanno sopra i bordi del contenuto. */}
-      <nav className="mx-auto flex h-16 w-full max-w-[120rem] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <NavLink to="/" className="group flex shrink-0 items-center gap-2">
+      <nav className={`mx-auto flex h-16 w-full max-w-[120rem] items-center justify-between gap-4 px-4 sm:px-6 lg:px-10 ${TRE_COLONNE}`}>
+        <NavLink to="/" className="group flex shrink-0 items-center gap-2 xl:justify-self-start">
           {/* L'icona dell'app (public/ciak.svg): la stessa della schermata Home. Decorativa,
               il nome del link resta «Ciak». */}
           <img src="/ciak.svg" alt="" width={36} height={36} className="h-9 w-9 transition-transform group-hover:rotate-12" />
@@ -136,7 +150,9 @@ export default function Navbar() {
           </span>
         </NavLink>
 
-        <ul className="hidden items-center gap-1 xl:flex">
+        {/* La capsula: le voci in fila dentro un contorno solo, la pagina
+            aperta come pillola piena (classeVoceBarra). */}
+        <ul className={`hidden items-center gap-1 xl:flex ${CAPSULA_BARRA}`}>
           {primary.map((link) => (
             <li key={link.to}>
               <NavLink to={link.to} end={link.end} className={linkClass}>
@@ -170,7 +186,9 @@ export default function Navbar() {
           ))}
         </ul>
 
-        <div className="flex shrink-0 items-center gap-2">
+        {/* A destra, sul computer, una capsula più piccola con le icone tonde:
+            senza contorno, accanto a quella delle voci, sembravano avanzi. */}
+        <div className={`flex shrink-0 items-center gap-2 xl:gap-1 xl:justify-self-end ${user ? CAPSULA_BARRA : ''}`}>
           {user ? (
             <>
               <button
@@ -178,7 +196,7 @@ export default function Navbar() {
                 onClick={() => window.dispatchEvent(new Event(EVENTO_CERCA_OVUNQUE))}
                 title="Cerca ovunque (Ctrl+K)"
                 aria-label="Cerca ovunque"
-                className="rounded-lg px-2 py-2 text-lg text-zinc-400 transition hover:text-zinc-100"
+                className={`xl:flex ${classeIconaBarra(false)}`}
               >
                 🔎
               </button>
@@ -186,11 +204,7 @@ export default function Navbar() {
                 to="/guida"
                 title="Guida"
                 aria-label="Guida"
-                className={({ isActive }) =>
-                  `hidden rounded-lg px-2 py-2 text-lg transition xl:inline-block ${
-                    isActive ? 'text-projector' : 'text-zinc-400 hover:text-zinc-100'
-                  }`
-                }
+                className={(stato) => `hidden xl:flex ${iconaClass(stato)}`}
               >
                 ❓
               </NavLink>
@@ -198,11 +212,7 @@ export default function Navbar() {
                 to="/settings"
                 title="Impostazioni"
                 aria-label="Impostazioni"
-                className={({ isActive }) =>
-                  `rounded-lg px-2 py-2 text-lg transition ${
-                    isActive ? 'text-projector' : 'text-zinc-400 hover:text-zinc-100'
-                  }`
-                }
+                className={(stato) => `xl:flex ${iconaClass(stato)}`}
               >
                 ⚙️
               </NavLink>
@@ -211,7 +221,7 @@ export default function Navbar() {
                   to="/profilo"
                   title={user.email ?? undefined}
                   aria-label="Vai al profilo"
-                  className="hidden items-center gap-2 rounded-lg px-1 transition hover:bg-theatre-800/60 sm:flex"
+                  className="hidden items-center gap-2 rounded-lg px-1 transition hover:bg-theatre-800/60 sm:flex xl:h-9 xl:w-9 xl:justify-center xl:rounded-full xl:px-0 xl:hover:bg-white/10"
                 >
                   <img
                     src={avatarUrl}
@@ -231,7 +241,7 @@ export default function Navbar() {
               )}
               {/* Sul telefono «Esci» sta nel menu: il posto in alto, che si usa
                   ogni giorno, non è per un pulsante che si usa quasi mai. */}
-              <button onClick={onSignOut} className="btn-ghost hidden px-3 py-2 sm:inline-flex">
+              <button onClick={onSignOut} className="btn-ghost hidden px-3 py-2 sm:inline-flex xl:rounded-full xl:bg-transparent xl:text-zinc-300 xl:hover:bg-white/10 xl:hover:text-zinc-100">
                 Esci
               </button>
             </>
