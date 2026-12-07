@@ -693,6 +693,14 @@ test('tre sottotitoli inglesi senza nome: si parte da quello completo, non dai s
   await expect(page.getByText('dopo di 0,25 s')).toBeVisible()
   await page.getByRole('button', { name: 'Rimetti in sincrono' }).click()
   await expect(page.getByText('in sincrono')).toBeVisible()
+  // Trenta secondi coi pulsanti erano centoventi clic: lo spostamento si scrive.
+  await page.getByRole('button', { name: /^Spostamento dei sottotitoli: .*Scrivilo$/ }).click()
+  await page.getByRole('textbox', { name: /Spostamento dei sottotitoli in secondi/ }).fill('-30')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('prima di 30,00 s')).toBeVisible()
+  // Resta per questo video, anche ricaricando.
+  await page.reload()
+  await expect(page.getByText('prima di 30,00 s')).toBeVisible()
 })
 
 test('con la rete che non tiene il passo passa da solo alla qualità ridotta, e si torna alla piena', async ({ page }) => {

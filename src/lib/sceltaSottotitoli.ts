@@ -98,6 +98,27 @@ export function testoSpostamento(secondi: number): string {
   return `${secondi > 0 ? 'dopo' : 'prima'} di ${quanto} s`
 }
 
+// Lo spostamento scritto a mano, in secondi: «30», «-30», «+1,5», «1.5 s»,
+// o a parole, «prima 30» o «dopo 2,5» (prima vuol dire negativo, come in
+// `testoSpostamento`). Coi soli pulsanti, trenta secondi erano centoventi
+// clic. null se non è un numero, o se è oltre un'ora (un errore di battitura,
+// non un sottotitolo di un altro film).
+export const SPOSTAMENTO_MASSIMO = 3600
+export function spostamentoDaTesto(testo: string): number | null {
+  const pulito = testo.trim().toLowerCase().replace(/[−–]/g, '-').replace(/\s*(s|sec|secondi)\.?$/, '').replace(/^di\s+/, '')
+  const parole = /^(prima|dopo)\s*(?:di\s+)?(.*)$/.exec(pulito)
+  const numero = (parole ? parole[2] : pulito).replace(/\s+/g, '').replace(',', '.')
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(numero)) return null
+  if (parole && /^[+-]/.test(numero)) return null
+  const valore = Number(numero) * (parole?.[1] === 'prima' ? -1 : 1)
+  return Number.isFinite(valore) && Math.abs(valore) <= SPOSTAMENTO_MASSIMO ? valore : null
+}
+
+// Lo spostamento com'è scritto nel campo da modificare: col segno, la virgola.
+export function spostamentoInCampo(secondi: number): string {
+  return secondi === 0 ? '0' : `${secondi > 0 ? '+' : '−'}${Math.abs(secondi).toString().replace('.', ',')}`
+}
+
 // ── Quanto sono grandi ──────────────────────────────────────────────────────
 // La misura di base segue l'altezza del video (vedi SottotitoliVideo): più
 // piccoli nel riquadro della pagina, più grandi a schermo intero. Questa è la

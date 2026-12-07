@@ -818,6 +818,11 @@ Due guardie automatiche, oltre ai test veri e propri:
   mai le scelte dell'utente. Una cache nuova in localStorage aggiunge il suo
   prefisso a `RICOSTRUIBILI`, e tiene solo ciò che serve (delle parole chiave
   di TMDB, solo quelle dei sottogeneri).
+- La **sincronia dei sottotitoli** si sposta con G e H (un quarto di secondo)
+  o **si scrive** (`RigaSottotitoli`: toccato «prima di 0,50 s ✎», un campo;
+  `spostamentoDaTesto` legge «-30», «+1,5», «prima 30»; Invio o uscire lo
+  applica, Esc no; `scrivi` in `useSceltaSottotitoli` lo tiene al centesimo,
+  non sui passi): trenta secondi coi pulsanti erano centoventi clic.
 - Il lettore prende i **sottotitoli e le lingue dell'audio dai file accanto al
   video** (`FilmAperto.vicini`); un sottotitolo trovato online si salva lì
   accanto se il browser lascia scrivere (`FilmAperto.scrivi`), se no in Ciak

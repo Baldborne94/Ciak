@@ -164,3 +164,38 @@ describe('la riga dei sottotitoli sotto il lettore', () => {
     expect(testoSottotitoli({ ...base, stato: 'nessuno' })).toBe('Nessun sottotitolo, né accanto al video né su OpenSubtitles.')
   })
 })
+
+describe('lo spostamento scritto a mano', () => {
+  it('numeri col segno, con la virgola o il punto, anche con «s»', async () => {
+    const { spostamentoDaTesto } = await import('./sceltaSottotitoli')
+    expect(spostamentoDaTesto('30')).toBe(30)
+    expect(spostamentoDaTesto('-30')).toBe(-30)
+    expect(spostamentoDaTesto('−30')).toBe(-30)
+    expect(spostamentoDaTesto('+1,5')).toBe(1.5)
+    expect(spostamentoDaTesto(' 1.25 s ')).toBe(1.25)
+    expect(spostamentoDaTesto(',5')).toBe(0.5)
+    expect(spostamentoDaTesto('0')).toBe(0)
+  })
+
+  it('a parole: «prima» vuol dire negativo, come nel testo che lo mostra', async () => {
+    const { spostamentoDaTesto, testoSpostamento } = await import('./sceltaSottotitoli')
+    expect(spostamentoDaTesto('prima 30')).toBe(-30)
+    expect(spostamentoDaTesto('prima di 30,00 s')).toBe(-30)
+    expect(spostamentoDaTesto('dopo 2,5')).toBe(2.5)
+    // Ciò che il lettore scrive si rilegge uguale.
+    expect(spostamentoDaTesto(testoSpostamento(-12.5))).toBe(-12.5)
+  })
+
+  it('ciò che non è un numero, o è oltre un’ora, non vale', async () => {
+    const { spostamentoDaTesto } = await import('./sceltaSottotitoli')
+    for (const t of ['', 'abc', '1,2,3', '--3', 'prima -3', '3601', '30 minuti']) expect(spostamentoDaTesto(t)).toBeNull()
+  })
+
+  it('nel campo si legge col segno e la virgola, e si rilegge uguale', async () => {
+    const { spostamentoDaTesto, spostamentoInCampo } = await import('./sceltaSottotitoli')
+    expect(spostamentoInCampo(-30)).toBe('−30')
+    expect(spostamentoInCampo(1.25)).toBe('+1,25')
+    expect(spostamentoInCampo(0)).toBe('0')
+    for (const v of [-30, 1.25, 0]) expect(spostamentoDaTesto(spostamentoInCampo(v))).toBe(v)
+  })
+})
