@@ -494,7 +494,22 @@ Due guardie automatiche, oltre ai test veri e propri:
   Guida è il ❓ accanto alle Impostazioni. Il menu del telefono ha gli stessi
   gruppi. Col mouse la tendina si apre passandoci sopra, e il clic che segue
   non deve richiuderla (`puntatore`). Una pagina di servizio nuova della
-  videoteca va in `strumenti` di `Navbar.tsx`.
+  videoteca va in `strumenti` di `Navbar.tsx`. Sul computer (da xl) le voci
+  stanno in una **capsula** centrata (`CAPSULA_BARRA`, `classeVoceBarra`,
+  `classeIconaBarra` in `voceBarra.ts`: le usano sia `Navbar` sia
+  `MenuATendina`, e una voce nuova prende lo stile da lì): bordo sottile,
+  fondo scuro sfocato, e la pagina aperta è una pillola piena del colore del
+  proiettore col testo scuro (come `btn-primary`: cambia col tema e resta
+  leggibile). La barra è una griglia a tre colonne (`1fr auto 1fr`): marchio,
+  capsula, e a destra una capsula più piccola con le icone tonde; così la
+  capsula sta al centro dello schermo, e a 1280 pixel le colonne ai lati si
+  allargano quanto serve invece di mandarla a capo. Di un'icona (un'emoji non
+  prende il colore del testo) la pagina aperta si dice con un anello. La
+  tendina si stacca dalla capsula con un padding dell'involucro, non con un
+  margine: sopra un margine il mouse sarebbe «fuori» e si chiuderebbe mentre
+  la si raggiunge. Tutte le classi nuove sono `xl:`: sotto, il menu compatto,
+  la barra in basso e la barra del profilo bambini (che sul telefono è
+  l'unico menu) restano come sono.
 - **Tolto, per alleggerire** (non rimetterlo per inerzia): la pagina AI
   (Stasera, Canzone, Foto: `/ai`, `api/tonight`, `api/song-films`,
   `api/identify`), «Scegli per me» e il riquadro «Stasera» nella Sala, le
@@ -697,7 +712,21 @@ Due guardie automatiche, oltre ai test veri e propri:
 - La **scheda di un titolo** ha la **modalità senza spoiler** (`senzaSpoiler.ts`,
   `EpisodioRiga`, «🙈 Senza spoiler», ricordata in `ciak:senza-spoiler`,
   accesa di partenza): degli episodi non visti niente trama e fotogramma
-  sfocato, finché non li si scopre uno per uno. La testata prende i colori
+  sfocato, finché non li si scopre uno per uno. Gli **episodi** sono come
+  sulle piattaforme (`SeasonsSection`, `EpisodioRiga`): la stagione si sceglie
+  da una tendina («Stagione», accanto al titolo «Episodi»; con una stagione
+  sola non c'è: un pulsante per stagione, con South Park, erano ventisette),
+  e ogni riga ha il fotogramma grande, il titolo, «E1 · 63 min», la data e la
+  trama su tre righe; sul telefono la trama passa sotto il fotogramma. Il «▶»
+  degli episodi della videoteca sta sul fotogramma, che è tutto cliccabile.
+  L'episodio da cui riprendere porta l'etichetta **«Prossimo»**
+  (`episodioDaRiprendere` in `prossimoEpisodio.ts`: il primo non visto dopo
+  l'ultimo visto, anche nella stagione dopo, e niente su una serie mai
+  cominciata); «l'ultimo visto» lì è il più avanti nella serie, non il più
+  recente, perché la scheda sa quali episodi sono spuntati e non quando. Se
+  sta in un'altra stagione, accanto all'avanzamento «Prossimo: S2 · E1 →» ci
+  porta. Negli E2E la stagione si sceglie con `selectOption`, e le righe sono
+  voci di un elenco (`listitem`). La testata prende i colori
   della locandina (`coloriLocandina.ts`, `useColoriLocandina`,
   `TestataLocandina`), scuriti finché il testo resta leggibile; se l'immagine
   non si lascia leggere resta l'aspetto di sempre. Nella testata il titolo è
