@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import ComeArriva from './ComeArriva'
+import ComeArriva, { DURATA_BOLLINO_MS } from './ComeArriva'
 import type { Arrivo } from '../lib/comeArriva'
 
 // Il bollino del lettore: cosa si sta guardando dal server di casa, e perché.
@@ -55,5 +55,42 @@ describe('ComeArriva', () => {
   it('per un video del disco non c’è', () => {
     render(<ComeArriva arrivo={null} visibile />)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  describe('sparisce da solo dopo qualche secondo', () => {
+    // Il contenitore del bollino: la sua opacità dice se si vede.
+    const contenitore = () => screen.getByRole('button', { name: /Come arriva il video/ }).parentElement as HTMLElement
+    const aspetta = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
+
+    it('anche coi comandi in vista, e torna quando i comandi ricompaiono', () => {
+      vi.useFakeTimers()
+      const { rerender } = render(<ComeArriva arrivo={CONVERTITO} visibile />)
+      expect(contenitore()).toHaveClass('opacity-100')
+      aspetta(DURATA_BOLLINO_MS + 10)
+      expect(contenitore()).toHaveClass('opacity-0')
+      // I comandi spariscono e tornano (si muove il mouse): il bollino con loro.
+      rerender(<ComeArriva arrivo={CONVERTITO} visibile={false} />)
+      rerender(<ComeArriva arrivo={CONVERTITO} visibile />)
+      expect(contenitore()).toHaveClass('opacity-100')
+      vi.useRealTimers()
+    })
+
+    it('aperto, o col mouse sopra, non scade', () => {
+      vi.useFakeTimers()
+      render(<ComeArriva arrivo={CONVERTITO} visibile />)
+      fireEvent.mouseEnter(contenitore())
+      aspetta(DURATA_BOLLINO_MS * 3)
+      expect(contenitore()).toHaveClass('opacity-100')
+      fireEvent.click(screen.getByRole('button', { name: /Come arriva il video/ }))
+      fireEvent.mouseLeave(contenitore())
+      aspetta(DURATA_BOLLINO_MS * 3)
+      expect(contenitore()).toHaveClass('opacity-100')
+      // Richiuso, i suoi secondi ripartono e poi scade.
+      fireEvent.click(screen.getByRole('button', { name: /Come arriva il video/ }))
+      fireEvent.blur(screen.getByRole('button', { name: /Come arriva il video/ }))
+      aspetta(DURATA_BOLLINO_MS + 10)
+      expect(contenitore()).toHaveClass('opacity-0')
+      vi.useRealTimers()
+    })
   })
 })

@@ -440,7 +440,7 @@ export interface InfoJellyfin {
   // `bitrate` in bit al secondo, quando Jellyfin lo sa.
   // `gamma` è il `VideoRangeType` di Jellyfin (SDR, HDR10, DOVI…).
   // `altezza` serve a dire la misura giusta di un 4:3 (1440×1080 è un 1080p).
-  video: { codec: string; profondita: number | null; bitrate: number | null; larghezza?: number | null; altezza?: number | null; gamma?: string | null } | null
+  video: { codec: string; profondita: number | null; bitrate: number | null; larghezza?: number | null; altezza?: number | null; gamma?: string | null; fotogrammi?: number | null } | null
   audio: TracciaAudioJellyfin[]
   sottotitoli: SottotitoloJellyfin[]
   // Le miniature per la barra del tempo, se Jellyfin le ha preparate.
@@ -465,6 +465,9 @@ interface StreamGrezzo {
   Width?: number
   Height?: number
   VideoRangeType?: string
+  // Fotogrammi al secondo: quello vero e la media (Jellyfin dà l'uno o l'altro).
+  RealFrameRate?: number
+  AverageFrameRate?: number
 }
 
 interface SorgenteGrezza {
@@ -496,7 +499,7 @@ export function infoDaSorgente(s: SorgenteGrezza): InfoJellyfin {
     sorgente: s.Id,
     contenitore: (s.Container ?? '').toLowerCase(),
     video: v
-      ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null, larghezza: v.Width ?? null, altezza: v.Height ?? null, gamma: v.VideoRangeType ?? null }
+      ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null, larghezza: v.Width ?? null, altezza: v.Height ?? null, gamma: v.VideoRangeType ?? null, fotogrammi: v.RealFrameRate ?? v.AverageFrameRate ?? null }
       : null,
     audio,
     // Solo quelli di testo: quelli a immagini (PGS dei Blu-ray) il browser
@@ -691,8 +694,11 @@ export function flussoDiretto(fileId: string, config = leggiJellyfin()): string 
 // sé, e un AVI XviD di Samurai Jack ricompresso in H.264 si vedeva peggio che
 // in VLC, con le linee nere sporche. Il lettore di Jellyfin lo chiede sempre:
 // almeno 4 Mbps (ricomprimere costa sempre qualcosa), una volta e mezza quello
-// del file (l'H.264 vuole più bit dell'HEVC per la stessa immagine), al più
-// 20 Mbps, per non soffocare la rete fuori casa.
+// del file, il doppio da un formato moderno (HEVC, VP9, AV1: l'H.264 vuole
+// quasi il doppio dei bit per la stessa immagine), al più 20 Mbps, per non
+// soffocare la rete fuori casa. In alta definizione il minimo è più alto, e
+// a 60 fotogrammi una volta e mezza ancora: un walkthrough di YouTube in VP9
+// a 1080p60 (4 Mbps) diventava un H.264 da 6, impastato a ogni movimento.
 //
 // Convertendo in 4K (`in4k`, vedi `convertitoIn4k`) i numeri cambiano: quattro
 // volte i pixel, quattro volte il minimo, e un tetto di 40 Mbps. Il tetto non
@@ -705,8 +711,13 @@ const TETTO_4K = 40_000_000
 export function bitrateConversione(info: InfoJellyfin, in4k = false): number {
   const origine = info.video?.bitrate
   if (convertitoIn4k(info, in4k)) return origine ? Math.min(TETTO_4K, Math.max(16_000_000, Math.round(origine * 1.5))) : TETTO_4K
-  if (!origine) return 8_000_000
-  return Math.min(20_000_000, Math.max(4_000_000, Math.round(origine * 1.5)))
+  const v = info.video
+  const alta = (v?.larghezza ?? 0) >= 1700 || (v?.altezza ?? 0) >= 900
+  const fluido = (v?.fotogrammi ?? 0) > 40 ? 1.5 : 1
+  const minimo = (alta ? 8_000_000 : 4_000_000) * fluido
+  if (!origine) return Math.max(8_000_000, minimo)
+  const fattore = ['hevc', 'vp9', 'av1'].includes(v?.codec ?? '') ? 2 : 1.5
+  return Math.min(20_000_000, Math.max(minimo, Math.round(origine * fattore)))
 }
 
 // Il bitrate da chiedere. Jellyfin copia il video solo se il suo bitrate sta

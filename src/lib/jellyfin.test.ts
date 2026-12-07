@@ -420,8 +420,21 @@ describe('bitrateConversione', () => {
     expect(bitrateConversione(conBitrate(878_000))).toBe(4_000_000)
   })
 
-  it('un file ricco tiene il suo bitrate, con un margine: l’H.264 vuole più bit dell’HEVC', () => {
-    expect(bitrateConversione(conBitrate(6_000_000))).toBe(9_000_000)
+  it('un file ricco tiene il suo bitrate, con un margine: il doppio da un formato moderno, una volta e mezza dagli altri', () => {
+    expect(bitrateConversione(conBitrate(6_000_000))).toBe(12_000_000)
+    const xvid = infoDaSorgente({ ...sorgente, MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'mpeg4', BitDepth: 8, BitRate: 4_000_000 }] })
+    expect(bitrateConversione(xvid)).toBe(6_000_000)
+  })
+
+  // Un walkthrough di YouTube in VP9 a 1080p60, da 4 Mbps: convertito a 6 si
+  // impastava a ogni movimento.
+  it('in alta definizione almeno 8 Mbps, e a 60 fotogrammi una volta e mezza', () => {
+    const youtube = (BitRate?: number, RealFrameRate = 60) =>
+      infoDaSorgente({ ...sorgente, MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'vp9', BitDepth: 8, BitRate, Width: 1920, Height: 1080, RealFrameRate }] })
+    expect(bitrateConversione(youtube(4_000_000))).toBe(12_000_000)
+    expect(bitrateConversione(youtube(4_000_000, 30))).toBe(8_000_000)
+    expect(bitrateConversione(youtube(undefined))).toBe(12_000_000)
+    expect(bitrateConversione(youtube(15_000_000))).toBe(20_000_000)
   })
 
   it('con un tetto, per non soffocare la rete fuori casa', () => {
