@@ -188,10 +188,14 @@ Due guardie automatiche, oltre ai test veri e propri:
   tre titoli in «Altro»; una fila mostra le prime 24 e «Vedi tutti» sceglie
   il genere nel filtro, che riporta alla parete (con un genere scelto le
   file non hanno senso). Da «Continua a guardare» un titolo si toglie col ✕ (`togli`,
-  `senzaTolti` in `continuaAGuardare.ts`, `ciak:continua-tolti`: una scelta
-  del dispositivo; vale anche per l'espositore della Cineteca e per i
-  film a metà nel «Riprendi a guardare» della Sala, `filmAMeta`, e
-  riprenderlo lo rimette in fila) e un film si segna visto col ✓
+  `senzaTolti` in `continuaAGuardare.ts`; vale anche per l'espositore della
+  Cineteca e per i film a metà nel «Riprendi a guardare» della Sala,
+  `filmAMeta`, e riprenderlo lo rimette in fila). È una scelta
+  dell'**account** (`useTolti`, `user_continua_tolti`, schema v26): tolto dal
+  PC, sul telefono restava. `ciak:continua-tolti` ne tiene la copia per averla
+  subito e senza rete; all'apertura si mettono insieme le due (`unisciTolti`)
+  e ciò che sapeva solo il dispositivo va all'account (`daMandare`). Chi usa i
+  tolti passa da `useTolti`, mai dal localStorage direttamente e un film si segna visto col ✓
   (`segnaFilmVisto`). La testata
   (`AzioniVideoteca`) ha le viste, «Aggiorna», la «Salute» col numero di ciò
   che si sa senza leggere i file, e le azioni rare nel menu «⋯ Altro»

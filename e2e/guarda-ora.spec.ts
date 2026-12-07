@@ -140,12 +140,13 @@ test('nella Sala un film lasciato a metà sta in «Riprendi a guardare», e il �
   // La Sala proponeva solo le serie del diario: un film fermato a metà nel
   // lettore si ritrovava solo entrando nella videoteca.
   await mockTmdb(page)
-  await mockSupabase(page, {
+  const db = await mockSupabase(page, {
     user_streaming: [
       SONG,
       voce({ drive_file_id: 'loc-kells', tmdb_id: 26963, media_type: 'movie', titolo: 'The Secret of Kells', posizione: 30 }),
     ],
     user_titles: [titolo({ id: 't-1', tmdb_id: 101, media_type: 'movie', title: 'Midsommar' })],
+    user_continua_tolti: [],
   })
 
   await page.goto('/')
@@ -164,4 +165,19 @@ test('nella Sala un film lasciato a metà sta in «Riprendi a guardare», e il �
   await expect(page.getByRole('heading', { name: /Riprendi a guardare/ })).toHaveCount(0)
   // Lo stesso elenco dei tolti della Cineteca e della vetrina della videoteca.
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ciak:continua-tolti') ?? '{}'))).toHaveProperty('loc-song-of-the-sea')
+  // E sta nell'account: gli altri dispositivi lo sanno.
+  await expect.poll(() => (db.tables.user_continua_tolti ?? []).map((r) => (r as { chiave: string }).chiave)).toEqual(['loc-song-of-the-sea'])
+})
+
+test('tolto da «Riprendi a guardare» su un altro dispositivo, qui non c’è', async ({ page }) => {
+  // Il ✕ era una scelta del dispositivo: tolto dal PC, sul telefono restava.
+  await mockTmdb(page)
+  await mockSupabase(page, {
+    user_streaming: [SONG],
+    user_continua_tolti: [{ id: 'ct-1', user_id: E2E_USER.id, chiave: 'loc-song-of-the-sea', quando: '' }],
+    user_titles: [titolo({ id: 't-1', tmdb_id: 101, media_type: 'movie', title: 'Midsommar' })],
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /Da vedere/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Riprendi a guardare/ })).toHaveCount(0)
 })

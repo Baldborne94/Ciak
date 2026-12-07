@@ -17,6 +17,8 @@ const render = (ui: ReactElement) => {
 }
 
 vi.mock('../lib/userTitles', () => ({ listAll: vi.fn(async () => []) }))
+// Senza un utente i tolti restano sul dispositivo (useTolti): qui basta questo.
+vi.mock('../lib/auth', () => ({ useAuth: () => ({ user: null }) }))
 vi.mock('../lib/tmdb', async (originale) => ({
   ...(await originale<typeof import('../lib/tmdb')>()),
   getRetroCustodia: vi.fn(async () => ({ trama: 'I marines tornano su LV-426.', slogan: 'Questa volta è guerra', immagine: '/aliens-sfondo.jpg', durata: 137, trailer: null, logo: null, voto: 7.9 })),
