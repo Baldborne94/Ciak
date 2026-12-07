@@ -192,6 +192,12 @@ fermarsi a caricare; l'N100 del DXP2800 ha la grafica Intel che lo fa da sé
    → Pannello di controllo → Attività deve dire «Transcodifica» con «HW».
    Se il video non parte, prova «VA-API» al posto di QSV.
 
+Con l'accelerazione accesa si può tenere in 4K anche un film che il browser
+non legge (se no Ciak lo chiede a 1080p): in Ciak, Impostazioni → «Converti
+in 4K», su ogni dispositivo che lo vuole. Nel lettore, il bollino in alto a
+sinistra dice come sta arrivando il video («4K HDR · diretto», «convertito a
+1080p») e, toccandolo, il perché.
+
 ## Se qualcosa non va
 
 - **La pagina non si apre**: il progetto `ciak` è avviato? E `tailscale`, con

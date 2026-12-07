@@ -3,12 +3,15 @@ import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { fermaConversione, flussoDiretto, flussoHls, flussoHlsRidotto, riproducibileDirettamente, tracciaPredefinita, type InfoJellyfin } from './jellyfin'
 import { useHls } from './useLettoreCasa'
 import { copiabile, decodificaBrowser, SOLO_H264 } from './codecBrowser'
+import { leggiConversione4k } from './conversione4k'
+import { comeArriva } from './comeArriva'
 
 // Il flusso del server di casa: il file così com'è quando il browser lo legge
 // e si sente la prima lingua; altrimenti convertito da Jellyfin (HLS), con la
 // lingua scelta. Un file diretto che non parte passa alla conversione con
 // `forzaConversione` (vedi `segnala` nel lettore); con la rete che non tiene
 // il passo, a quella ridotta con `riduciQualita` (vedi useConnessioneLenta).
+// `arrivo` dice al lettore cosa ne è uscito (vedi comeArriva.ts).
 export function useFlussoCasa(p: {
   videoRef: RefObject<HTMLVideoElement>
   fileId: string
@@ -26,12 +29,15 @@ export function useFlussoCasa(p: {
   // legge davvero: si torna alla conversione in H.264, una volta.
   const [soloH264, setSoloH264] = useState(false)
   const dec = soloH264 ? SOLO_H264 : decodificaBrowser()
+  // «Converti in 4K» (Impostazioni) si legge aprendo il film: cambiarla a metà
+  // sarebbe un altro flusso, e il film ripartirebbe.
+  const [in4k] = useState(leggiConversione4k)
   const idSessione = useMemo(() => Math.random().toString(36).slice(2), [])
   const audio = casa && info ? info.audio[sceltaAudio] : undefined
   const diretto = !!info && !hlsForzato && !ridotta && riproducibileDirettamente(info) && (!audio || audio === tracciaPredefinita(info))
   // Una sessione per lingua e per qualità: Jellyfin ne converte una sola per sessione.
   const sessione = `ciak-${idSessione}-${audio?.indice ?? 'p'}${ridotta ? '-r' : ''}${soloH264 ? '-h' : ''}`
-  const hls = !casa || !info || diretto ? null : ridotta ? flussoHlsRidotto(fileId, info, audio?.indice ?? null, sessione) : flussoHls(fileId, info, audio?.indice ?? null, sessione, undefined, dec)
+  const hls = !casa || !info || diretto ? null : ridotta ? flussoHlsRidotto(fileId, info, audio?.indice ?? null, sessione) : flussoHls(fileId, info, audio?.indice ?? null, sessione, undefined, dec, in4k)
   const copiaRischiosa = !!hls && !ridotta && !soloH264 && info?.video?.codec !== 'h264' && copiabile(info?.video ?? null, dec)
   // Letto dagli avvisi, che possono essere stati creati a un disegno di prima.
   const direttoRef = useRef(diretto)
@@ -54,6 +60,7 @@ export function useFlussoCasa(p: {
     src: casa && diretto ? flussoDiretto(fileId) : undefined,
     forzaConversione: () => setHlsForzato(true),
     ridotta,
+    arrivo: casa && info ? comeArriva(info, decodificaBrowser(), { diretto, ridotta, soloH264, in4k }) : null,
     riduciQualita: () => {
       primaDiCambiare?.()
       setRidotta(true)

@@ -8,6 +8,7 @@ import SottotitoliVideo from '../components/SottotitoliVideo'
 import BarraLettore from '../components/BarraLettore'
 import IndicatoreCaricamento from '../components/IndicatoreCaricamento'
 import AvvisoRipresa from '../components/AvvisoRipresa'
+import ComeArriva from '../components/ComeArriva'
 import SigleSerie from '../components/SigleSerie'
 import ComandiSigla from '../components/ComandiSigla'
 import PulsantiEpisodi from '../components/PulsantiEpisodi'
@@ -188,7 +189,8 @@ function LettoreStreaming() {
   const riquadroVideo = useRef<HTMLDivElement>(null)
   const [menuSottotitoliAperto, setMenuSottotitoliAperto] = useState(false)
   const [menuAudioAperto, setMenuAudioAperto] = useState(false)
-  const comandiVisibili = useComandiVisibili(riquadroVideo, videoRef, menuSottotitoliAperto || menuAudioAperto)
+  const [percheAperto, setPercheAperto] = useState(false)
+  const comandiVisibili = useComandiVisibili(riquadroVideo, videoRef, menuSottotitoliAperto || menuAudioAperto || percheAperto)
 
   // Dal server di casa un'altra lingua è un altro flusso, e il <video> si
   // rifà: riparte da dove si era.
@@ -446,10 +448,11 @@ function LettoreStreaming() {
           }}
           onSalta={salta} videoRef={videoRef}
         />
-        <AvvisoRipresa
-          da={archivio.ripresoDa}
-          onRicomincia={ricomincia}
-        />
+        {/* In alto a sinistra: come arriva il video (coi comandi), e sotto da dove si riprende. */}
+        <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-2">
+          <ComeArriva arrivo={flusso.arrivo} visibile={comandiVisibili} onAperto={setPercheAperto} />
+          <AvvisoRipresa da={archivio.ripresoDa} onRicomincia={ricomincia} />
+        </div>
         <BarraLettore
           videoRef={videoRef}
           visibile={comandiVisibili}

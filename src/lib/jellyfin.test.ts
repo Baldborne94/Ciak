@@ -361,6 +361,36 @@ describe('parametriVideo', () => {
     expect(parametriVideo(conVideo({ Codec: 'hevc', BitDepth: 10, Width: 3840 }), hevc).MaxWidth).toBeUndefined()
   })
 
+  // Il NAS con l'accelerazione hardware (QuickSync) regge anche il 4K: la
+  // scelta è del dispositivo, e arriva qui come parametro.
+  it('con «Converti in 4K» un 4K da convertire resta 4K, con un bitrate da 4K', () => {
+    const uhd = conVideo({ Codec: 'hevc', BitDepth: 10, BitRate: 18_000_000, Width: 3840, Height: 2160 })
+    const p = parametriVideo(uhd, soloH264, true)
+    expect(p.VideoCodec).toBe('h264')
+    // Il tetto è il 4K, scritto: senza una misura chiesta Jellyfin la sceglie dal bitrate.
+    expect(p.MaxWidth).toBe('3840')
+    expect(p.MaxHeight).toBe('2160')
+    expect(Number(p.VideoBitrate)).toBe(27_000_000)
+    // Spenta (di partenza), tutto come prima.
+    expect(parametriVideo(uhd, soloH264)).toEqual(parametriVideo(uhd, soloH264, false))
+    expect(parametriVideo(uhd, soloH264).MaxWidth).toBe('1920')
+    expect(Number(parametriVideo(uhd, soloH264).VideoBitrate)).toBe(20_000_000)
+  })
+
+  it('«Converti in 4K» non tocca ciò che si copia né ciò che è già entro il Full HD', () => {
+    const uhd = conVideo({ Codec: 'hevc', BitDepth: 10, BitRate: 18_000_000, Width: 3840 })
+    expect(parametriVideo(uhd, hevc, true)).toEqual(parametriVideo(uhd, hevc))
+    const fullHd = conVideo({ Codec: 'mpeg2video', BitDepth: 8, BitRate: 30_000_000, Width: 1920 })
+    expect(parametriVideo(fullHd, soloH264, true)).toEqual(parametriVideo(fullHd, soloH264))
+    expect(parametriVideo(fullHd, soloH264, true).MaxWidth).toBeUndefined()
+  })
+
+  it('un file più largo del 4K, convertito in 4K, scende a 4K', () => {
+    const p = parametriVideo(conVideo({ Codec: 'hevc', BitDepth: 10, Width: 7680 }), soloH264, true)
+    expect(p.MaxWidth).toBe('3840')
+    expect(p.MaxHeight).toBe('2160')
+  })
+
   it('un Blu-ray H.264 da 30 Mbps chiede il suo bitrate: col tetto di 20 Jellyfin lo riconvertiva da capo', () => {
     expect(Number(parametriVideo(conVideo({ Codec: 'h264', BitDepth: 8, BitRate: 30_000_000 }), soloH264).VideoBitrate)).toBe(30_000_000)
     // Da convertire, il tetto resta.
@@ -372,6 +402,14 @@ describe('parametriVideo', () => {
     const url = new URL(flussoHls(`jf-${ID}`, conVideo({ Codec: 'hevc', BitDepth: 8 }), null, 's', config, hevc))
     expect(url.searchParams.get('VideoCodec')).toBe('h264,hevc')
     expect(new URL(flussoHls(`jf-${ID}`, conVideo({ Codec: 'hevc', BitDepth: 8 }), null, 's', config)).searchParams.get('VideoCodec')).toBe('h264')
+  })
+
+  it('e «Converti in 4K»; la qualità ridotta no, resta a 720p', () => {
+    const config = { url: 'https://casa.ts.net', token: 't', userId: 'u', utente: 'ale' }
+    const uhd = conVideo({ Codec: 'hevc', BitDepth: 10, BitRate: 18_000_000, Width: 3840 })
+    expect(new URL(flussoHls(`jf-${ID}`, uhd, null, 's', config, soloH264, true)).searchParams.get('MaxWidth')).toBe('3840')
+    expect(new URL(flussoHls(`jf-${ID}`, uhd, null, 's', config, soloH264)).searchParams.get('MaxWidth')).toBe('1920')
+    expect(new URL(flussoHlsRidotto(`jf-${ID}`, uhd, null, 's', config)).searchParams.get('MaxWidth')).toBe('1280')
   })
 })
 
@@ -392,6 +430,29 @@ describe('bitrateConversione', () => {
 
   it('senza bitrate noto, una qualità alta di partenza', () => {
     expect(bitrateConversione(conBitrate(undefined))).toBe(8_000_000)
+  })
+
+  describe('convertendo in 4K', () => {
+    const uhd = (b?: number, larghezza = 3840) => infoDaSorgente({ ...sorgente, MediaStreams: [{ Index: 0, Type: 'Video', Codec: 'hevc', BitDepth: 10, BitRate: b, Width: larghezza }] })
+
+    it('quattro volte i pixel, quattro volte il minimo', () => {
+      expect(bitrateConversione(uhd(6_000_000), true)).toBe(16_000_000)
+      expect(bitrateConversione(uhd(18_000_000), true)).toBe(27_000_000)
+    })
+
+    // Sotto i 28 Mbps «da 30 fotogrammi» Jellyfin rimpicciolisce da sé un 4K
+    // a 1440p: il tetto (e ciò che si chiede senza bitrate noto) sta sopra
+    // anche a 60 fotogrammi al secondo.
+    it('al più 40 Mbps, e 40 senza bitrate noto: sotto, Jellyfin rimpicciolisce da sé', () => {
+      expect(bitrateConversione(uhd(70_000_000), true)).toBe(40_000_000)
+      expect(bitrateConversione(uhd(undefined), true)).toBe(40_000_000)
+      expect(40_000_000 / Math.sqrt(60 / 30)).toBeGreaterThan(28_000_000)
+    })
+
+    it('entro il Full HD la scelta non cambia niente', () => {
+      expect(bitrateConversione(uhd(60_000_000, 1920), true)).toBe(20_000_000)
+      expect(bitrateConversione(uhd(undefined, 1920), true)).toBe(8_000_000)
+    })
   })
 })
 

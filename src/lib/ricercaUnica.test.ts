@@ -96,6 +96,7 @@ describe('nellePagine', () => {
     expect(titoli('doppioni')).toEqual(['Salute della videoteca'])
     expect(titoli('oscar')).toEqual(['Premi'])
     expect(titoli('jellyfin')).toEqual(['Impostazioni'])
+    expect(titoli('4k')).toEqual(['Impostazioni'])
   })
 
   it('il nome conta più delle parole, e non si trovano pagine dentro altre parole', () => {
