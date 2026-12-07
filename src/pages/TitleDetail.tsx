@@ -1,5 +1,5 @@
 import { POCHI_VOTI } from '../lib/votiFreschi'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRicordaAperto } from '../lib/useRicordaAperto'
 import { Link, useParams } from 'react-router-dom'
 import { ErrorState, Loader } from '../components/States'
@@ -19,6 +19,9 @@ import RecensioniUtenti from '../components/RecensioniUtenti'
 import ListeUtenti from '../components/ListeUtenti'
 import PremiVinti from '../components/PremiVinti'
 import TrailerTitolo from '../components/TrailerTitolo'
+import { useTrailerScelto } from '../lib/useTrailerScelto'
+import { usePersistedState } from '../lib/usePersistedState'
+import { CHIAVE_TRAILER_SOTTOFONDO, sottofondoConsentito } from '../lib/trailerSottofondo'
 import IndiceScheda from '../components/IndiceScheda'
 import {
   backdropUrl,
@@ -61,10 +64,27 @@ export default function TitleDetail() {
   // Sort for the "Se ti è piaciuto, guarda anche" list.
   const [recSort, setRecSort] = useState<'default' | 'date_desc' | 'date_asc' | 'rating_desc'>('default')
 
+  // Il trailer: quello scelto a mano vince su quello di TMDB, anche in
+  // testata. `acceso` è la scelta di farlo partire da solo (vale per ogni
+  // scheda); `cinema` è la testata che diventa lo schermo per guardarlo;
+  // `nonVa` se YouTube non lo lascia incorporare, e allora torna il riquadro
+  // della sezione.
+  const scelta = useTrailerScelto(id ? Number(id) : null, mediaType ?? null)
+  const [sottofondoAcceso, setSottofondoAcceso] = usePersistedState<boolean>(CHIAVE_TRAILER_SOTTOFONDO, true)
+  const [cinema, setCinema] = useState(false)
+  const [trailerNonVa, setTrailerNonVa] = useState(false)
+  const nonVa = useCallback(() => setTrailerNonVa(true), [])
+  const guardaTrailer = useCallback(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setCinema(true)
+  }, [])
+
   // Reset per-title UI state when navigating to a different title (il
   // trailer riparte da sé: TrailerTitolo ha per chiave il titolo).
   useEffect(() => {
     setRecSort('default')
+    setCinema(false)
+    setTrailerNonVa(false)
   }, [mediaType, id])
 
   // Recommendations sorted by the chosen order ('default' keeps our relevance rank).
@@ -107,6 +127,9 @@ export default function TitleDetail() {
   const poster = posterUrl(detail.posterPath, 'w500')
   const year = detail.releaseDate ? detail.releaseDate.slice(0, 4) : '—'
   const originale = titoloOriginale(detail)
+  const chiaveTrailer = scelta.scelto ?? detail.trailerKey
+  // In testata il trailer c'è: sotto non si ripete.
+  const trailerInTestata = !!chiaveTrailer && !trailerNonVa && sottofondoConsentito()
 
   return (
     <div className="space-y-10">
@@ -121,15 +144,30 @@ export default function TitleDetail() {
               </div>
             )}
             {/* Il trailer parte da solo dietro la testata, muto; la chiave lo fa ripartire a ogni titolo. */}
-            <TrailerSottofondo key={`${detail.mediaType}-${detail.id}`} chiave={detail.trailerKey} titolo={displayTitle(detail)} />
-            {/* I veli stanno sopra scena e trailer: a sinistra e in basso, dove c'è il testo. */}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-r from-theatre-950 via-theatre-950/75 to-transparent" />
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-t from-theatre-950 via-theatre-950/50 to-transparent" />
+            <TrailerSottofondo
+              key={`${detail.mediaType}-${detail.id}`}
+              chiave={chiaveTrailer}
+              titolo={displayTitle(detail)}
+              acceso={sottofondoAcceso}
+              onAcceso={setSottofondoAcceso}
+              cinema={cinema}
+              onCinema={setCinema}
+              onNonVa={nonVa}
+            />
+            {/* I veli stanno sopra scena e trailer: a sinistra e in basso, dove c'è il testo. Al cinema si alzano. */}
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-r from-theatre-950 via-theatre-950/75 to-transparent transition-opacity duration-700 ${cinema ? 'opacity-0' : ''}`} />
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-t from-theatre-950 via-theatre-950/50 to-transparent transition-opacity duration-700 ${cinema ? 'opacity-0' : ''}`} />
           </>
         }
       >
 
-        <div className="relative flex flex-col gap-6 p-6 sm:min-h-[30rem] sm:flex-row sm:items-end sm:p-8">
+        {/* Al cinema il testo si fa da parte (e non si raggiunge): resta il trailer. */}
+        <div
+          aria-hidden={cinema || undefined}
+          // Al cinema la testata cresce fino alla forma del video (16:9, al più l'80% dello schermo), che non resti un francobollo fra le bande nere.
+          className={`relative flex flex-col gap-6 p-6 transition-[opacity,min-height] duration-500 sm:flex-row sm:items-end sm:p-8 ${cinema ? 'pointer-events-none opacity-0 sm:min-h-[min(calc((100vw-5rem)*0.5625),80vh)]' : 'sm:min-h-[30rem]'}`}
+          {...(cinema ? { inert: '' } : {})}
+        >
           <div className="w-40 flex-shrink-0 sm:w-52">
             {poster ? (
               <img
@@ -302,7 +340,14 @@ export default function TitleDetail() {
       {/* Trailer — quello scelto da te vince su quello di TMDB. La sezione
           compare anche se TMDB non ne ha nessuno: così puoi metterlo tu. */}
       {(detail.trailerKey || user) && (
-        <TrailerTitolo key={`${detail.mediaType}-${detail.id}`} tmdbId={detail.id} mediaType={detail.mediaType} titolo={detail.title} trailerTmdb={detail.trailerKey} />
+        <TrailerTitolo
+          key={`${detail.mediaType}-${detail.id}`}
+          titolo={detail.title}
+          trailerTmdb={detail.trailerKey}
+          scelta={scelta}
+          inTestata={trailerInTestata}
+          onGuarda={guardaTrailer}
+        />
       )}
 
       {/* Cast */}

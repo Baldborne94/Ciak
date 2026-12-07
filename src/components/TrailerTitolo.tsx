@@ -1,48 +1,42 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { useToast } from '../lib/toastCtx'
-import { logFailure } from '../lib/logFailure'
 import { parseYoutubeKey } from '../lib/youtubeKey'
-import { clearCustomTrailer, getCustomTrailer, setCustomTrailer as setCustomTrailerDb } from '../lib/customTrailers'
-import type { TmdbType } from '../lib/types'
+import type { TrailerScelto } from '../lib/useTrailerScelto'
 
 // Il trailer della scheda di un titolo. Quello scelto da te vince su quello di
 // TMDB, che a volte è sbagliato (i video del catalogo sono contributi aperti)
 // o manca del tutto. Chi lo monta gli dà per chiave il titolo: passando a
 // un'altra scheda riparte chiuso, senza il riquadro di quella di prima.
 //
+// Quando il trailer va già in cima alla scheda (`inTestata`: il trailer in
+// sottofondo), qui non si ripete: un secondo riquadro con lo stesso video era
+// un doppione. Restano «▶ Guarda il trailer», che lo mostra lassù pieno e con
+// l'audio, e il modo di cambiarlo. Dove in cima non va (telefono, meno
+// animazioni, il video non si lascia incorporare) c'è il riquadro di sempre.
+//
 // Largo al più quanto una colonna di testo: a tutta pagina, al computer, era
 // alto quasi uno schermo e spingeva cast ed episodi molto in basso.
 export default function TrailerTitolo({
-  tmdbId,
-  mediaType,
   titolo,
   trailerTmdb,
+  scelta,
+  inTestata = false,
+  onGuarda,
 }: {
-  tmdbId: number
-  mediaType: TmdbType
   titolo: string
   trailerTmdb: string | null
+  scelta: TrailerScelto
+  inTestata?: boolean
+  onGuarda?: () => void
 }) {
   const { user } = useAuth()
   const { showToast } = useToast()
   const [showTrailer, setShowTrailer] = useState(false)
-  // Trailer scelto dall'utente: vince su quello di TMDB, che a volte è sbagliato
-  // (i video del catalogo sono contributi aperti) o manca del tutto.
-  const [customTrailer, setCustomTrailer] = useState<string | null>(null)
+  const customTrailer = scelta.scelto
   const [editingTrailer, setEditingTrailer] = useState(false)
   const [trailerInput, setTrailerInput] = useState('')
   const [savingTrailer, setSavingTrailer] = useState(false)
-
-  // Il trailer scelto dall'utente per questo titolo, se ce n'è uno.
-  useEffect(() => {
-    if (!user) return
-    let annullata = false
-    getCustomTrailer(user.id, tmdbId, mediaType)
-      .then((k) => { if (!annullata) setCustomTrailer(k) })
-      .catch(logFailure('trailer personalizzato non caricato'))
-    return () => { annullata = true }
-  }, [user, tmdbId, mediaType])
 
   async function salvaTrailer() {
     if (!user) return
@@ -53,8 +47,7 @@ export default function TrailerTitolo({
     }
     setSavingTrailer(true)
     try {
-      await setCustomTrailerDb(user.id, tmdbId, mediaType, key)
-      setCustomTrailer(key)
+      await scelta.salva(key)
       setEditingTrailer(false)
       setTrailerInput('')
       setShowTrailer(false)
@@ -69,8 +62,7 @@ export default function TrailerTitolo({
   async function ripristinaTrailer() {
     if (!user) return
     try {
-      await clearCustomTrailer(user.id, tmdbId, mediaType)
-      setCustomTrailer(null)
+      await scelta.ripristina()
       setShowTrailer(false)
     } catch (e) {
       showToast(`Non sono riuscito a ripristinarlo: ${(e as Error).message}`, 'error')
@@ -145,7 +137,14 @@ export default function TrailerTitolo({
           </p>
         </div>
       )}
-      {!trailerKey ? (
+      {trailerKey && inTestata ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={onGuarda} className="btn-primary">
+            ▶ Guarda il trailer
+          </button>
+          <p className="text-sm text-zinc-500">Va anche in cima alla scheda, senza audio.</p>
+        </div>
+      ) : !trailerKey ? (
         <p className="text-sm text-zinc-500">
           Nessun trailer disponibile per questo titolo. Se lo trovi su YouTube, puoi
           aggiungerlo qui sopra.

@@ -739,9 +739,19 @@ Due guardie automatiche, oltre ai test veri e propri:
   il video suona (`statoDaMessaggio`: ci si mette in ascolto con `ASCOLTO`,
   e conta solo un messaggio che viene da quel riquadro): un video tolto o non
   incorporabile lascerebbe un cartello d'errore dietro il titolo. A trailer
-  finito torna la scena; fuori dallo schermo va in pausa. Due pulsanti tondi
-  nell'angolo: l'audio, e fermarlo (`ciak:trailer-sottofondo`, una scelta del
-  dispositivo: fermato, non riparte nelle altre schede). Non parte con meno
+  finito torna la scena; fuori dallo schermo va in pausa. Pulsanti tondi
+  nell'angolo: guardarlo, l'audio, e fermarlo (`ciak:trailer-sottofondo`, una
+  scelta del dispositivo: fermato, non riparte nelle altre schede). Il
+  trailer è quello scelto a mano se c'è (`useTrailerScelto`, lo stesso della
+  sezione). **Guardarlo** («⛶» o «▶ Guarda il trailer» della sezione) è la
+  testata che diventa lo schermo (`cinema` in `TitleDetail`): il video intero
+  e pieno, da capo e con l'audio, la testata che cresce fino al 16:9, il
+  testo nascosto e irraggiungibile (`inert`); Esc, «✕» o la fine tornano
+  indietro. Dove il trailer va in testata la sezione «Trailer» non ripete il
+  riquadro (era un doppione dello stesso video): restano «▶ Guarda il
+  trailer» e il modo di cambiarlo; dove non va (telefono, meno animazioni,
+  un video che YouTube non lascia incorporare, `onNonVa`) c'è il riquadro di
+  sempre. Non parte con meno
   animazioni, senza rete, risparmiando dati o sotto i 768 pixel
   (`puoPartire`). Negli E2E `mockTmdb` intercetta anche quel YouTube, con un
   lettore finto che risponde come il vero. Sotto la testata «Vai a»

@@ -99,7 +99,7 @@ export async function mockTmdb(page: Page, over: TmdbOverrides = {}): Promise<Tm
         addEventListener('message', (e) => {
           let m; try { m = JSON.parse(e.data) } catch { return }
           if (m.event === 'listening') parent.postMessage(JSON.stringify({ event: 'onStateChange', info: 1 }), '*')
-          if (m.event === 'command') { document.title = m.func; if (m.func === 'pauseVideo') parent.postMessage(JSON.stringify({ event: 'onStateChange', info: 2 }), '*') }
+          if (m.event === 'command') { document.title = (document.title ? document.title + ',' : '') + m.func; if (m.func === 'pauseVideo') parent.postMessage(JSON.stringify({ event: 'onStateChange', info: 2 }), '*') }
         })
       </script>`,
     })
