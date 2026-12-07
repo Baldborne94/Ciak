@@ -26,6 +26,8 @@ export const TABELLE_ESPORTATE = [
   'user_streaming',
   // Il sottogenere scelto a mano per un titolo: catalogazione dell'utente.
   'user_sottogeneri',
+  // Ciò che si è tolto da «Continua a guardare»: una scelta dell'utente.
+  'user_continua_tolti',
 ] as const
 
 // Volutamente fuori: `user_song_cache` e `ai_usage` sono cache e contatori

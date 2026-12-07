@@ -7,8 +7,8 @@ import { etichettaNovita, primiPiani } from '../lib/vetrina'
 import { arredoPer } from '../lib/negozioArredo'
 import { chiaviViste, consiglia, pesiGeneri } from '../lib/commesso'
 import FilaScorrevole from './FilaScorrevole'
-import { usePersistedState } from '../lib/usePersistedState'
-import { CHIAVE_TOLTI, senzaTolti, togli, type Tolti } from '../lib/continuaAGuardare'
+import { senzaTolti } from '../lib/continuaAGuardare'
+import { useTolti } from '../lib/useTolti'
 import { listAll } from '../lib/userTitles'
 import { logFailure } from '../lib/logFailure'
 import type { VoceGriglia } from '../lib/grigliaVideoteca'
@@ -43,7 +43,7 @@ export default function VetrinaVideoteca({
   // Un film (o il disco a metà di un cofanetto) lasciato lì, ma finito altrove.
   onSegnaVisto?: (c: Custodia) => void
 }) {
-  const [tolti, setTolti] = usePersistedState<Tolti>(CHIAVE_TOLTI, {})
+  const [tolti, toglie] = useTolti()
   const visibili = useMemo(() => senzaTolti(custodie, tolti), [custodie, tolti])
   // I gusti stanno nell'archivio: preferiti e voti.
   const [titoli, setTitoli] = useState<UserTitle[]>([])
@@ -80,7 +80,7 @@ export default function VetrinaVideoteca({
 
   return (
     <div className="mb-8 space-y-7">
-      <CaroselloVetrina voci={piani} nomiGeneri={nomiGeneri} onGuarda={onGuarda} onTogli={(c) => setTolti((t) => togli(t, c))} />
+      <CaroselloVetrina voci={piani} nomiGeneri={nomiGeneri} onGuarda={onGuarda} onTogli={toglie} />
       {file.map((f) => (
         <section key={f.titolo} aria-label={f.titolo}>
           <h2 className="mb-2 font-display text-xl tracking-wide text-zinc-100">{f.titolo}</h2>
@@ -96,7 +96,7 @@ export default function VetrinaVideoteca({
                 <li key={c.id} className="group/carta relative w-60 shrink-0 snap-start sm:w-72">
                   <SchedaScena voce={vocePer(c)} scena={chiave ? scene.get(chiave) : undefined} etichetta={arrivi.has(c.id) ? etichettaNovita(c, adesso) : null} onApri={onGuarda} />
                   {f.titolo === 'Continua a guardare' && (
-                    <AzioniInCorso custodia={c} onTogli={() => setTolti((t) => togli(t, c))} onSegnaVisto={onSegnaVisto && c.tipo !== 'serie' ? () => onSegnaVisto(c) : undefined} />
+                    <AzioniInCorso custodia={c} onTogli={() => toglie(c)} onSegnaVisto={onSegnaVisto && c.tipo !== 'serie' ? () => onSegnaVisto(c) : undefined} />
                   )}
                 </li>
               )
