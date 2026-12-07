@@ -149,7 +149,7 @@ Due guardie automatiche, oltre ai test veri e propri:
   contano i titoli, non i file (`titoliPerScheda`): una serie è una, un film
   in più file anche; i file stanno nel suggerimento.
 - L'**elenco della videoteca** (`StreamingPage`) di partenza è una parete di
-  locandine (`GrigliaVideoteca`, «▦ Locandine | ≡ Righe», ricordata): le
+  locandine (`GrigliaVideoteca`, «▦ Locandine | ▤ Generi | ≡ Righe», ricordata): le
   locandine sono le custodie della Cineteca (`custodieDaVideoteca`,
   `vocePerGriglia` per barra, nota e qualità), un film parte, una serie
   riconosciuta apre la sua scheda alla stagione e all'episodio da cui
@@ -157,12 +157,37 @@ Due guardie automatiche, oltre ai test veri e propri:
   `fileDellEpisodio` in `SeasonsSection`; la finestra era un elenco di nomi
   di file), e una saga o una serie non riconosciuta si apre nella sua
   finestra. Sopra, sulla parete intera (non
-  cercando o filtrando), la **vetrina** (`VetrinaVideoteca`): in primo piano
-  ciò che stavi guardando col suo fotogramma (`useRetroCustodia`), e le file
-  «Continua a guardare», «Aggiunti di recente» (gli espositori di
-  `arredoPer`) e «Il commesso consiglia» (`consiglia`). Le file scorrono
+  cercando o filtrando), la **vetrina** (`VetrinaVideoteca`), come la prima
+  pagina di una piattaforma: un **carosello** (`CaroselloVetrina`,
+  `primiPiani` in `vetrina.ts`: fino a cinque titoli, per primo ciò che stavi
+  guardando, poi a turno un arrivo e un consiglio) con la scena, il logo, voto
+  e durata, la trama, «▶» e «ⓘ Dettagli»; gira da solo ogni `PAUSA_MS`, si
+  ferma sotto il mouse o col fuoco dentro, e con meno animazioni non gira
+  (si usano i pallini). Lo sfondo c'è per ogni titolo, il contenuto solo per
+  quello mostrato: i pulsanti di un titolo nascosto non si devono trovare.
+  Sotto, le file «Continua a guardare», «Aggiunti di recente» (gli espositori
+  di `arredoPer`) e «Il commesso consiglia» (`consiglia`), con **schede
+  orizzontali** (`SchedaScena`): la scena del film col logo sopra, «Nuovo» o
+  «Episodio nuovo» (`etichettaNovita`, due settimane, solo fra gli arrivi) e
+  la riga «★ 8,2 · 1986 · Film» (`rigaScena`). Le file hanno tutti i loro
+  titoli, anche quelli del carosello. Scena, logo e voto di una scheda vengono
+  dal catalogo con una richiesta a titolo (`getRetroCustodia`, che chiede
+  anche le immagini): si ricordano sul dispositivo (`sceneTitoli.ts`,
+  `useSceneTitoli`, `ciak:scene-titoli:v1`, ricostruibile, un mese), se no
+  ogni apertura ne farebbe una trentina; finché la scena non c'è, la scheda
+  mostra la locandina sulla sua immagine sfocata, mai una sagoma. Il **logo**
+  di un titolo (`scegliLogo`: l'italiano, poi l'inglese, poi senza lingua, mai
+  uno stemma quasi quadrato; `LogoTitolo`) sostituisce il titolo scritto nel
+  carosello, sulle schede e nella testata della scheda: è un'immagine che si
+  chiama come il titolo (`alt`), quindi lettori di schermo e test lo trovano
+  per nome, e se non c'è o non arriva resta il titolo scritto. Le file scorrono
   con le frecce ai lati, senza barra (`FilaScorrevole`; senza mouse col
-  dito). Da «Continua a guardare» un titolo si toglie col ✕ (`togli`,
+  dito). La terza forma dell'elenco, «▤ Generi» (`FilePerGenere`,
+  `filePerGenere`), è la videoteca a file per genere: una fila per genere
+  dalla più piena, un titolo in ognuno dei suoi generi, i generi con meno di
+  tre titoli in «Altro»; una fila mostra le prime 24 e «Vedi tutti» sceglie
+  il genere nel filtro, che riporta alla parete (con un genere scelto le
+  file non hanno senso). Da «Continua a guardare» un titolo si toglie col ✕ (`togli`,
   `senzaTolti` in `continuaAGuardare.ts`, `ciak:continua-tolti`: una scelta
   del dispositivo; vale anche per l'espositore della Cineteca e per i
   film a metà nel «Riprendi a guardare» della Sala, `filmAMeta`, e
@@ -469,7 +494,22 @@ Due guardie automatiche, oltre ai test veri e propri:
   Guida è il ❓ accanto alle Impostazioni. Il menu del telefono ha gli stessi
   gruppi. Col mouse la tendina si apre passandoci sopra, e il clic che segue
   non deve richiuderla (`puntatore`). Una pagina di servizio nuova della
-  videoteca va in `strumenti` di `Navbar.tsx`.
+  videoteca va in `strumenti` di `Navbar.tsx`. Sul computer (da xl) le voci
+  stanno in una **capsula** centrata (`CAPSULA_BARRA`, `classeVoceBarra`,
+  `classeIconaBarra` in `voceBarra.ts`: le usano sia `Navbar` sia
+  `MenuATendina`, e una voce nuova prende lo stile da lì): bordo sottile,
+  fondo scuro sfocato, e la pagina aperta è una pillola piena del colore del
+  proiettore col testo scuro (come `btn-primary`: cambia col tema e resta
+  leggibile). La barra è una griglia a tre colonne (`1fr auto 1fr`): marchio,
+  capsula, e a destra una capsula più piccola con le icone tonde; così la
+  capsula sta al centro dello schermo, e a 1280 pixel le colonne ai lati si
+  allargano quanto serve invece di mandarla a capo. Di un'icona (un'emoji non
+  prende il colore del testo) la pagina aperta si dice con un anello. La
+  tendina si stacca dalla capsula con un padding dell'involucro, non con un
+  margine: sopra un margine il mouse sarebbe «fuori» e si chiuderebbe mentre
+  la si raggiunge. Tutte le classi nuove sono `xl:`: sotto, il menu compatto,
+  la barra in basso e la barra del profilo bambini (che sul telefono è
+  l'unico menu) restano come sono.
 - **Tolto, per alleggerire** (non rimetterlo per inerzia): la pagina AI
   (Stasera, Canzone, Foto: `/ai`, `api/tonight`, `api/song-films`,
   `api/identify`), «Scegli per me» e il riquadro «Stasera» nella Sala, le
@@ -595,6 +635,33 @@ Due guardie automatiche, oltre ai test veri e propri:
     copia non la legge, `useFlussoCasa` torna all'H.264 una volta. La scorta
     di hls.js è di due minuti (150 MB): il tetto di 60 MB a 20 Mbps erano 24
     secondi;
+  - il **bollino di come arriva il video** (`ComeArriva`, `comeArriva.ts`,
+    `useFlussoCasa().arrivo`), solo dal server di casa: in alto a sinistra,
+    coi comandi, «4K HDR · diretto» quando il file arriva com'è o copiato,
+    «convertito a 1080p» quando Jellyfin converte, col perché nel
+    suggerimento, nella descrizione per i lettori di schermo e, toccandolo,
+    sotto (sul tablet un suggerimento non compare): questo browser non legge
+    l'HEVC, Dolby Vision senza strato HDR10, H.264 a 10 bit, il ripiego a
+    solo H.264, la connessione lenta. Non si nomina mai il browser: non si
+    sa quale sia. La decisione si rilegge con le regole di `parametriVideo`
+    (`copiabile`): chi cambia quelle cambia anche `comeArriva`, o il bollino
+    mente. La misura viene dalle dimensioni vere (`misuraDi`, anche
+    l'altezza: un 4:3 è 1440×1080), non dal nome del file. Dice ciò che
+    Ciak ha chiesto, non ciò che Jellyfin ha fatto. L'avviso «Ripreso da…»
+    sta sotto il bollino, nello stesso angolo, che lascia passare i tocchi
+    (`pointer-events-none`, e chi ci sta dentro se li riprende);
+  - **«Converti in 4K»** (Impostazioni → `Conversione4kImpostazioni`,
+    `conversione4k.ts`, `ciak:conversione-4k`: una scelta del dispositivo,
+    spenta di partenza, non una copia ricostruibile): con l'accelerazione
+    hardware di Jellyfin (QuickSync) un video sopra il Full HD che va
+    convertito resta alla sua misura, al più 3840×2160, invece di scendere
+    a 1080p. `parametriVideo` la riceve come parametro (`in4k`: la legge
+    `useFlussoCasa`, una volta, aprendo il film) e vale solo convertendo:
+    ciò che si copia e la qualità ridotta restano com'erano. Il bitrate è
+    da 4K (`bitrateConversione`: almeno 16, al più 40 Mbps) e la misura si
+    scrive sempre (`MaxWidth`): quando il bitrate chiesto è sotto quello del
+    file Jellyfin sceglie la misura da sé, e sotto i 28 Mbps un 4K lo
+    rimpicciolisce a 1440p;
   - hls.js si carica solo quando Jellyfin converte, e nella versione
     **light** (`hls.js/light`, i tipi in `src/hls-light.d.ts`): Jellyfin
     manda una lingua per flusso e niente sottotitoli dentro, che è ciò che la
@@ -645,10 +712,39 @@ Due guardie automatiche, oltre ai test veri e propri:
 - La **scheda di un titolo** ha la **modalità senza spoiler** (`senzaSpoiler.ts`,
   `EpisodioRiga`, «🙈 Senza spoiler», ricordata in `ciak:senza-spoiler`,
   accesa di partenza): degli episodi non visti niente trama e fotogramma
-  sfocato, finché non li si scopre uno per uno. La testata prende i colori
+  sfocato, finché non li si scopre uno per uno. Gli **episodi** sono come
+  sulle piattaforme (`SeasonsSection`, `EpisodioRiga`): la stagione si sceglie
+  da una tendina («Stagione», accanto al titolo «Episodi»; con una stagione
+  sola non c'è: un pulsante per stagione, con South Park, erano ventisette),
+  e ogni riga ha il fotogramma grande, il titolo, «E1 · 63 min», la data e la
+  trama su tre righe; sul telefono la trama passa sotto il fotogramma. Il «▶»
+  degli episodi della videoteca sta sul fotogramma, che è tutto cliccabile.
+  L'episodio da cui riprendere porta l'etichetta **«Prossimo»**
+  (`episodioDaRiprendere` in `prossimoEpisodio.ts`: il primo non visto dopo
+  l'ultimo visto, anche nella stagione dopo, e niente su una serie mai
+  cominciata); «l'ultimo visto» lì è il più avanti nella serie, non il più
+  recente, perché la scheda sa quali episodi sono spuntati e non quando. Se
+  sta in un'altra stagione, accanto all'avanzamento «Prossimo: S2 · E1 →» ci
+  porta. Negli E2E la stagione si sceglie con `selectOption`, e le righe sono
+  voci di un elenco (`listitem`). La testata prende i colori
   della locandina (`coloriLocandina.ts`, `useColoriLocandina`,
   `TestataLocandina`), scuriti finché il testo resta leggibile; se l'immagine
-  non si lascia leggere resta l'aspetto di sempre. Sotto la testata «Vai a»
+  non si lascia leggere resta l'aspetto di sempre. Nella testata il titolo è
+  il suo logo quando TMDB ne ha uno (`MediaDetail.logoPath`, `LogoTitolo`),
+  accanto alla durata ci sono le stagioni e l'età consigliata
+  (`MediaDetail.eta`, le stesse classificazioni del profilo bambini), e dietro
+  parte da solo il **trailer in sottofondo** (`TrailerSottofondo`,
+  `trailerSottofondo.ts`): dopo `ATTESA_MS` di scena ferma, muto, da
+  `youtube-nocookie.com`. Il riquadro si mostra solo quando YouTube dice che
+  il video suona (`statoDaMessaggio`: ci si mette in ascolto con `ASCOLTO`,
+  e conta solo un messaggio che viene da quel riquadro): un video tolto o non
+  incorporabile lascerebbe un cartello d'errore dietro il titolo. A trailer
+  finito torna la scena; fuori dallo schermo va in pausa. Due pulsanti tondi
+  nell'angolo: l'audio, e fermarlo (`ciak:trailer-sottofondo`, una scelta del
+  dispositivo: fermato, non riparte nelle altre schede). Non parte con meno
+  animazioni, senza rete, risparmiando dati o sotto i 768 pixel
+  (`puoPartire`). Negli E2E `mockTmdb` intercetta anche quel YouTube, con un
+  lettore finto che risponde come il vero. Sotto la testata «Vai a»
   (`IndiceScheda`: pulsanti con `scrollIntoView`, non àncore, che
   `ScrollManager` riporterebbe in cima); di una serie gli episodi vengono
   subito dopo «Dove guardarlo», poi trailer (`TrailerTitolo`, largo al più

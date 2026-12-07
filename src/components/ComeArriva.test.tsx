@@ -1,0 +1,54 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import ComeArriva from './ComeArriva'
+import type { Arrivo } from '../lib/comeArriva'
+
+// Il bollino del lettore: cosa si sta guardando dal server di casa, e perché.
+
+const DIRETTO: Arrivo = { etichetta: '4K HDR · diretto', motivo: 'Il file arriva dal server di casa così com’è, alla sua qualità piena.', convertito: false }
+const CONVERTITO: Arrivo = { etichetta: 'convertito a 1080p', motivo: 'Questo browser non legge l’HEVC (H.265).', convertito: true }
+
+describe('ComeArriva', () => {
+  it('dice come arriva il video, col perché nel suggerimento e per i lettori di schermo', () => {
+    render(<ComeArriva arrivo={CONVERTITO} visibile />)
+    const bollino = screen.getByRole('button', { name: 'Come arriva il video: convertito a 1080p' })
+    expect(bollino).toHaveTextContent('convertito a 1080p')
+    expect(bollino).toHaveAttribute('title', CONVERTITO.motivo)
+    expect(bollino).toHaveAccessibleDescription(CONVERTITO.motivo)
+  })
+
+  it('un video che arriva com’è dice la sua qualità', () => {
+    render(<ComeArriva arrivo={DIRETTO} visibile />)
+    expect(screen.getByRole('button', { name: 'Come arriva il video: 4K HDR · diretto' })).toHaveAccessibleDescription(/così com’è/)
+  })
+
+  it('toccandolo il perché si legge (sul tablet un suggerimento non compare), e i comandi restano finché è aperto', async () => {
+    const onAperto = vi.fn()
+    render(<ComeArriva arrivo={CONVERTITO} visibile onAperto={onAperto} />)
+    const bollino = screen.getByRole('button', { name: /convertito a 1080p/ })
+    expect(bollino).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(bollino)
+    expect(bollino).toHaveAttribute('aria-expanded', 'true')
+    expect(onAperto).toHaveBeenLastCalledWith(true)
+    // Il perché è uno solo nel documento: chi lo cerca non ne trova due.
+    expect(screen.getAllByText(CONVERTITO.motivo)).toHaveLength(1)
+    await userEvent.click(bollino)
+    expect(bollino).toHaveAttribute('aria-expanded', 'false')
+    expect(onAperto).toHaveBeenLastCalledWith(false)
+  })
+
+  it('aperto, si chiude con Esc e il fuoco torna al bollino', async () => {
+    render(<ComeArriva arrivo={CONVERTITO} visibile />)
+    const bollino = screen.getByRole('button', { name: /convertito a 1080p/ })
+    await userEvent.click(bollino)
+    await userEvent.keyboard('{Escape}')
+    expect(bollino).toHaveAttribute('aria-expanded', 'false')
+    expect(bollino).toHaveFocus()
+  })
+
+  it('per un video del disco non c’è', () => {
+    render(<ComeArriva arrivo={null} visibile />)
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+})

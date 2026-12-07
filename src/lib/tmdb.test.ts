@@ -204,9 +204,9 @@ describe('la facciata di tmdb', () => {
       'getPersonDetail', 'getPervertitoAnime', 'getRecensioni', 'getRecentReleases',
       'getRecommendations', 'getRelatedCollections', 'getReleaseYears', 'getRetroCustodia',
       'getSagaContinuations', 'getSearchTitles', 'getSeason', 'getSeasonEpisodeNames', 'getStagioniUscite', 'getTitleDetails', 'getTitleGenres', 'getTitleSagas', 'getTrending', 'getUpcoming',
-      'isReadableTitle', 'logoUrl', 'parametriMigliori', 'posterUrl', 'profileUrl',
+      'isReadableTitle', 'logoTitoloUrl', 'logoUrl', 'parametriMigliori', 'posterUrl', 'profileUrl',
       'resolveKeywordIds', 'resolvePeople', 'resolveSagaIds', 'resolveSagas',
-      'resolveStudios', 'resolveSuggestions', 'sagaDelFilm', 'searchCollection',
+      'resolveStudios', 'resolveSuggestions', 'sagaDelFilm', 'scegliLogo', 'searchCollection',
       'searchCompany', 'searchMulti', 'searchPerson', 'studioOmonimoPiuGrande', 'titoloOriginale', 'titoloSparito', 'tmdbConfigurato',
     ]
     const modulo = await import('./tmdb')

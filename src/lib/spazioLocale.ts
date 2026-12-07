@@ -15,6 +15,7 @@ export const RICOSTRUIBILI = [
   'ciak:saga-order:',
   'ciak:riassunto:',
   'ciak:copertine-giochi',
+  'ciak:scene-titoli:',
   'ciak:drive-presenti',
   'ciak-premi-',
   'ciak-saga-dei-film',

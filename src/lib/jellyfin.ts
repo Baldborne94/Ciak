@@ -439,7 +439,8 @@ export interface InfoJellyfin {
   contenitore: string
   // `bitrate` in bit al secondo, quando Jellyfin lo sa.
   // `gamma` è il `VideoRangeType` di Jellyfin (SDR, HDR10, DOVI…).
-  video: { codec: string; profondita: number | null; bitrate: number | null; larghezza?: number | null; gamma?: string | null } | null
+  // `altezza` serve a dire la misura giusta di un 4:3 (1440×1080 è un 1080p).
+  video: { codec: string; profondita: number | null; bitrate: number | null; larghezza?: number | null; altezza?: number | null; gamma?: string | null } | null
   audio: TracciaAudioJellyfin[]
   sottotitoli: SottotitoloJellyfin[]
   // Le miniature per la barra del tempo, se Jellyfin le ha preparate.
@@ -462,6 +463,7 @@ interface StreamGrezzo {
   IsForced?: boolean
   BitDepth?: number
   Width?: number
+  Height?: number
   VideoRangeType?: string
 }
 
@@ -494,7 +496,7 @@ export function infoDaSorgente(s: SorgenteGrezza): InfoJellyfin {
     sorgente: s.Id,
     contenitore: (s.Container ?? '').toLowerCase(),
     video: v
-      ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null, larghezza: v.Width ?? null, gamma: v.VideoRangeType ?? null }
+      ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null, larghezza: v.Width ?? null, altezza: v.Height ?? null, gamma: v.VideoRangeType ?? null }
       : null,
     audio,
     // Solo quelli di testo: quelli a immagini (PGS dei Blu-ray) il browser
@@ -691,8 +693,18 @@ export function flussoDiretto(fileId: string, config = leggiJellyfin()): string 
 // almeno 4 Mbps (ricomprimere costa sempre qualcosa), una volta e mezza quello
 // del file (l'H.264 vuole più bit dell'HEVC per la stessa immagine), al più
 // 20 Mbps, per non soffocare la rete fuori casa.
-export function bitrateConversione(info: InfoJellyfin): number {
+//
+// Convertendo in 4K (`in4k`, vedi `convertitoIn4k`) i numeri cambiano: quattro
+// volte i pixel, quattro volte il minimo, e un tetto di 40 Mbps. Il tetto non
+// è solo qualità: quando il bitrate chiesto è sotto quello del file, Jellyfin
+// sceglie da sé anche la misura (`ResolutionNormalizer`), e sotto i 28 Mbps
+// «da 30 fotogrammi» un 4K lo rimpicciolisce a 1440p. 40 Mbps bastano fino a
+// 60 fotogrammi al secondo; senza bitrate noto si chiede il tetto, per lo
+// stesso motivo.
+const TETTO_4K = 40_000_000
+export function bitrateConversione(info: InfoJellyfin, in4k = false): number {
   const origine = info.video?.bitrate
+  if (convertitoIn4k(info, in4k)) return origine ? Math.min(TETTO_4K, Math.max(16_000_000, Math.round(origine * 1.5))) : TETTO_4K
   if (!origine) return 8_000_000
   return Math.min(20_000_000, Math.max(4_000_000, Math.round(origine * 1.5)))
 }
@@ -701,45 +713,56 @@ export function bitrateConversione(info: InfoJellyfin): number {
 // entro quello chiesto: un Blu-ray da 30 Mbps, col tetto di 20, si
 // riconvertiva da capo anche essendo già H.264, e la CPU del NAS non teneva il
 // passo. Quando il video si copia, il tetto è il file stesso (la rete lo
-// porta comunque com'è).
-export function bitratePerFlusso(info: InfoJellyfin, copia: boolean): number {
-  const conversione = bitrateConversione(info)
-  return copia ? Math.max(conversione, info.video?.bitrate ?? 0) : conversione
+// porta comunque com'è). «Converti in 4K» vale solo convertendo: per ciò che
+// si copia la richiesta resta quella di sempre.
+export function bitratePerFlusso(info: InfoJellyfin, copia: boolean, in4k = false): number {
+  return copia ? Math.max(bitrateConversione(info), info.video?.bitrate ?? 0) : bitrateConversione(info, in4k)
 }
 
 // Oltre il Full HD, convertire costa quattro volte tanto: un 4K che il
 // browser non decodifica si converte a 1080p, che il NAS regge.
 const LARGHEZZA_CONVERSIONE = 1920
 
+// Con «Converti in 4K» accesa (vedi conversione4k.ts) un file sopra il Full
+// HD si converte alla sua misura: lo regge solo un NAS con l'accelerazione
+// hardware. Sotto il Full HD la scelta non cambia niente.
+export function convertitoIn4k(info: InfoJellyfin, in4k: boolean): boolean {
+  return in4k && (info.video?.larghezza ?? 0) > LARGHEZZA_CONVERSIONE
+}
+
 // Come Jellyfin deve trattare il video: copiarlo (i codec che il browser
 // decodifica, dopo l'H.264 che resta quello in cui convertire: Jellyfin
 // converte nel primo, copia se il file è in uno qualunque) o convertirlo,
-// al più in Full HD.
-export function parametriVideo(info: InfoJellyfin, dec: Decodifica): Record<string, string> {
+// al più in Full HD; con `in4k` (la scelta del dispositivo: la legge chi
+// chiama, qui non si tocca localStorage) alla misura del file, al più 4K.
+export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false): Record<string, string> {
   const copia = copiabile(info.video, dec)
   const codec = ['h264', ...(dec.hevc ? ['hevc'] : []), ...(dec.av1 ? ['av1'] : [])]
   const p: Record<string, string> = {
     VideoCodec: copia ? codec.join(',') : 'h264',
-    VideoBitrate: String(bitratePerFlusso(info, copia)),
+    VideoBitrate: String(bitratePerFlusso(info, copia, in4k)),
     // L'H.264 a 10 bit nessun browser lo decodifica: si converte.
     'h264-videobitdepth': '8',
   }
   if (dec.hevc) p['hevc-videobitdepth'] = dec.hevc10 ? '10' : '8'
   if (!copia && (info.video?.larghezza ?? 0) > LARGHEZZA_CONVERSIONE) {
-    p.MaxWidth = String(LARGHEZZA_CONVERSIONE)
-    p.MaxHeight = '1080'
+    // Il tetto del 4K si scrive comunque: con una misura chiesta Jellyfin non
+    // la sceglie da sé dal bitrate, e un file più largo (8K) scende a 4K.
+    const in4kDavvero = convertitoIn4k(info, in4k)
+    p.MaxWidth = in4kDavvero ? '3840' : String(LARGHEZZA_CONVERSIONE)
+    p.MaxHeight = in4kDavvero ? '2160' : '1080'
   }
   return p
 }
 
-export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264): string {
+export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264, in4k = false): string {
   const id = idJellyfin(fileId)
   if (!config || !id) return ''
   const p = new URLSearchParams({
     MediaSourceId: info.sorgente,
     ...chiaveJellyfin(config.token),
     PlaySessionId: sessione,
-    ...parametriVideo(info, dec),
+    ...parametriVideo(info, dec, in4k),
     AudioCodec: 'aac',
     TranscodingMaxAudioChannels: '2',
     SegmentContainer: 'mp4',

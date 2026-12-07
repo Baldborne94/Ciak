@@ -128,7 +128,7 @@ export const PAGINE: Pagina[] = [
   { titolo: 'Preferiti', icona: '❤️', href: '/favorites', parole: ['cuore', 'amati'] },
   { titolo: 'Liste personali', icona: '📋', href: '/liste', parole: ['raccolte', 'liste'] },
   { titolo: 'Profilo', icona: '👤', href: '/profilo', parole: ['nickname', 'avatar', 'profilo cinefilo'] },
-  { titolo: 'Impostazioni', icona: '⚙️', href: '/settings', parole: ['opzioni', 'notifiche', 'profilo bambini', 'sensibilita mouse', 'backup', 'server di casa', 'jellyfin', 'fuori casa', 'tailscale', 'altro pc', 'accesso remoto'] },
+  { titolo: 'Impostazioni', icona: '⚙️', href: '/settings', parole: ['opzioni', 'notifiche', 'profilo bambini', 'sensibilita mouse', 'backup', 'server di casa', 'jellyfin', 'fuori casa', 'tailscale', 'altro pc', 'accesso remoto', 'conversione 4k'] },
   { titolo: 'Guida', icona: '❓', href: '/guida', parole: ['aiuto', 'come si usa'] },
   { titolo: 'In arrivo', icona: '🗓️', href: '/in-arrivo', parole: ['uscite', 'prossimamente'] },
   { titolo: 'Da recuperare', icona: '🏆', href: '/da-recuperare', parole: ['classici', 'classifica'] },

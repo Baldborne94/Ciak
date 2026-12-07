@@ -20,7 +20,9 @@ export default function AvvisoRipresa({ da, onRicomincia }: { da: number | null;
   return (
     <div
       role="status"
-      className="absolute left-2 top-2 flex items-center gap-2 rounded-xl border border-theatre-700 bg-theatre-950/90 px-3 py-1.5 text-sm text-zinc-100 shadow-reel"
+      // Il posto (in alto a sinistra, sotto il bollino di come arriva il
+      // video) glielo dà il lettore, il cui angolo lascia passare i tocchi.
+      className="pointer-events-auto flex items-center gap-2 rounded-xl border border-theatre-700 bg-theatre-950/90 px-3 py-1.5 text-sm text-zinc-100 shadow-reel"
     >
       <span>↩ Ripreso da {formattaTempo(da)}</span>
       <button

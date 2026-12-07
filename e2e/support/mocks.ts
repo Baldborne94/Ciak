@@ -88,6 +88,23 @@ export async function mockTmdb(page: Page, over: TmdbOverrides = {}): Promise<Tm
     await route.fulfill({ json: { entities: qid ? { [qid]: { id: qid } } : { '-1': { site: 'enwiki', title: voce, missing: '' } } } })
   })
 
+  // Il trailer in sottofondo della scheda (YouTube senza cookie): un lettore
+  // finto, che come quello vero risponde a chi si mette in ascolto dicendo che
+  // il video suona, e ripete i comandi che riceve (per verificarli). Così i
+  // test non escono in rete nemmeno qui.
+  await page.route('https://www.youtube-nocookie.com/**', async (route) => {
+    await route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><script>
+        addEventListener('message', (e) => {
+          let m; try { m = JSON.parse(e.data) } catch { return }
+          if (m.event === 'listening') parent.postMessage(JSON.stringify({ event: 'onStateChange', info: 1 }), '*')
+          if (m.event === 'command') { document.title = m.func; if (m.func === 'pauseVideo') parent.postMessage(JSON.stringify({ event: 'onStateChange', info: 2 }), '*') }
+        })
+      </script>`,
+    })
+  })
+
   await page.route('**/api/copertina-gioco*', async (route) => {
     const nome = new URL(route.request().url()).searchParams.get('nome') ?? ''
     await route.fulfill({ json: { url: over.copertineGiochi?.[nome] ?? null } })

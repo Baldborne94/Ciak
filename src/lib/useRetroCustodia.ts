@@ -10,6 +10,15 @@ import type { Custodia } from './negozio'
 
 const letti = new Map<string, RetroCustodia>()
 
+// Chi ha già chiesto il retro per un altro motivo (le scene della vetrina) lo
+// lascia qui: girando la custodia non si richiede.
+export function ricordaRetro(chiave: string, retro: RetroCustodia): void {
+  letti.set(chiave, retro)
+}
+export function retroLetto(chiave: string): RetroCustodia | undefined {
+  return letti.get(chiave)
+}
+
 export type StatoRetro = { stato: 'niente' } | { stato: 'leggo' } | { stato: 'pronto'; retro: RetroCustodia } | { stato: 'errore' }
 
 export function useRetroCustodia(c: Custodia, girata: boolean): StatoRetro {
