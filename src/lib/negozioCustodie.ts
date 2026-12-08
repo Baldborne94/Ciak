@@ -253,8 +253,10 @@ export function custodieDaVideoteca(
         // copertina) il mosaico dei suoi film, e la prima locandina resta per
         // chi non sa disegnare un mosaico.
         poster: (!g.saga.daCartella && g.saga.posterPath) || suoi.map((c) => c.poster).find((p) => !!p) || null,
-        copertina: g.saga.listaId ? copertinaUrl(g.saga.copertina ?? null, 'w780') : null,
-        mosaico: (!g.saga.daCartella && g.saga.posterPath) || (g.saga.listaId && g.saga.copertina) ? undefined : suoi.flatMap((c) => c.poster ?? []).slice(0, 4),
+        // Una cartella di YouTube: la miniatura del primo video, e lo scaffale è la cartella.
+        copertina: g.saga.listaId ? copertinaUrl(g.saga.copertina ?? null, 'w780') : g.saga.youtube ? (suoi.map((c) => c.copertina).find((u) => !!u) ?? null) : null,
+        ...(g.saga.youtube ? { canale: g.saga.name } : {}),
+        mosaico: (!g.saga.daCartella && g.saga.posterPath) || (g.saga.listaId && g.saga.copertina) || g.saga.youtube ? undefined : suoi.flatMap((c) => c.poster ?? []).slice(0, 4),
         chiavi: unici(suoi.flatMap((c) => c.chiavi)),
         aggiunto: suoi.map((c) => c.aggiunto ?? '').sort().pop() || null,
         loghi: g.saga.daCartella ? loghiCofanetto(g.saga.name, suoi.map((c) => persone.get(c.chiavi[0] ?? '')?.studi)) : undefined,

@@ -140,3 +140,17 @@ describe('unisciSaghe: le saghe fatte a mano', () => {
     expect(saghe.get('movie-348')).toEqual(ALIEN)
   })
 })
+
+describe('raggruppaYoutube', () => {
+  it('una cartella con più video è un gruppo, in ordine di numero; un video solo o senza cartella resta a sé', async () => {
+    const { raggruppaYoutube } = await import('./saghe')
+    const { saghe, sciolti } = raggruppaYoutube([
+      { id: 'b', cartella: 'Playlist', file: '10 - Secondo.mp4' },
+      { id: 'a', cartella: 'Playlist', file: '2 - Primo.mp4' },
+      { id: 'c', cartella: 'Sola', file: 'Video.mp4' },
+      { id: 'd', cartella: null, file: 'Radice.mp4' },
+    ])
+    expect(saghe).toEqual([{ chiave: 'youtube-playlist', saga: { chiave: 'youtube-playlist', name: 'Playlist', posterPath: null, daCartella: true, youtube: true }, ids: ['a', 'b'] }])
+    expect(sciolti).toEqual(['c', 'd'])
+  })
+})

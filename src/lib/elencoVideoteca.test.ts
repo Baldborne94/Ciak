@@ -191,10 +191,28 @@ describe('i video di YouTube', () => {
     expect(v.film.map((f) => f.riga.nome).sort()).toEqual(['Walkthrough S01E01', 'Walkthrough S01E02'])
     expect(v.film.every((f) => !f.riga.daSistemare)).toBe(true)
   })
+
+  it('i video di una cartella stanno insieme, in ordine come episodi; uno sciolto resta a sé', () => {
+    const tubo = [
+      video('loc-3', '010 - Mai Dire Gol - Mr. Flanagan [ccccccccccc].mp4', { categoria: 'YouTube', cartella: 'Aldo Giovanni e Giacomo' }),
+      video('loc-1', '001 - Mai Dire Gol - Gli arbitri [aaaaaaaaaaa].mp4', { categoria: 'YouTube', cartella: 'Aldo Giovanni e Giacomo' }),
+      video('loc-2', '002 - Mai Dire Gol - Gli arbitri e la posizione [bbbbbbbbbbb].mp4', { categoria: 'YouTube', cartella: 'Aldo Giovanni e Giacomo' }),
+      video('loc-solo', 'Un video [ddddddddddd].mp4', { categoria: 'YouTube', cartella: 'Giochi' }),
+      video('loc-radice', 'Un altro [eeeeeeeeeee].mp4', { categoria: 'YouTube' }),
+    ]
+    const v = componiVideoteca(tubo, new Map(), VUOTE, [])
+    const gruppo = v.saghe.get('youtube-aldo giovanni e giacomo')
+    expect(gruppo?.saga).toMatchObject({ name: 'Aldo Giovanni e Giacomo', youtube: true })
+    // In ordine di numero, non di come sono arrivati né alfabetico: 001, 002, 010.
+    expect(gruppo?.ids).toEqual(['loc-1', 'loc-2', 'loc-3'])
+    // Nell'elenco una riga per la cartella, e i video soli a sé.
+    expect(v.voci.map((x) => x.riga.id).sort()).toEqual(['loc-radice', 'loc-solo', 'youtube-aldo giovanni e giacomo'])
+    expect(v.serieGruppi).toHaveLength(0)
+  })
 })
 
 describe('titoliPerScheda', () => {
-  it('una serie conta uno, non i suoi episodi; un film in più file anche; i video di YouTube uno ciascuno', () => {
+  it('una serie conta uno, non i suoi episodi; un film in più file anche; una cartella di YouTube anche', () => {
     const tutti = [
       ...[1, 2, 3].map((n) => video(`loc-24-${n}`, `24 S01E0${n}.mkv`, { categoria: 'SERIE TV', cartella: 'Season 1', serie: '24' })),
       ...[1, 2].map((n) => video(`loc-ar-${n}`, `Arcane S01E0${n}.mkv`, { categoria: 'SERIE TV', cartella: 'Season 1', serie: 'Arcane' })),
@@ -204,12 +222,14 @@ describe('titoliPerScheda', () => {
       video('loc-alien-2', 'Alien copia.mkv', { categoria: 'FILM' }),
       video('loc-yt-1', 'Walkthrough S01E01 [aaaaaaaaaaa].mp4', { categoria: 'YouTube', cartella: 'Games' }),
       video('loc-yt-2', 'Walkthrough S01E02 [bbbbbbbbbbb].mp4', { categoria: 'YouTube', cartella: 'Games' }),
+      video('loc-yt-3', 'Un video sciolto [ccccccccccc].mp4', { categoria: 'YouTube' }),
     ]
     // Le due copie di Alien sono lo stesso film per TMDB.
     const archivio = new Map(['loc-alien', 'loc-alien-2'].map((id) => [id, voce(id, { tmdb_id: 348, media_type: 'movie', titolo: 'Alien' })]))
     const conti = titoliPerScheda(tutti, archivio)
     expect(conti.get('SERIE TV')).toBe(2)
     expect(conti.get('FILM')).toBe(2)
+    // La cartella «Games» (due video) è un titolo, il video sciolto un altro.
     expect(conti.get('YouTube')).toBe(2)
   })
 })

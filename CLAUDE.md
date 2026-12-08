@@ -250,7 +250,17 @@ Due guardie automatiche, oltre ai test veri e propri:
   regole di `giochi.ts` alza `VERSIONE_SCELTA`, o il browser continua a
   mostrare per due mesi le copertine scelte con le regole di prima. E nella
   Cineteca gli scaffali sono le sottocartelle, canali o playlist
-  (`Custodia.canale`, `canaleYoutube`), al posto del genere. Un video di
+  (`Custodia.canale`, `canaleYoutube`), al posto del genere. I video di una
+  stessa sottocartella stanno **insieme, come episodi** (`raggruppaYoutube`
+  in `saghe.ts`: un `GruppoSaga` con `saga.youtube`, chiave
+  `youtube-<cartella>`, in ordine di nome, che yt-dlp numera «001 - …»):
+  nell'elenco una riga che si apre («YouTube · 115 video», «▶ Guarda di
+  fila» dal video a cui si era arrivati), nella Cineteca un cofanetto con la
+  miniatura del primo video, e ogni video porta la coda della sua cartella
+  (`codaDiDischi`, anche dalla vetrina e dal «Riprendi a guardare» della Sala,
+  `VideoYoutube.coda`): finito, parte il prossimo. Erano 115 righe sciolte.
+  Un video solo nella sua cartella, o direttamente in YouTube, resta a sé; la
+  scheda conta una cartella come un titolo. Un video di
   YouTube lasciato a metà sta anche nel «Riprendi a guardare» della Sala
   (`filmAMeta` con gli id della sezione, da `useYoutubeDellaVideoteca`: la
   copia dell'ultima lettura), senza scheda: la copertina lo fa ripartire.

@@ -38,7 +38,7 @@ import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
 import { componiVideoteca, titoliPerScheda, type FilmDellElenco } from '../lib/elencoVideoteca'
 import { custodieDaVideoteca, type Custodia } from '../lib/negozio'
 import { statoFilm } from '../lib/negozioCustodie'
-import { daDoveCominciare, statoPerLettore, type FilmInCoda } from '../lib/maratona'
+import { codaDiDischi, daDoveCominciare, statoPerLettore, type FilmInCoda } from '../lib/maratona'
 import { vocePerGriglia, schedaDellaSerie } from '../lib/grigliaVideoteca'
 import { GrigliaVideoteca } from '../components/GrigliaVideoteca'
 import VetrinaVideoteca from '../components/VetrinaVideoteca'
@@ -210,7 +210,9 @@ export default function StreamingPage() {
   const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
   const vociMostrate = elencoMostrato.flatMap((riga) => (custodie.has(riga.id) ? [vocePer(custodie.get(riga.id) as Custodia)] : []))
   // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
-  const guarda = (c: Custodia) => navigate(`/streaming/${c.disco.videoId}`, { state: { titolo: c.disco.titoloLettore, file: c.disco.file } })
+  // Un cofanetto (una saga, una cartella di YouTube) porta la coda dei suoi dischi: a video finito parte il prossimo.
+  const guarda = (c: Custodia) =>
+    navigate(`/streaming/${c.disco.videoId}`, { state: statoPerLettore({ id: c.disco.videoId, titolo: c.disco.titoloLettore, file: c.disco.file }, codaDiDischi(c)) })
   // Un film parte; una serie riconosciuta apre la sua scheda, all'episodio da
   // cui continuare (vedi schedaDellaSerie); una saga, o una serie non
   // riconosciuta, si apre nella sua finestra.
@@ -308,7 +310,9 @@ export default function StreamingPage() {
           // Dalla cartella: la locandina del primo film riconosciuto.
           listaId
             ? (copertinaUrl(saga.saga.copertina ?? null, 'w780') ?? posterUrl(primaLocandina, 'w185'))
-            : saga.saga.daCartella
+            : saga.saga.youtube
+              ? (suoi.map((f) => elenco.miniature.get(f.video.id)).find((u) => !!u) ?? null)
+              : saga.saga.daCartella
               ? posterUrl(primaLocandina, 'w185')
               : posterUrl(saga.saga.posterPath, 'w185')
         }
@@ -344,6 +348,7 @@ export default function StreamingPage() {
           )
         }
         parti={saga.saga.parti}
+        youtube={saga.saga.youtube}
         daSistemare={suoi.filter((f) => f.riga.daSistemare).length}
         onMaratona={primo && coda.length > 1 ? () => navigate(`/streaming/${primo.id}`, { state: statoPerLettore(primo, coda) }) : undefined}
         quanti={suoi.length}

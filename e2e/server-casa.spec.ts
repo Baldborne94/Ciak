@@ -333,9 +333,12 @@ test('un video di YouTube del server di casa ha per copertina quella del gioco, 
   })
   await collega(page)
 
+  // I tre video della cartella «Giochi» stanno insieme: si apre la cartella.
+  await page.getByRole('button', { name: /^Giochi ▸/ }).click()
   await expect(page.getByTitle(/Outlast 2 Full Game Walkthrough/)).toBeVisible()
   // Il gioco vince sul fotogramma di Jellyfin; senza gioco trovato resta Jellyfin.
-  await expect(page.locator('img[src="https://cdn2.steamgriddb.com/grid/ds2.png"]')).toBeVisible()
+  // Death Stranding 2 è il primo della cartella: la sua copertina è anche quella della cartella.
+  await expect(page.locator('img[src="https://cdn2.steamgriddb.com/grid/ds2.png"]')).toHaveCount(2)
   await expect(page.locator('img[src="https://cdn2.steamgriddb.com/grid/scorn.png"]')).toBeVisible()
   await expect(page.locator(`img[src*="/Items/${OUTLAST}/Images/Primary"]`)).toBeVisible()
   await expect(page.locator(`img[src*="/Items/${DEATH}/Images/Primary"]`)).toHaveCount(0)

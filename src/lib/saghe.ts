@@ -28,6 +28,9 @@ export interface SagaVideoteca {
   // Non una saga: un film solo in più file numerati (le tre parti di
   // Memories). Sta insieme come una saga, ma è un film (vedi componiVideoteca).
   parti?: true
+  // Non una saga: una cartella di video di YouTube (un canale, una playlist),
+  // i video in ordine come episodi (vedi raggruppaYoutube).
+  youtube?: true
 }
 
 export function daCollezione(c: Collection): SagaVideoteca {
@@ -113,4 +116,30 @@ export function raggruppaPerCartella(
     gruppi.push({ chiave, saga: { chiave, name, posterPath: null, daCartella: true }, ids: ordinati.map((f) => f.id) })
   }
   return { saghe: gruppi, sciolti: film.filter((f) => !raccolti.has(f.id)).map((f) => f.id) }
+}
+
+// I video di YouTube di una stessa sottocartella (un canale, una playlist:
+// «Aldo Giovanni e Giacomo», «Giochi/Death Stranding 2») stanno insieme come
+// gli episodi di una serie: una riga sola che si apre, in ordine di nome
+// (yt-dlp con `%(playlist_index)03d` li numera: «001 - Mai Dire Gol…»), e
+// «▶ Guarda di fila» che li fa vedere uno dopo l'altro (vedi maratona.ts).
+// Erano 115 righe sciolte in ordine alfabetico. Un video solo in una
+// cartella, o messo direttamente in YouTube, resta a sé.
+export function raggruppaYoutube(video: { id: string; cartella: string | null | undefined; file: string }[]): { saghe: GruppoSaga[]; sciolti: string[] } {
+  const perCartella = new Map<string, typeof video>()
+  for (const v of video) {
+    if (!v.cartella?.trim()) continue
+    const chiave = `youtube-${normalizzaRicerca(v.cartella)}`
+    perCartella.set(chiave, [...(perCartella.get(chiave) ?? []), v])
+  }
+  const gruppi: GruppoSaga[] = []
+  const raccolti = new Set<string>()
+  for (const [chiave, suoi] of perCartella) {
+    if (suoi.length < 2) continue
+    const ordinati = [...suoi].sort((a, b) => a.file.localeCompare(b.file, 'it', { numeric: true }))
+    for (const v of ordinati) raccolti.add(v.id)
+    gruppi.push({ chiave, saga: { chiave, name: (suoi[0].cartella as string).trim(), posterPath: null, daCartella: true, youtube: true }, ids: ordinati.map((v) => v.id) })
+  }
+  gruppi.sort((a, b) => a.saga.name.localeCompare(b.saga.name, 'it'))
+  return { saghe: gruppi, sciolti: video.filter((v) => !raccolti.has(v.id)).map((v) => v.id) }
 }
