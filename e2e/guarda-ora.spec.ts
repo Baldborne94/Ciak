@@ -136,6 +136,40 @@ test('«Riprendi a guardare» porta dritto all’episodio da riprendere', async 
   await expect(riprendi.getByRole('link', { name: '▶ Guarda S1E3' })).toHaveAttribute('href', '/streaming/loc-shogun-0003')
 })
 
+test('riaprendo la Sala «Riprendi a guardare» c’è subito, com’era, anche se il database tarda', async ({ page }) => {
+  // Serie e film a metà arrivano da Supabase (e i totali da TMDB): la fila
+  // compariva dopo qualche secondo, a pagina già disegnata.
+  await mockTmdb(page, {
+    detail: movieDetail(126308, 'Shōgun', {
+      name: 'Shōgun',
+      number_of_seasons: 1,
+      number_of_episodes: 10,
+      seasons: [{ id: 1, season_number: 1, episode_count: 10, name: 'Stagione 1', air_date: '2024-02-27' }],
+    }),
+  })
+  const ep = (n: number) =>
+    voce({ drive_file_id: `loc-shogun-000${n}`, tmdb_id: 126308, media_type: 'tv', titolo: 'Shōgun', stagione: 1, episodio: n, durata: 3600 })
+  await mockSupabase(page, {
+    user_titles: [titolo({ id: 't3', tmdb_id: 126308, media_type: 'tv', title: 'Shōgun', status: 'in_progress' })],
+    user_episodes: [1, 2].map((n) => ({ id: `e${n}`, user_id: E2E_USER.id, tv_id: 126308, season_number: 1, episode_number: n, watched_at: `2026-09-2${n}T20:00:00Z` })),
+    user_streaming: [SONG, ep(1), ep(2), ep(3)],
+    user_continua_tolti: [],
+  })
+
+  await page.goto('/')
+  const fila = page.locator('section', { has: page.getByRole('heading', { name: /Riprendi a guardare/ }) })
+  await expect(fila.getByRole('link', { name: '▶ Guarda S1E3' })).toBeVisible()
+  await expect(fila.getByText('Song of the Sea')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((k) => k.startsWith('ciak:riprendi:')))).toBe(true)
+
+  // Ora il database non risponde più: la fila è quella dell'ultima volta.
+  await page.route('**/rest/v1/user_episodes**', () => {})
+  await page.route('**/rest/v1/user_streaming**', () => {})
+  await page.reload()
+  await expect(fila.getByRole('link', { name: '▶ Guarda S1E3' })).toHaveAttribute('href', '/streaming/loc-shogun-0003')
+  await expect(fila.getByText('Song of the Sea')).toBeVisible()
+})
+
 test('nella Sala un film lasciato a metà sta in «Riprendi a guardare», e il ✕ lo toglie anche dalla Cineteca', async ({ page }) => {
   // La Sala proponeva solo le serie del diario: un film fermato a metà nel
   // lettore si ritrovava solo entrando nella videoteca.

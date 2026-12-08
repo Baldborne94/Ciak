@@ -105,6 +105,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   per secondi. Chi serve una copia lo dichiara (`segnalaCopia`) e `OfflineBanner`
   lo scrive in cima alla pagina: dati vecchi mostrati senza avvisare rendono
   l'archivio inaffidabile, perché non si può nemmeno sospettare.
+  Le due copie della **videoteca** (i file e i loro titoli) stanno invece in
+  IndexedDB (`copieVideoteca.ts`): con seimila file erano cinque milioni di
+  caratteri, tutto il localStorage, e la copia dei titoli non si salvava più
+  (all'apertura quasi tutto «non riconosciuto»). Si portano in memoria una
+  volta (`caricaCopie`, `useCopieVideoteca`) e da lì si leggono al volo; i
+  titoli si salvano appena letti da Supabase, non solo a riconoscimento
+  finito. La Sala mostra «Riprendi a guardare» com'era l'ultima volta
+  (`copiaRiprendi.ts`, piccola, in localStorage) finché non arrivano i dati
+  freschi.
 - La videoteca vive sul **disco**, non più su Google Drive (tolto del tutto:
   niente collegamento, niente lettore di Drive, niente cestino). Le sorgenti:
   - la **cartella collegata** (E:\Ciak, `src/lib/cartellaLocale.ts`): con File

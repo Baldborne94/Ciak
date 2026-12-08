@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { chiaveVideoteca, leggiCopia } from './offlineCache'
+import { copiaVideoteca, useCopieVideoteca } from './copieVideoteca'
 import { eYoutube, titoloYoutube } from './youtube'
 import { useMiniatureYoutube } from './useMiniatureYoutube'
 import { raggruppaYoutube } from './saghe'
@@ -19,7 +19,9 @@ export interface VideoYoutube {
 // Le copertine dei giochi e del server di casa; non quelle della cartella, che
 // vorrebbero il permesso sul disco, chiesto fuori dalla videoteca a ogni visita.
 export function useYoutubeDellaVideoteca(userId: string | undefined): Map<string, VideoYoutube> {
-  const video = useMemo(() => (userId ? (leggiCopia<VideoFile>(chiaveVideoteca(userId))?.dati ?? []).filter(eYoutube) : []), [userId])
+  const { versione } = useCopieVideoteca(userId)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `versione` cambia quando arriva la copia
+  const video = useMemo(() => (userId ? (copiaVideoteca(userId)?.dati ?? []).filter(eYoutube) : []), [userId, versione])
   const copertine = useMiniatureYoutube(video, false)
   const code = useMemo(() => {
     const perId = new Map(video.map((v) => [v.id, v]))

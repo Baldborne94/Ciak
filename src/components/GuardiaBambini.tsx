@@ -4,9 +4,8 @@ import Modal from './Modal'
 import { useAuth } from '../lib/auth'
 import { useProfiloBambini } from '../lib/useProfiloBambini'
 import { adatto, esciDalProfilo, paginaPermessa } from '../lib/profiloBambini'
-import { chiaveVideotecaArchivio, leggiCopia } from '../lib/offlineCache'
+import { copiaArchivio, useCopieVideoteca } from '../lib/copieVideoteca'
 import { getCachedFacts } from '../lib/titleFactsCache'
-import type { VoceStreaming } from '../lib/streaming'
 
 // Col profilo bambini attivo (vedi profiloBambini.ts): una fascia in cima che
 // lo dice, con l'uscita col PIN, e la guardia delle pagine. Fuori dalla
@@ -17,19 +16,25 @@ export default function GuardiaBambini() {
   const { pathname } = useLocation()
   const { user } = useAuth()
   const [esco, setEsco] = useState(false)
+  // Il titolo di un film si sa dalla copia della videoteca, in IndexedDB.
+  const copie = useCopieVideoteca(user?.id)
   if (!profilo) return null
 
   const film = /^\/streaming\/((?:loc|jf)-[^/]+)$/.exec(pathname)?.[1]
   let permesso = paginaPermessa(pathname)
-  if (permesso && film && user) {
-    const voce = leggiCopia<VoceStreaming>(chiaveVideotecaArchivio(user.id))?.dati.find((v) => v.drive_file_id === film)
+  // Finché la copia non è in memoria (pochi millisecondi) non si decide: si
+  // riporterebbe alla videoteca un film permesso.
+  let inAttesa = false
+  if (permesso && film && user && !copie.pronte) inAttesa = true
+  else if (permesso && film && user) {
+    const voce = copiaArchivio(user.id)?.dati.find((v) => v.drive_file_id === film)
     const chiave = voce?.tmdb_id && voce.media_type ? `${voce.media_type}-${voce.tmdb_id}` : null
     permesso = !!chiave && adatto(getCachedFacts([chiave]).get(chiave), profilo.eta)
   }
 
   return (
     <>
-      {!permesso && <Navigate to="/streaming" replace />}
+      {!permesso && !inAttesa && <Navigate to="/streaming" replace />}
       <div role="status" className="border-b border-sky-500/40 bg-sky-500/10">
         <div className="container-cine flex flex-wrap items-center justify-between gap-2 py-2 text-sm text-sky-100">
           <p>👧 Profilo bambini: solo la videoteca, coi titoli fino a {profilo.eta} anni.</p>

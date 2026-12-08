@@ -39,21 +39,32 @@ export function dimenticaVideoteca(): void {
 }
 
 export function useVideoteca(): VoceStreaming[] {
+  return useVideotecaCaricata().righe
+}
+
+// Come useVideoteca, ma dice anche se le righe sono arrivate: «nessun film» e
+// «non ancora» sono vuoti uguali, e la Sala, finché aspetta, mostra la copia
+// dell'ultima volta (vedi copiaRiprendi).
+export function useVideotecaCaricata(): { righe: VoceStreaming[]; pronta: boolean } {
   const { user } = useAuth()
-  const [righe, setRighe] = useState<VoceStreaming[]>([])
+  const [stato, setStato] = useState<{ righe: VoceStreaming[]; pronta: boolean }>({ righe: [], pronta: false })
   useEffect(() => {
     // Una videoteca c'è con la cartella del PC o col server di casa.
-    if (!user || !(cartellaCollegata() || jellyfinCollegato())) return
+    if (!user) return
+    if (!(cartellaCollegata() || jellyfinCollegato())) {
+      setStato({ righe: [], pronta: true })
+      return
+    }
     let vivo = true
     // Solo i file ancora nella cartella (secondo l'ultimo elenco della videoteca) o
     // scaricati qui: un pulsante verso un file cancellato porta a un errore.
     void Promise.all([leggi(user.id), elencaFilmOffline()]).then(([r, offline]) => {
       const scaricati = new Set(offline.filter((f) => f.stato === 'completo').map((f) => f.id))
-      if (vivo) setRighe(soloPresenti(r, leggiPresenti(), scaricati))
+      if (vivo) setStato({ righe: soloPresenti(r, leggiPresenti(), scaricati), pronta: true })
     })
     return () => {
       vivo = false
     }
   }, [user])
-  return righe
+  return stato
 }
