@@ -6,7 +6,7 @@ import { adatto } from './profiloBambini'
 import type { User } from '@supabase/auth-js'
 import { logFailure } from './logFailure'
 import { senzaExtra, soloRiproducibili, type VideoFile } from './fileVideo'
-import { chiaveVideotecaArchivio, chiaveVideoteca, leggiCopia, salvaCopia } from './offlineCache'
+import { copiaArchivio, copiaVideoteca, salvaCopiaArchivio, salvaCopiaVideoteca, useCopieVideoteca } from './copieVideoteca'
 import { dimenticaJellyfin, eJellyfin, elencaVideoJellyfin, ErroreJellyfin, EVENTO_JELLYFIN, jellyfinCollegato, scansionaCasa, scollegaJellyfin, segnaScollegatoQui, unisciFonti } from './jellyfin'
 import { riprendiDallAccount, togliDallAccount } from './serverCasaAccount'
 import { cartellaCollegata, categorieCoperte, elencaVideoCartella, ErroreCartella, EVENTO_CARTELLA, scollegaCartella } from './cartellaLocale'
@@ -90,12 +90,15 @@ export function useElencoVideoteca(user: User | null) {
     )
   }, [user, leggiDiario])
 
+  // Le copie stanno in IndexedDB (vedi copieVideoteca): si aspetta che siano
+  // in memoria, una manciata di millisecondi.
+  const copie = useCopieVideoteca(user?.id)
   useEffect(() => {
-    if (!user || daCopia.current || freschi.current || (!jellyfinCollegato() && !cartellaCollegata())) return
+    if (!user || !copie.pronte || daCopia.current || freschi.current || (!jellyfinCollegato() && !cartellaCollegata())) return
     daCopia.current = true
-    const copia = leggiCopia<VideoFile>(chiaveVideoteca(user.id))
+    const copia = copiaVideoteca(user.id)
     if (!copia || copia.dati.length === 0) return
-    const archivioSalvato = leggiCopia<VoceStreaming>(chiaveVideotecaArchivio(user.id))
+    const archivioSalvato = copiaArchivio(user.id)
     const { visibili: mp4, nascosti: altri, fuori } = soloRiproducibili(copia.dati)
     const { visibili, extra: daParte } = senzaExtra(mp4)
     setVideo((attuali) => (attuali.length > 0 ? attuali : visibili))
@@ -107,7 +110,7 @@ export function useElencoVideoteca(user: User | null) {
       setArchivioPronto(true)
     }
     setCopiaDel(copia.salvatoIl)
-  }, [user])
+  }, [user, copie.pronte])
 
   const carica = useCallback(async () => {
     setErrore(null)
@@ -175,7 +178,7 @@ export function useElencoVideoteca(user: User | null) {
       freschi.current = true
       setCaricato(true)
       setCopiaDel(null)
-      if (user) salvaCopia(chiaveVideoteca(user.id), esito.video)
+      if (user) void salvaCopiaVideoteca(user.id, esito.video)
       // Locandine e titoli: prima ciò che è già collegato, poi si riconoscono
       // i file nuovi. Best effort: senza, la lista resta quella dei file.
       if (user) {
@@ -187,12 +190,15 @@ export function useElencoVideoteca(user: User | null) {
           const [voci, diario] = await (anticipata ? anticipata.catch(leggi) : leggi())
           const noti = new Map(voci.map((v) => [v.drive_file_id, v]))
           setArchivio(noti)
+          // Subito, non solo a riconoscimento finito: con migliaia di file dura
+          // minuti, e chi chiudeva prima si ritrovava la copia vecchia.
+          void salvaCopiaArchivio(user.id, voci)
           setVistiNelDiario(diario)
           setArchivioPronto(true)
           // Quelli di YouTube TMDB non li conosce: cercarli voleva dire abbinarli a un film a caso.
           const riconosciuti = await riconosciNuovi(user.id, visibili.filter((v) => !eYoutube(v)), noti, new Set(esito.video.map((v) => v.id)))
           setArchivio(riconosciuti)
-          salvaCopia(chiaveVideotecaArchivio(user.id), [...riconosciuti.values()])
+          void salvaCopiaArchivio(user.id, [...riconosciuti.values()])
           dimenticaVideoteca()
         } catch (e) {
           logFailure('Titoli dei film della videoteca')(e)
@@ -220,7 +226,7 @@ export function useElencoVideoteca(user: User | null) {
       dimenticaTentativi(senza.map((v) => v.id))
       const esito = await riconosciNuovi(user.id, daCercare, archivio, new Set(video.map((v) => v.id)))
       setArchivio(esito)
-      salvaCopia(chiaveVideotecaArchivio(user.id), [...esito.values()])
+      void salvaCopiaArchivio(user.id, [...esito.values()])
       dimenticaVideoteca()
       return senza.filter((v) => esito.get(v.id)?.tmdb_id).length
     } finally {

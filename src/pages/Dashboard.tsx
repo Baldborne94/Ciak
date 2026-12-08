@@ -8,7 +8,8 @@ import GuardaOra from '../components/GuardaOra'
 import FilmDaRiprendere from '../components/FilmDaRiprendere'
 import { filmAMeta } from '../lib/filmAMeta'
 import { useTolti } from '../lib/useTolti'
-import { useVideoteca } from '../lib/useVideoteca'
+import { useVideotecaCaricata } from '../lib/useVideoteca'
+import { leggiRiprendi, salvaRiprendi, vociDaRicordare } from '../lib/copiaRiprendi'
 import { useYoutubeDellaVideoteca } from '../lib/useYoutubeDellaVideoteca'
 import type { VoceStreaming } from '../lib/streaming'
 import { posterUrl, getSagaContinuations, type SagaContinuation } from '../lib/tmdb'
@@ -113,10 +114,18 @@ function SagaCard({ saga, onDismiss }: { saga: SagaContinuation; onDismiss: (col
 
 export default function Dashboard() {
   const { user } = useAuth()
-  const videoteca = useVideoteca()
+  // «Riprendi a guardare» com'era l'ultima volta, finché non arrivano i dati
+  // freschi: la fila compariva dopo qualche secondo (vedi copiaRiprendi).
+  const copiaRiprendi = useMemo(() => (user ? leggiRiprendi(user.id) : null), [user])
+  const { righe: videotecaFresca, pronta: videotecaPronta } = useVideotecaCaricata()
+  const videoteca = useMemo(
+    () => (videotecaPronta ? videotecaFresca : (copiaRiprendi?.voci ?? [])),
+    [videotecaPronta, videotecaFresca, copiaRiprendi],
+  )
   const { showToast } = useToast()
   const [watchlist, setWatchlist] = useState<UserTitle[]>([])
   const [continueList, setContinueList] = useState<ContinueItem[]>([])
+  const [serieFresche, setSerieFresche] = useState(false)
   const [sagaNext, setSagaNext] = useState<SagaContinuation[]>([])
   const [flashbacks, setFlashbacks] = useState<Flashback[]>([])
   const [recenti, setRecenti] = useState<UserTitle[]>([])
@@ -144,7 +153,14 @@ export default function Dashboard() {
     }
 
     listWatchlist(user.id).then(setWatchlist).catch(() => setWatchlist([]))
-    getContinueWatching(user.id).then(setContinueList).catch(() => setContinueList([]))
+    setContinueList(leggiRiprendi(user.id)?.serie ?? [])
+    setSerieFresche(false)
+    getContinueWatching(user.id)
+      .then((serie) => {
+        setContinueList(serie)
+        setSerieFresche(true)
+      })
+      .catch(() => setContinueList([]))
     listDiary(user.id).then((d) => setFlashbacks(onThisDayFlashbacks(d))).catch(() => setFlashbacks([]))
 
     // Personalized sections from the user's own library.
@@ -169,6 +185,12 @@ export default function Dashboard() {
       }
     }).catch(logFailure('ricordi del diario non caricati'))
   }, [user])
+
+  // Quando sono freschi sia le serie sia la videoteca, la copia si aggiorna.
+  useEffect(() => {
+    if (!user || !serieFresche || !videotecaPronta) return
+    salvaRiprendi(user.id, { serie: continueList, voci: vociDaRicordare(filmDaRiprendere, continueList, videotecaFresca) })
+  }, [user, serieFresche, videotecaPronta, continueList, filmDaRiprendere, videotecaFresca])
 
   const visibleSagas = useMemo(
     () => sagaNext.filter((s) => !dismissedSagas.includes(s.collectionId)),

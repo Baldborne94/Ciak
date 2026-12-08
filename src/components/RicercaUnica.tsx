@@ -4,12 +4,11 @@ import Modal from './Modal'
 import { useAuth } from '../lib/auth'
 import { useProfiloBambini } from '../lib/useProfiloBambini'
 import { listAll } from '../lib/userTitles'
-import { chiaveVideotecaArchivio, leggiCopia } from '../lib/offlineCache'
+import { copiaArchivio, useCopieVideoteca } from '../lib/copieVideoteca'
 import { searchMulti, posterUrl } from '../lib/tmdb'
 import { logFailure } from '../lib/logFailure'
 import { EVENTO_CERCA_OVUNQUE, nelCatalogo, nellaVideoteca, nellArchivio, nellePagine, type Risultato } from '../lib/ricercaUnica'
 import { comeRisultati, leggiAperti } from '../lib/apertiDiRecente'
-import type { VoceStreaming } from '../lib/streaming'
 import type { MediaItem, UserTitle } from '../lib/types'
 
 // La ricerca unica (vedi ricercaUnica.ts): Ctrl+K (⌘K sul Mac) da ogni
@@ -54,7 +53,9 @@ function Finestra({ userId, onChiudi }: { userId: string; onChiudi: () => void }
   const campo = useRef<HTMLInputElement>(null)
   const lista = useRef<HTMLUListElement>(null)
   // La videoteca dalla copia dell'ultima lettura: c'è subito, senza rete.
-  const videoteca = useMemo(() => leggiCopia<VoceStreaming>(chiaveVideotecaArchivio(userId))?.dati ?? [], [userId])
+  const { versione } = useCopieVideoteca(userId)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `versione` cambia quando arriva la copia
+  const videoteca = useMemo(() => copiaArchivio(userId)?.dati ?? [], [userId, versione])
 
   useEffect(() => campo.current?.focus(), [])
   useEffect(() => {

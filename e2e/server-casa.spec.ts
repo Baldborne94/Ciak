@@ -185,6 +185,32 @@ test('collegato il server di casa, la videoteca mostra i suoi film, MKV compresi
   expect(await page.evaluate(() => localStorage.getItem('ciak:jellyfin'))).toBeNull()
 })
 
+// Le copie della videoteca stavano in localStorage: con seimila file erano
+// cinque milioni di caratteri, quanto tutto il suo spazio. La copia dei titoli
+// non si salvava più, e riaprendo l'elenco diceva «non riconosciuto» a quasi
+// tutto finché il NAS non rispondeva. Ora stanno in IndexedDB.
+test('riaprendo la videoteca i titoli riconosciuti ci sono subito, anche se database e server di casa tardano', async ({ page }) => {
+  const riconosciuto = (id: string, tmdb: number, titolo: string) => ({
+    id: `s-${id}`, user_id: E2E_USER.id, drive_file_id: `jf-${id}`, nome_file: null, tmdb_id: tmdb, media_type: 'movie', titolo,
+    poster_path: null, stagione: null, episodio: null, abbinato_a_mano: false, posizione: 0, durata: null, secondi_visti: 0, visto_il: null,
+  })
+  // Il titolo dal catalogo («Titolo 110416» nel finto TMDB) lo dà solo la riga
+  // in archivio: senza, la riga si chiama come la cartella.
+  await mockSupabase(page, { user_streaming: [riconosciuto(FILM, 110416, 'Song of the Sea'), riconosciuto(MKV, 26963, 'The Secret of Kells')] })
+  await mockJellyfin(page)
+  await collega(page)
+  await expect(page.getByText('Titolo 110416')).toBeVisible()
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('ciak:offline:videoteca')))).toEqual([])
+
+  // Ora né il database né il server di casa rispondono.
+  await page.route('**/rest/v1/user_streaming**', () => {})
+  await page.route(`${SERVER}/Items**`, () => {})
+  await page.reload()
+  await expect(page.getByText(/Copia dell’elenco salvata/)).toBeVisible()
+  await expect(page.getByText('Titolo 110416')).toBeVisible()
+  await expect(page.getByText(/Non riconosciuto/)).toHaveCount(0)
+})
+
 test('il server di casa si collega una volta sola: va nell’account, e un dispositivo nuovo lo trova lì', async ({ page }) => {
   // Prima stava solo nel browser: il PC del salotto appena installato chiedeva
   // di nuovo utente e password.
