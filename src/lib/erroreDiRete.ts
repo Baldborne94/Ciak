@@ -11,9 +11,24 @@ export function eErroreDiRete(messaggio: string): boolean {
   return DI_RETE.test(messaggio)
 }
 
+// supabase-js, quando il login risponde 502, 503 o 504, non legge il corpo (il
+// server del NAS ci scrive perché) e come messaggio mette la risposta passata a
+// JSON.stringify: «{}». Vuol dire che il login non risponde: sul NAS, quasi
+// sempre, che Ciak o il suo login si stanno riavviando dopo un aggiornamento.
+function loginMuto(messaggio: string): boolean {
+  const m = messaggio.trim()
+  return m === '' || m === '{}'
+}
+
 export function spiegaErroreDiRete(messaggio: string, dove: { suNas: boolean; inLinea: boolean }): string {
-  if (!eErroreDiRete(messaggio)) return messaggio
+  const muto = loginMuto(messaggio)
+  if (!muto && !eErroreDiRete(messaggio)) return messaggio
   if (!dove.inLinea) return 'Questo dispositivo non è collegato a internet: collegalo e riprova.'
+  if (muto) {
+    return dove.suNas
+      ? 'Il login di Ciak non risponde: se il NAS sta aggiornando Ciak, riprova fra un minuto; se dura, controlla sul NAS che i container «ciak» e «ciak-auth» siano accesi.'
+      : 'Il server del login non risponde: riprova fra un minuto.'
+  }
   if (dove.suNas) return 'Il server di casa non risponde. Fuori casa serve Tailscale acceso su questo dispositivo; in casa, controlla che il NAS sia acceso.'
   return 'Ciak non riesce a raggiungere il server: controlla la connessione e riprova.'
 }

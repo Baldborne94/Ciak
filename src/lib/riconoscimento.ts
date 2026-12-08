@@ -4,7 +4,7 @@ import { fetchAlternativeTitles, fetchOriginalTitle, getSeasonEpisodeNames, sear
 import { abbinaSpeciale, type EpisodioSpeciale } from './specialiTmdb'
 import { filmDaCercare } from './sottotitoli'
 import { chiaveSerie } from './videoteca'
-import { abbinamentoDa, contaComeVisto, salvaStreaming, scegliAbbinamento, type VoceStreaming } from './streaming'
+import { abbinamentoDa, contaComeVisto, ErroreSessione, salvaStreaming, scegliAbbinamento, type VoceStreaming } from './streaming'
 import { markEpisode } from './episodes'
 import { progressiDaEreditare } from './progressiEreditati'
 import type { VideoFile } from './fileVideo'
@@ -139,6 +139,17 @@ export async function riconosciNuovi(
 ): Promise<Map<string, VoceStreaming>> {
   const esito = new Map(noti)
   let falliti = 0
+  // Al primo 401 la sessione non vale più: ogni passaggio dopo fallirebbe allo
+  // stesso modo. Si smette, e si riprende al prossimo accesso.
+  let sessioneScaduta = false
+  const fallito = (e: unknown) => {
+    if (e instanceof ErroreSessione) sessioneScaduta = true
+    else falliti++
+  }
+  const conSessione = <T,>(items: T[], fn: (item: T) => Promise<void>) =>
+    mapLimit(items, 3, async (item) => {
+      if (!sessioneScaduta) await fn(item)
+    })
   // Un episodio prende la serie dai suoi vicini di cartella già riconosciuti,
   // senza cercare niente, anche se un tentativo l'aveva già fatto: S1E1 provato
   // prima che Ciak sapesse leggere «Shingeki no Kyojin» restava scoperto per
@@ -154,12 +165,11 @@ export async function riconosciNuovi(
   // Una scelta fatta a mano resta.
   const episodioPresoPerFilm = (v: VideoFile, r: VoceStreaming | undefined) =>
     r?.media_type === 'movie' && filmDaCercare(v.name, v.cartella, v.serie ?? null).stagione !== undefined
-  await mapLimit(
+  await conSessione(
     video.filter((v) => {
       const r = noti.get(v.id)
       return (!r?.tmdb_id || episodioPresoPerFilm(v, r)) && !r?.abbinato_a_mano && serieNote.has(chiaveSerie(v))
     }),
-    3,
     async (v) => {
       const nome = filmDaCercare(v.name, v.cartella, v.serie ?? null)
       const serie = serieNote.get(chiaveSerie(v)) as VoceStreaming
@@ -180,8 +190,8 @@ export async function riconosciNuovi(
         segnaRiprovato(v.id)
         // Il titolo è quello del fratello: se il suo è già verificato, lo è anche questo.
         if (giaControllato(serie.drive_file_id)) segnaControllato(v.id)
-      } catch {
-        falliti++
+      } catch (e) {
+        fallito(e)
       }
     },
   )
@@ -251,7 +261,7 @@ export async function riconosciNuovi(
     }
     return p
   }
-  await mapLimit(daFare, 3, async (v) => {
+  await conSessione(daFare, async (v) => {
     const nome = filmDaCercare(v.name, v.cartella, v.serie ?? null)
     // Un abbinamento di prima si toglie, se la nuova ricerca non ne trova uno.
     const azzera: Partial<VoceStreaming> = noti.get(v.id)?.tmdb_id
@@ -268,8 +278,8 @@ export async function riconosciNuovi(
       await salvaStreaming(userId, v.id, campi)
       esito.set(v.id, { ...(noti.get(v.id) ?? voceVuota(v.id)), ...campi })
       segnaRiprovato(v.id)
-    } catch {
-      falliti++
+    } catch (e) {
+      fallito(e)
     }
   })
   // Quando Ciak impara a leggere meglio un nome, le righe già abbinate si
@@ -289,12 +299,12 @@ export async function riconosciNuovi(
     const campi = { stagione: letto.stagione, episodio }
     if (r.stagione !== campi.stagione || r.episodio !== campi.episodio) daRileggere.push({ r, campi })
   }
-  await mapLimit(daRileggere, 3, async ({ r, campi }) => {
+  await conSessione(daRileggere, async ({ r, campi }) => {
     try {
       await salvaStreaming(userId, r.drive_file_id, campi)
       esito.set(r.drive_file_id, { ...r, ...campi })
-    } catch {
-      falliti++
+    } catch (e) {
+      fallito(e)
     }
   })
   // I titoli salvati prima, forse tradotti: una verifica sola per file. Vale
@@ -310,7 +320,7 @@ export async function riconosciNuovi(
   // riconoscono di nuovo, e di solito la ricerca trova il titolo che l'ha
   // sostituito.
   const sparite: VoceStreaming[] = []
-  await mapLimit(daCorreggere, 3, async (r) => {
+  await conSessione(daCorreggere, async (r) => {
     try {
       const k = `${r.media_type}-${r.tmdb_id}`
       let p = originali.get(k)
@@ -330,25 +340,25 @@ export async function riconosciNuovi(
       segnaControllato(r.drive_file_id)
     } catch (e) {
       if (titoloSparito(e)) sparite.push(r)
-      else falliti++
+      else fallito(e)
     }
   })
   if (sparite.length > 0) {
     const staccato: Partial<VoceStreaming> = { tmdb_id: null, media_type: null, titolo: null, poster_path: null, stagione: null, episodio: null, abbinato_a_mano: false }
     const staccati: string[] = []
-    await mapLimit(sparite, 3, async (r) => {
+    await conSessione(sparite, async (r) => {
       try {
         await salvaStreaming(userId, r.drive_file_id, staccato)
         esito.set(r.drive_file_id, { ...r, ...staccato })
         segnaControllato(r.drive_file_id)
         staccati.push(r.drive_file_id)
-      } catch {
-        falliti++
+      } catch (e) {
+        fallito(e)
       }
     })
     const titoli = [...new Set(sparite.map((r) => `${r.media_type}-${r.tmdb_id}`))].join(', ')
     logFailure('Riconoscimento dei film della videoteca')(new Error(`${sparite.length} file erano abbinati a titoli che TMDB non ha più (${titoli}): li riconosco di nuovo`))
-    if (ancheSpariti && staccati.length > 0) {
+    if (ancheSpariti && staccati.length > 0 && !sessioneScaduta) {
       dimenticaTentativi(staccati)
       const daRifare = new Set(staccati)
       const rifatti = await riconosciNuovi(userId, video.filter((v) => daRifare.has(v.id)), esito, presenti, false)
@@ -361,12 +371,12 @@ export async function riconosciNuovi(
   // I file sostituiti nella cartella (ricodificati, ricopiati): il nuovo prende
   // «visto» e posizione dal vecchio. Dopo il riconoscimento, perché serve
   // sapere di che titolo ed episodio è il file nuovo.
-  await mapLimit(progressiDaEreditare([...esito.values()], presenti), 3, async ({ fileId, campi }) => {
+  await conSessione(progressiDaEreditare([...esito.values()], presenti), async ({ fileId, campi }) => {
     try {
       await salvaStreaming(userId, fileId, campi)
       esito.set(fileId, { ...(esito.get(fileId) ?? voceVuota(fileId)), ...campi })
-    } catch {
-      falliti++
+    } catch (e) {
+      fallito(e)
     }
   })
   // Gli episodi visti fino in fondo prima di essere riconosciuti: a fine
@@ -381,14 +391,14 @@ export async function riconosciNuovi(
       !r.visto_il &&
       contaComeVisto(r.posizione, r.durata, r.secondi_visti ?? 0),
   )
-  await mapLimit(daSpuntare, 3, async (r) => {
+  await conSessione(daSpuntare, async (r) => {
     try {
       await markEpisode(userId, r.tmdb_id as number, r.stagione as number, r.episodio as number)
       const visto_il = new Date().toISOString()
       await salvaStreaming(userId, r.drive_file_id, { visto_il })
       esito.set(r.drive_file_id, { ...r, visto_il })
-    } catch {
-      falliti++
+    } catch (e) {
+      fallito(e)
     }
   })
   // Una volta col totale, non a ogni file.
@@ -396,6 +406,7 @@ export async function riconosciNuovi(
   // spuntare): «356 file su 0» contava i fallimenti di tutti e solo i file del
   // primo, e non si capiva cosa fosse andato storto.
   const guardati = daFare.length + daCorreggere.length + daSpuntare.length
+  if (sessioneScaduta) logFailure('Riconoscimento dei film della videoteca')(new Error('La sessione è scaduta: riconoscimento sospeso, riprende al prossimo accesso'))
   if (falliti > 0) logFailure('Riconoscimento dei film della videoteca')(new Error(`${falliti} passaggi su ${guardati} non riusciti per errore (ricerca, verifica del titolo o spunta)`))
   return esito
 }

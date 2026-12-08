@@ -16,4 +16,16 @@ describe('spiegaErroreDiRete', () => {
     expect(spiegaErroreDiRete('Failed to fetch', { suNas: true, inLinea: false })).toBe('Questo dispositivo non è collegato a internet: collegalo e riprova.')
     expect(spiegaErroreDiRete('Invalid login credentials', { suNas: true, inLinea: true })).toBe('Invalid login credentials')
   })
+
+  // supabase-js, quando il login risponde 502, 503 o 504, non legge il corpo e
+  // scrive come messaggio la risposta passata a JSON.stringify: «{}». Sulla
+  // pagina d'accesso compariva proprio così.
+  it('«{}» (il login non risponde) diventa una frase che dice cosa fare', () => {
+    for (const m of ['{}', '', '  ']) {
+      expect(spiegaErroreDiRete(m, { suNas: true, inLinea: true })).toMatch(/login di Ciak non risponde/)
+      expect(spiegaErroreDiRete(m, { suNas: true, inLinea: true })).toMatch(/riprova fra un minuto/)
+    }
+    expect(spiegaErroreDiRete('{}', { suNas: false, inLinea: true })).toBe('Il server del login non risponde: riprova fra un minuto.')
+    expect(spiegaErroreDiRete('{}', { suNas: true, inLinea: false })).toBe('Questo dispositivo non è collegato a internet: collegalo e riprova.')
+  })
 })

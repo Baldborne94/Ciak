@@ -219,18 +219,24 @@ export async function episodiDellaSerie(userId: string, tmdbId: number): Promise
 
 // Aggiorna solo i campi passati: l'upsert di PostgREST tocca le colonne che
 // riceve, così salvare la posizione non cancella l'abbinamento, e viceversa.
+// Il database ha rifiutato la richiesta perché la sessione non vale più
+// (scaduta, o il login non ha potuto rinnovarla mentre il NAS si riavviava). Non
+// è un guasto del singolo file: chi salva in ciclo smette al primo, invece di
+// mandare un 401 per ognuno dei file della videoteca (erano migliaia).
+export class ErroreSessione extends Error {}
+
 export async function salvaStreaming(
   userId: string,
   fileId: string,
   campi: Partial<Omit<VoceStreaming, 'drive_file_id'>>,
 ): Promise<void> {
-  const { error } = await client()
+  const { error, status } = await client()
     .from(TABELLA)
     .upsert(
       { user_id: userId, drive_file_id: fileId, ...campi, updated_at: new Date().toISOString() },
       { onConflict: 'user_id,drive_file_id' },
     )
-  if (error) throw new Error(error.message)
+  if (error) throw status === 401 ? new ErroreSessione(error.message) : new Error(error.message)
 }
 
 export function abbinamentoDa(item: MediaItem, nome: NomeFilm): Partial<VoceStreaming> {
