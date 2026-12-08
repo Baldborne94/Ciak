@@ -4,6 +4,7 @@ import { etichettaGuarda } from '../lib/streaming'
 import type { FilmAMeta } from '../lib/filmAMeta'
 import type { VideoYoutube } from '../lib/useYoutubeDellaVideoteca'
 import { titoloYoutube } from '../lib/youtube'
+import { statoPerLettore } from '../lib/maratona'
 
 // Un film lasciato a metà nella videoteca, nel «Riprendi a guardare» della
 // Sala: la locandina porta alla scheda (come per le serie), il pulsante
@@ -15,7 +16,8 @@ export default function FilmDaRiprendere({ film, onTogli, youtube }: { film: Fil
   const tubo = film.youtube === true
   const titolo = tubo ? (youtube?.titolo ?? titoloYoutube(voce.nome_file ?? 'Video')) : (voce.titolo ?? voce.nome_file ?? 'Film')
   const poster = tubo ? (youtube?.copertina ?? null) : posterUrl(voce.poster_path)
-  const guarda = { to: `/streaming/${voce.drive_file_id}`, state: { titolo, file: voce.nome_file ?? undefined } }
+  // Un video di una cartella di YouTube porta la sua coda: finito, parte il prossimo.
+  const guarda = { to: `/streaming/${voce.drive_file_id}`, state: statoPerLettore({ id: voce.drive_file_id, titolo, file: voce.nome_file ?? undefined }, youtube?.coda) }
   return (
     <div className="group/card relative w-40 shrink-0 overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
       <button

@@ -16,6 +16,7 @@ export default function SagaVideoteca({
   onMaratona,
   daSistemare = 0,
   parti = false,
+  youtube = false,
   children,
 }: {
   nome: string
@@ -38,6 +39,8 @@ export default function SagaVideoteca({
   daSistemare?: number
   // Non una saga: un film solo in più file (le parti di Memories).
   parti?: boolean
+  // Non una saga: una cartella di video di YouTube, da vedere come episodi.
+  youtube?: boolean
   children: ReactNode
 }) {
   const [apertaQui, setApertaQui] = useState(false)
@@ -64,7 +67,7 @@ export default function SagaVideoteca({
             {nome} <span className="text-zinc-500">{aperta ? '▾' : '▸'}</span>
           </span>
           <span className="block truncate text-xs text-zinc-500">
-            {parti ? `Film in ${quanti} parti` : `Saga · ${quanti} film`}
+            {youtube ? `YouTube · ${quanti} video` : parti ? `Film in ${quanti} parti` : `Saga · ${quanti} film`}
             {anni && ` · ${anni}`}
             {visti > 0 && ` · ${visti === quanti ? (parti ? 'visto tutto' : 'tutti visti') : parti ? `${visti} viste` : `${visti} visti`}`}
           </span>
@@ -85,7 +88,9 @@ export default function SagaVideoteca({
                 <button
                   type="button"
                   onClick={onMaratona}
-                  title={parti ? 'Tutte le parti, una dopo l’altra' : 'Dal film a cui eri arrivato, uno dopo l’altro, senza tornare all’elenco'}
+                  title={
+                    parti ? 'Tutte le parti, una dopo l’altra' : youtube ? 'Dal video a cui eri arrivato, uno dopo l’altro, senza tornare all’elenco' : 'Dal film a cui eri arrivato, uno dopo l’altro, senza tornare all’elenco'
+                  }
                   className="text-xs font-semibold text-projector transition hover:text-zinc-100"
                 >
                   ▶ Guarda di fila
@@ -95,12 +100,12 @@ export default function SagaVideoteca({
               {/* Solo a saga aperta: chiusa, un clic per sbaglio costerebbe troppo. */}
               {onCancella && (
                 <button type="button" onClick={onCancella} disabled={cancellando} className="text-xs text-zinc-500 transition hover:text-red-400">
-                  {cancellando ? 'Cancello…' : '🗑 Cancella la saga dal disco'}
+                  {cancellando ? 'Cancello…' : youtube ? '🗑 Cancella la cartella dal disco' : '🗑 Cancella la saga dal disco'}
                 </button>
               )}
             </div>
           )}
-          <ul aria-label={parti ? `Parti di ${nome}` : `Film di ${nome}`} className="divide-y divide-theatre-800 pl-6">
+          <ul aria-label={parti ? `Parti di ${nome}` : youtube ? `Video di ${nome}` : `Film di ${nome}`} className="divide-y divide-theatre-800 pl-6">
             {children}
           </ul>
         </div>

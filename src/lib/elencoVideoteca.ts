@@ -1,7 +1,7 @@
 import { eYoutube } from './youtube'
 import { titoloVideo, type VideoFile } from './fileVideo'
 import type { Raccolta } from './raccolte'
-import { raggruppaPerCartella, raggruppaSaghe, unisciSaghe, type GruppoSaga } from './saghe'
+import { raggruppaPerCartella, raggruppaSaghe, raggruppaYoutube, unisciSaghe, type GruppoSaga } from './saghe'
 import { distinguiFile, numeroParte, sonoParti } from './partiFilm'
 import { titoloDaMostrare, type VoceStreaming } from './streaming'
 import { posterUrl } from './tmdb'
@@ -96,8 +96,11 @@ export function componiVideoteca(
     })
   }
   const filmPerId = new Map(film.map((f) => [f.riga.id, f]))
+  // I video di YouTube per cartella, come episodi (vedi raggruppaYoutube): non
+  // stanno in una saga di TMDB né in una raccolta di film.
+  const perYoutube = raggruppaYoutube(film.filter((f) => eYoutube(f.video)).map((f) => ({ id: f.riga.id, cartella: f.video.cartella, file: f.video.name })))
   const perSaghe = raggruppaSaghe(
-    film.map((f) => ({ id: f.riga.id, chiave: chiaveTitolo(f.riga.id), anno: f.riga.anno })),
+    film.filter((f) => !eYoutube(f.video)).map((f) => ({ id: f.riga.id, chiave: chiaveTitolo(f.riga.id), anno: f.riga.anno })),
     // Le saghe di TMDB e quelle fatte a mano (le liste segnate come saga).
     unisciSaghe(info.saghe, raccolte),
   )
@@ -119,8 +122,8 @@ export function componiVideoteca(
       ids: g.film.map((f) => f.riga.id),
     }))
   const nelleParti = new Set(perParti.flatMap((g) => g.ids))
-  const gruppiSaga = [...perSaghe.saghe, ...perCartella.saghe, ...perParti]
-  const voci = perCartella.sciolti.filter((id) => !nelleParti.has(id)).map((id) => filmPerId.get(id) as FilmDellElenco)
+  const gruppiSaga = [...perSaghe.saghe, ...perCartella.saghe, ...perParti, ...perYoutube.saghe]
+  const voci = [...perCartella.sciolti.filter((id) => !nelleParti.has(id)), ...perYoutube.sciolti].map((id) => filmPerId.get(id) as FilmDellElenco)
   const saghe = new Map<string, GruppoSaga>(gruppiSaga.map((g) => [g.chiave, g]))
   for (const g of gruppiSaga) {
     const suoi = g.ids.map((id) => (filmPerId.get(id) as FilmDellElenco).riga)
@@ -222,7 +225,9 @@ export function titoliPerScheda(video: VideoFile[], archivio: Map<string, VoceSt
         return `nome:${(voce && titoloDaMostrare(voce)) ?? titoloVideo(perId.get(id) as VideoFile)}`
       }),
     )
-    conti.set(scheda, serie.length + film.size + (suoi.length - daRaggruppare.length))
+    // I video di YouTube: una cartella con più video è un titolo, come una serie.
+    const youtube = raggruppaYoutube(suoi.filter(eYoutube).map((v) => ({ id: v.id, cartella: v.cartella, file: v.name })))
+    conti.set(scheda, serie.length + film.size + youtube.saghe.length + youtube.sciolti.length)
   }
   return conti
 }
