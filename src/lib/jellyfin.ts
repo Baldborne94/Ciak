@@ -296,6 +296,9 @@ export function videoDaJellyfin(elementi: ElementoGrezzo[], librerie: LibreriaGr
       mimeType: `video/${estensione}`,
       cartella,
       serie: cartella && stagioneDaCartella(cartella) !== null ? sopra : null,
+      // Come dalla cartella collegata: senza, gli extra di un film in una
+      // cartella che Jellyfin non riconosce come extra non si nascondevano.
+      sopra,
       categoria,
       aggiunto: e.DateCreated ?? null,
       // La durata: il peso Jellyfin non lo dice, e senza un promo di dieci

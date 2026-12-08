@@ -28,6 +28,7 @@ import {
   parametriVideo,
   copertineJellyfin,
 } from './jellyfin'
+import { senzaExtra } from './fileVideo'
 
 beforeEach(() => {
   const dati = new Map<string, string>()
@@ -71,6 +72,7 @@ describe('videoDaJellyfin', () => {
         mimeType: 'video/mp4',
         cartella: 'Song of the Sea (2014)',
         serie: null,
+        sopra: null,
         categoria: 'FILM',
         aggiunto: '2026-10-11T16:54:44Z',
       },
@@ -88,6 +90,23 @@ describe('videoDaJellyfin', () => {
     )
     expect(v[0]).toMatchObject({ categoria: 'ANIME', cartella: 'Perfect Blue (1997)', serie: null })
     expect(v[1]).toMatchObject({ categoria: null, cartella: null })
+  })
+
+  // Gli extra di un film nella sua cartella si nascondono sapendo la cartella
+  // sopra quella degli extra (senzaExtra). Dal server di casa non la si
+  // sapeva, e una cartella che Jellyfin non riconosce come extra («Extras.Sujaidr»,
+  // «Featurettes/Behind the Studio») faceva delle interviste una serie col
+  // nome del film, accanto al film.
+  it('sa la cartella sopra, così gli extra di un film si nascondono come dalla cartella collegata', () => {
+    const v = videoDaJellyfin(
+      [
+        { Id: ID, Type: 'Movie', Path: '/volume1/Anime/Spirited Away (2001)/Spirited Away (2001).mkv' },
+        { Id: ID2, Type: 'Video', Path: '/volume1/Anime/Spirited Away (2001)/Featurettes/Behind the Microphone.mkv' },
+      ],
+      [{ Name: 'Anime', Locations: ['/volume1/Anime'] }],
+    )
+    expect(v[1]).toMatchObject({ cartella: 'Featurettes', sopra: 'Spirited Away (2001)' })
+    expect(senzaExtra(v).visibili.map((x) => x.name)).toEqual(['Spirited Away (2001).mkv'])
   })
 
   it('un film direttamente nella cartella della categoria non ha una cartella sua', () => {
