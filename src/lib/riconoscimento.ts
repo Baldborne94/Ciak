@@ -81,7 +81,9 @@ function segnaControllato(fileId: string): void {
 // finivano negli «Altri episodi»: sono speciali.
 // v21: i corti nelle raccolte per anno, col codice della data d'uscita davanti
 // e la serie in fondo («061033DVD I Like Mountain Music MM»).
-export const VERSIONE_RICONOSCIMENTO = 21
+// v22: la seconda versione di un episodio («Golden Kamuy - S05E01v2»), che era
+// un film.
+export const VERSIONE_RICONOSCIMENTO = 22
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {

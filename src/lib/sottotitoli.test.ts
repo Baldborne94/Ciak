@@ -276,6 +276,14 @@ describe('filmDaCercare: serie in cartelle scritte a modo loro', () => {
     })
     expect(filmDaCercare('Show.S01E01-E02.mkv', null)).toMatchObject({ titolo: 'Show', stagione: 1, episodio: 1 })
   })
+
+  it('la seconda versione di un episodio («S05E01v2») è sempre quell’episodio', () => {
+    // La stagione 5 di Golden Kamuy (Judas) compariva come tredici film col
+    // nome della cartella: dopo «E01» veniva «v2», e la parola non finiva.
+    const cartella = '[Judas] Golden Kamuy (Season 05) [1080p][HEVC x265 10bit][Dual-Audio][Multi-Subs]'
+    expect(filmDaCercare('[Judas] Golden Kamuy - S05E01v2.mkv', cartella, 'Golden Kamuy')).toEqual({ titolo: 'Golden Kamuy', stagione: 5, episodio: 1 })
+    expect(filmDaCercare('Show.S01E12v3.1080p.WEB.mkv', null)).toMatchObject({ titolo: 'Show', stagione: 1, episodio: 12 })
+  })
 })
 
 describe('cartellaRaccolta', () => {

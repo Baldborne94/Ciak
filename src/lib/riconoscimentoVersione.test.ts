@@ -43,6 +43,7 @@ const CAMPIONE: [string, string | null, string | null][] = [
   ['Robot Chicken S01E18X01 Adultizzle Swizzle.mkv', 'Season 1', 'Robot Chicken'],
   ['061033DVD I Like Mountain Music MM.mkv', '1933', null],
   ['1933 - 111833DVD Buddy\'s Beer Garden LT.mkv', '1933', null],
+  ['[Judas] Golden Kamuy - S05E01v2.mkv', '[Judas] Golden Kamuy (Season 05) [1080p][HEVC x265 10bit][Dual-Audio][Multi-Subs]', 'Golden Kamuy'],
 ]
 
 const CARTELLE = ['Season 03', 'S01', 'OADs', 'Speicals', 'Special Forces', 'DVD Extras Special Features', 'Shorts & Specials', 'Extra Ordinary (2019)', 'Serie TV', 'Se7en (1995)', 'Extras.Sujaidr', 'Extra.Ordinary']
@@ -66,6 +67,6 @@ describe('versione del riconoscimento', () => {
     expect(
       { versione: VERSIONE_RICONOSCIMENTO, impronta: impronta(letture) },
       'Le regole di lettura dei nomi sono cambiate: alza VERSIONE_RICONOSCIMENTO in src/lib/riconoscimento.ts (col suo commento), poi copia qui la nuova versione e la nuova impronta.',
-    ).toEqual({ versione: 21, impronta: '38816ad8' })
+    ).toEqual({ versione: 22, impronta: '51c9939b' })
   })
 })
