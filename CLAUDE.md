@@ -603,6 +603,15 @@ Due guardie automatiche, oltre ai test veri e propri:
     (`--embed-chapters`);
   - la **partenza da un secondo preciso**: `state.da` nella navigazione al
     lettore vince sul punto di ripresa.
+  - la **partenza coi sottotitoli** (`attesaSottotitoli.ts`): quelli dentro un
+    MKV Jellyfin li estrae leggendo il file, la prima volta in secondi, e il
+    film partiva senza. Chi li tiene accesi aspetta che ne arrivi uno, al più
+    `ATTESA_MASSIMA_MS`: la partenza automatica si ferma al suo «play»
+    (`suPlay`) e riparte da sé; un play premuto durante l'attesa vince, e
+    «Preparo i sottotitoli… ▶ Guarda senza aspettare» compare solo a video
+    fermato. Dopo il primo minuto di un episodio si chiedono già a Jellyfin
+    quelli del successivo (`usePreparaProssimo`), così di solito non si
+    aspetta affatto.
   - i **tempi di TheIntroDB si correggono** (`PuntiSigla.scarto`,
     `conScarto`, `correzioneFine`): sono di un'edizione, e il file può averne
     un'altra (South Park: sigla «fino a 0:43» che finiva a 0:35). Riportando

@@ -58,6 +58,8 @@ import { useModalitaNotte } from '../lib/useModalitaNotte'
 import { suTouch } from '../lib/dispositivo'
 import { sorgenteAnteprime } from '../lib/anteprime'
 import { useIndiceDialoghi } from '../lib/useIndiceDialoghi'
+import { useAttesaSottotitoli, usePreparaProssimo } from '../lib/attesaSottotitoli'
+import AttesaSottotitoli from '../components/AttesaSottotitoli'
 
 // Il lettore di Ciak: un <video> che legge il file dal disco (la cartella
 // collegata, un file scelto a mano o la copia salvata in Ciak) o dal server di
@@ -184,6 +186,9 @@ function LettoreStreaming() {
   }, [])
 
   const cc = useSceltaSottotitoli(tracce, fileId)
+  // Si parte coi sottotitoli già arrivati, e quelli dell'episodio dopo si preparano prima.
+  const attesaSub = useAttesaSottotitoli(videoRef, fileId, usaSalvati ? 'pronti' : sub.stato)
+  usePreparaProssimo(videoRef, archivio.prossimo?.drive_file_id)
   // La barra dei comandi di Ciak c'è a video fermo, al tocco e col mouse, e
   // sparisce dopo qualche secondo di visione; con un menu aperto resta.
   const riquadroVideo = useRef<HTMLDivElement>(null)
@@ -398,7 +403,7 @@ function LettoreStreaming() {
           }}
           onPause={() => archivio.suPausa()}
           onEnded={() => sigle.setFinito(true)}
-          onPlay={() => sigle.setFinito(false)}
+          onPlay={(e) => (sigle.setFinito(false), attesaSub.suPlay(e.currentTarget))}
           // Un salto fallito riprende dal punto scelto, non da quello di prima;
           // uno che non finisce mai viene segnalato.
           onSeeking={(e) => {
@@ -490,6 +495,7 @@ function LettoreStreaming() {
             />
           )}
         </BarraLettore>
+        {attesaSub.fermo && <AttesaSottotitoli onGuarda={attesaSub.guardaSubito} />}
         <ComandiSigla
           saltaInVista={saltaSiglaInVista}
           onSalta={() => sigle.saltaSigla()}
