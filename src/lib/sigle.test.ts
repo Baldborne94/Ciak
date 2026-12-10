@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  cartelloProssimo,
+  SECONDI_CARTELLO_PROSSIMO,
   conScarto,
   correzioneFine,
   DURATA_SIGLA_PREDEFINITA,
@@ -246,5 +248,27 @@ describe('lo scarto di TheIntroDB', () => {
     vi.stubGlobal('localStorage', { getItem: (k: string) => memoria.get(k) ?? null, setItem: (k: string, v: string) => void memoria.set(k, v) })
     salvaPuntiSigla('tv-2190', { ...PUNTI_VUOTI, scarto: -8 })
     expect(leggiPuntiSigla('tv-2190').scarto).toBe(-8)
+  })
+})
+
+// Il riquadro del prossimo episodio copriva immagine e sottotitoli per minuti:
+// in Shōgun i titoli di coda di TheIntroDB partivano a 52:50 di 58:29, con
+// la scena ancora in corso; il momento giusto era 56:52, sui titoli in nero.
+describe('cartelloProssimo', () => {
+  const durata = 58 * 60 + 29
+  it('nei titoli di coda compare solo nell’ultimo minuto e quaranta', () => {
+    expect(cartelloProssimo(52 * 60 + 50, durata, true)).toBe(false)
+    expect(cartelloProssimo(durata - SECONDI_CARTELLO_PROSSIMO - 1, durata, true)).toBe(false)
+    expect(cartelloProssimo(56 * 60 + 52, durata, true)).toBe(true)
+    expect(cartelloProssimo(durata - 1, durata, true)).toBe(true)
+  })
+
+  it('titoli di coda più corti si aspettano: prima dei titoli niente riquadro', () => {
+    expect(cartelloProssimo(durata - 60, durata, false)).toBe(false)
+  })
+
+  it('senza durata non si sa quando finisce: niente riquadro', () => {
+    expect(cartelloProssimo(100, null, true)).toBe(false)
+    expect(cartelloProssimo(100, 0, true)).toBe(false)
   })
 })

@@ -58,6 +58,8 @@ import { useModalitaNotte } from '../lib/useModalitaNotte'
 import { suTouch } from '../lib/dispositivo'
 import { sorgenteAnteprime } from '../lib/anteprime'
 import { useIndiceDialoghi } from '../lib/useIndiceDialoghi'
+import { useAttesaSottotitoli, usePreparaProssimo } from '../lib/attesaSottotitoli'
+import AttesaSottotitoli from '../components/AttesaSottotitoli'
 
 // Il lettore di Ciak: un <video> che legge il file dal disco (la cartella
 // collegata, un file scelto a mano o la copia salvata in Ciak) o dal server di
@@ -159,7 +161,7 @@ function LettoreStreaming() {
   // lettore, dalla tastiera (N, P) e dalla schermata di blocco del telefono.
   const { prossimo, precedente, filmDopo, vaiAlProssimo, vaiAlPrecedente } = useViciniNelLettore(fileId, archivio, stato?.coda)
   const sigle = useSigleLettore(videoRef, archivio.voce, !!prossimo, vaiAlProssimo)
-  const { serie, inCoda, finito, codaAutomatica } = sigle
+  const { serie, inCoda, cartelloProssimo, finito, codaAutomatica } = sigle
   useEffect(() => {
     const v = videoRef.current
     if (archivioCaricato && v && v.readyState >= 1 && !stato?.da) applicaRipresa(v)
@@ -184,6 +186,9 @@ function LettoreStreaming() {
   }, [])
 
   const cc = useSceltaSottotitoli(tracce, fileId)
+  // Si parte coi sottotitoli già arrivati, e quelli dell'episodio dopo si preparano prima.
+  const attesaSub = useAttesaSottotitoli(videoRef, fileId, usaSalvati ? 'pronti' : sub.stato)
+  usePreparaProssimo(videoRef, archivio.prossimo?.drive_file_id)
   // La barra dei comandi di Ciak c'è a video fermo, al tocco e col mouse, e
   // sparisce dopo qualche secondo di visione; con un menu aperto resta.
   const riquadroVideo = useRef<HTMLDivElement>(null)
@@ -398,7 +403,7 @@ function LettoreStreaming() {
           }}
           onPause={() => archivio.suPausa()}
           onEnded={() => sigle.setFinito(true)}
-          onPlay={() => sigle.setFinito(false)}
+          onPlay={(e) => (sigle.setFinito(false), attesaSub.suPlay(e.currentTarget))}
           // Un salto fallito riprende dal punto scelto, non da quello di prima;
           // uno che non finisce mai viene segnalato.
           onSeeking={(e) => {
@@ -490,12 +495,14 @@ function LettoreStreaming() {
             />
           )}
         </BarraLettore>
+        {attesaSub.fermo && <AttesaSottotitoli onGuarda={attesaSub.guardaSubito} />}
         <ComandiSigla
           saltaInVista={saltaSiglaInVista}
           onSalta={() => sigle.saltaSigla()}
           rivedi={sigle.rivedi !== null}
           onRivedi={sigle.rivediSigla}
-          prossimo={inCoda || finito || codaAutomatica ? archivio.prossimo : null}
+          // Non per tutti i titoli di coda, se li si guarda (vedi cartelloProssimo).
+          prossimo={cartelloProssimo || finito || codaAutomatica ? archivio.prossimo : null}
           filmDopo={finito ? filmDopo : null}
           finito={finito || codaAutomatica}
           onProssimo={sigle.prossimoDallaSigla}

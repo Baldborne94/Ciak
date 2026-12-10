@@ -974,9 +974,13 @@ test('maratona: si salta la sigla, poi la sigla finale, e l episodio dopo parte 
   await page.getByRole('button', { name: '⏭ Salta sigla' }).click()
   expect(await page.evaluate(() => (document.querySelector('video') as HTMLVideoElement & { salto?: number }).salto)).toBe(120)
   await expect(page.getByRole('button', { name: '⏭ Salta sigla' })).toHaveCount(0)
-  // La sigla finale: si può già passare all'episodio dopo, ma non parte da solo.
-  await portaIlVideoA(page, 3500, 3600)
+  // La sigla finale: il riquadro non copre ancora immagine e sottotitoli
+  // (compariva coi titoli di coda, minuti prima della fine)…
+  await portaIlVideoA(page, 3400, 3600)
   const prossimo = page.getByRole('region', { name: 'Prossimo episodio' })
+  await expect(prossimo).toHaveCount(0)
+  // …e nell'ultimo minuto e quaranta c'è, ma non parte da solo.
+  await portaIlVideoA(page, 3520, 3600)
   await expect(prossimo).toContainText('Prossimo · S1 · E2')
   await expect(prossimo).toContainText('Inizia alla fine di questo episodio')
   await expect(prossimo.getByRole('button', { name: '▶ Guarda ora' })).toBeVisible()
@@ -1042,7 +1046,8 @@ test('un episodio ricodificato: il prossimo episodio è il file nuovo, che eredi
   // S1E2 ora risulta visto: si apre l'episodio 1 direttamente.
   await page.goto(`/streaming/${ID['video-song-0001']}`)
   await expect(page.getByRole('heading', { name: 'Shōgun · S1E1' })).toBeVisible()
-  await videoA(page, 3480)
+  // Il riquadro del prossimo episodio compare nell'ultimo minuto e quaranta.
+  await videoA(page, 3580)
   await page.getByRole('region', { name: 'Prossimo episodio' }).getByRole('button', { name: '▶ Guarda ora' }).click()
   await expect(page).toHaveURL(alLettore('video-shogun-02'))
 })
