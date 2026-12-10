@@ -145,8 +145,10 @@ const INTERVALLO = /[([]\d{1,3} \d{1,3}[)\]]/
 // «Shogun.S01E01.Anjin.1080p.mkv» → Shogun, stagione 1, episodio 1.
 // «S03E04», e anche un episodio doppio, «S03E03E04» o «S01E01-E02»: un file
 // solo con due episodi, che si legge col primo. Senza, dopo «E03» veniva
-// subito un'altra lettera, la parola non finiva, e il file era un film.
-const EPISODIO_SE = /\bS(\d{1,2}) ?E(\d{1,3})(?:-?E\d{1,3})*\b/i
+// subito un'altra lettera, la parola non finiva, e il file era un film. Lo
+// stesso per la seconda versione di una release, «S05E01v2»: la stagione 5 di
+// Golden Kamuy erano tredici film.
+const EPISODIO_SE = /\bS(\d{1,2}) ?E(\d{1,3})(?:-?E\d{1,3})*(?:v\d)?\b/i
 
 export function analizzaNomeFilm(nome: string): NomeFilm {
   const letto = leggiNome(nome)
