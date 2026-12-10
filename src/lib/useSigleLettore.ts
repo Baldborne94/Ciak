@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import {
+  cartelloProssimo,
   PUNTI_VUOTI,
   arrivoSalto,
   codaSiglaRaggiunta,
@@ -41,6 +42,8 @@ export function useSigleLettore(
   // «Salta sigla» fisso, solo toccando, o niente (vedi `pulsanteSigla`).
   const [pulsante, setPulsante] = useState<'fisso' | 'con-comandi' | null>('con-comandi')
   const [inCoda, setInCoda] = useState(false)
+  // I titoli di coda, nell'ultimo minuto e quaranta: lì compare il riquadro del prossimo episodio.
+  const [fineVicina, setFineVicina] = useState(false)
   const [finito, setFinito] = useState(false)
   const [siglaSaltata, setSiglaSaltata] = useState(false)
   // Le caselle «salta sempre»: valgono per tutte le serie.
@@ -147,6 +150,8 @@ export function useSigleLettore(
     const durataVideo = Number.isFinite(v.duration) ? v.duration : null
     const coda = codaEsatta ? t >= codaEsatta.da : inSiglaFinale(t, durataVideo)
     if (coda !== inCoda) setInCoda(coda)
+    const vicina = cartelloProssimo(t, durataVideo, coda)
+    if (vicina !== fineVicina) setFineVicina(vicina)
     const partenzaSigla = siglaEsatta ? siglaEsatta.da : punti.inizio
     if (scelte.inizio && !siglaSaltata && inizioSiglaRaggiunto(t, partenzaSigla)) saltaSigla(true)
     // Dalla sigla finale parte il conto alla rovescia; tornando indietro si
@@ -190,6 +195,10 @@ export function useSigleLettore(
     cambiaScelte,
     pulsante,
     inCoda,
+    // Il riquadro del prossimo episodio: con «passa subito» coi titoli di coda
+    // (è da lì che si salta, e Ciak impara dove partono), se no solo verso la
+    // fine, per non coprire immagine e sottotitoli (vedi cartelloProssimo).
+    cartelloProssimo: scelte.fine ? inCoda : fineVicina,
     finito,
     setFinito,
     codaAutomatica,

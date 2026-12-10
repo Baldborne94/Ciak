@@ -614,7 +614,11 @@ Due guardie automatiche, oltre ai test veri e propri:
     barra, col fotogramma e il titolo dal catalogo (`useEpisodiStagione`),
     «Prossimo · S27 · E5», «Inizia alla fine di questo episodio» durante la
     sigla finale e il conto alla rovescia a episodio finito, «▶ Guarda ora»
-    e «Annulla».
+    e «Annulla». Chi guarda la sigla finale («fino alla fine») lo vede solo
+    nei titoli di coda e nell'ultimo minuto e quaranta (`cartelloProssimo`,
+    `SECONDI_CARTELLO_PROSSIMO`): coi titoli di TheIntroDB di Shōgun
+    copriva per cinque minuti la scena e i sottotitoli. Con «passa subito»
+    compare coi titoli, perché è da lì che si salta.
   - la **maratona di una saga** (`maratona.ts`, `useViciniNelLettore`): un
     film aperto da una saga dell'elenco o dal cofanetto della Cineteca porta
     la coda dei suoi film nello stato della navigazione (`state.coda`,

@@ -15,6 +15,18 @@ const DURATE_SIGLA = Array.from({ length: 28 }, (_, i) => 15 + i * 5)
 // Il conto alla rovescia prima dell'episodio dopo, a fine episodio.
 export const SECONDI_AL_PROSSIMO = 10
 
+// Il riquadro del prossimo episodio, se la sigla finale la si guarda («fino
+// alla fine»): dentro i titoli di coda, e mai prima dell'ultimo minuto e
+// quaranta. Compariva coi titoli di coda di TheIntroDB, e in Shōgun erano a
+// 52:50 di 58:29, con la scena ancora in corso: per minuti copriva l'immagine
+// e i sottotitoli. Cento secondi sono la sigla finale di un anime (un minuto e
+// mezzo) e, nelle serie, i titoli su sfondo nero; titoli più corti si
+// aspettano. Intanto «⏭» nella barra e N portano già all'episodio dopo.
+export const SECONDI_CARTELLO_PROSSIMO = 100
+export function cartelloProssimo(posizione: number, durata: number | null, inCoda: boolean): boolean {
+  return inCoda && !!durata && durata > 0 && durata - posizione <= SECONDI_CARTELLO_PROSSIMO
+}
+
 // Senza sapere dove sta la sigla, il pulsante resta nei primi minuti. Se la
 // serie ha già il suo punto, solo intorno a quello: a 3:25 di un episodio di
 // South Park, con la sigla a 0:04, «Salta sigla» non aveva più senso. Si

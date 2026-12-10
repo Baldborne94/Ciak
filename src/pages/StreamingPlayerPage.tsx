@@ -159,7 +159,7 @@ function LettoreStreaming() {
   // lettore, dalla tastiera (N, P) e dalla schermata di blocco del telefono.
   const { prossimo, precedente, filmDopo, vaiAlProssimo, vaiAlPrecedente } = useViciniNelLettore(fileId, archivio, stato?.coda)
   const sigle = useSigleLettore(videoRef, archivio.voce, !!prossimo, vaiAlProssimo)
-  const { serie, inCoda, finito, codaAutomatica } = sigle
+  const { serie, inCoda, cartelloProssimo, finito, codaAutomatica } = sigle
   useEffect(() => {
     const v = videoRef.current
     if (archivioCaricato && v && v.readyState >= 1 && !stato?.da) applicaRipresa(v)
@@ -495,7 +495,8 @@ function LettoreStreaming() {
           onSalta={() => sigle.saltaSigla()}
           rivedi={sigle.rivedi !== null}
           onRivedi={sigle.rivediSigla}
-          prossimo={inCoda || finito || codaAutomatica ? archivio.prossimo : null}
+          // Non per tutti i titoli di coda, se li si guarda (vedi cartelloProssimo).
+          prossimo={cartelloProssimo || finito || codaAutomatica ? archivio.prossimo : null}
           filmDopo={finito ? filmDopo : null}
           finito={finito || codaAutomatica}
           onProssimo={sigle.prossimoDallaSigla}
