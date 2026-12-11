@@ -1,10 +1,47 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   TABELLE_ESPORTATE,
   costruisciEsportazione,
+  esportaTutto,
   nomeFileEsportazione,
   riassuntoEsportazione,
 } from './exportData'
+
+// Un database finto che, come PostgREST, rifiuta di ordinare per una colonna
+// che la tabella non ha. Le colonne sono quelle di supabase/schema*.sql.
+const COLONNE: Record<string, string[]> = {
+  user_titles: ['id', 'created_at'],
+  user_diary: ['id', 'created_at'],
+  user_lists: ['id', 'created_at'],
+  user_list_items: ['id', 'added_at'],
+  user_episodes: ['id', 'watched_at'],
+  user_entities: ['id', 'created_at'],
+  user_alerts: ['id', 'created_at'],
+  user_trailers: ['id', 'created_at'],
+  user_preferences: ['id', 'updated_at'],
+  user_streaming: ['id', 'updated_at'],
+  user_sottogeneri: ['id', 'updated_at'],
+  user_continua_tolti: ['id', 'updated_at'],
+}
+vi.mock('./supabase', () => ({
+  supabase: {
+    from: (tabella: string) => {
+      let colonna = ''
+      const query = {
+        select: () => query,
+        eq: () => query,
+        order: (c: string) => ((colonna = c), query),
+        // Una riga per tabella: la prima pagina, poi nient'altro.
+        range: async (da: number) =>
+          COLONNE[tabella]?.includes(colonna)
+            ? { data: da === 0 ? [{ id: `${tabella}-1` }] : [], error: null }
+            : { data: null, error: { message: `column ${tabella}.${colonna} does not exist` } },
+      }
+      return query
+    },
+  },
+}))
+vi.mock('./schemaVersion', () => ({ leggiSchema: async () => ({ stato: 'aggiornato', versione: 26 }) }))
 
 const UTENTE = { id: 'u1', email: 'spettatore@ciak.test' }
 const QUANDO = new Date('2026-08-30T21:00:00Z')
@@ -94,5 +131,17 @@ describe('riassuntoEsportazione', () => {
       QUANDO,
     )
     expect(riassuntoEsportazione(dati)).toContain('user_trailers')
+  })
+})
+
+// Il backup ordinava tutto per `created_at`, che sei tabelle su dodici non
+// hanno: la videoteca, gli episodi visti, gli elementi delle liste… mancavano
+// da ogni backup, scritti solo fra i «problemi» del file.
+describe('esportaTutto', () => {
+  it('porta via tutte le tabelle, anche quelle senza la data di creazione', async () => {
+    const dati = await esportaTutto(UTENTE, QUANDO)
+    expect(dati.problemi).toEqual([])
+    expect(Object.keys(dati.tabelle).sort()).toEqual([...TABELLE_ESPORTATE].sort())
+    expect(dati.tabelle.user_streaming).toHaveLength(1)
   })
 })
