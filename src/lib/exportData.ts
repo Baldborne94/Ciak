@@ -109,8 +109,10 @@ export async function esportaTutto(
           .select('*')
           .eq('user_id', utente.id)
           // Ordine stabile: due backup dello stesso archivio devono somigliarsi,
-          // altrimenti confrontarli è impossibile.
-          .order('created_at', { ascending: true })
+          // altrimenti confrontarli è impossibile. Per `id`, che tutte hanno:
+          // `created_at` manca a sei tabelle su dodici (la videoteca, gli
+          // episodi visti, gli elementi delle liste…), e mancavano dal backup.
+          .order('id', { ascending: true })
           .range(from, to),
       )
     } catch (e) {
