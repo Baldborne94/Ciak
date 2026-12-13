@@ -2212,11 +2212,13 @@ test('il lettore legge solo la riga del file e gli episodi della sua serie, non 
   // Centinaia di righe a ogni episodio: sul telefono arrivavano dopo che il
   // film era già partito, e intanto il lettore non sapeva da dove riprendere.
   await conVideoFermo(page)
-  await mockCartella(page, { conShogun: true })
-  const riga = (id: string, episodio: number) => ({
+  await mockCartella(page, { conShogun: true, conShogunPrimo: true })
+  const primo = ID['video-shogun-01']
+  await titoliShogunVerificati(page)
+  const riga = (chiave: string, episodio: number) => ({
     user_id: E2E_USER.id,
-    drive_file_id: id,
-    nome_file: `Shogun.S01E0${episodio}.mkv`,
+    drive_file_id: ID[chiave],
+    nome_file: nome(VIDEO[chiave]),
     tmdb_id: 126308,
     media_type: 'tv',
     titolo: 'Shōgun',
@@ -2228,36 +2230,61 @@ test('il lettore legge solo la riga del file e gli episodi della sua serie, non 
     visto_il: null,
     abbinato_a_mano: false,
   })
-  await mockSupabase(page, {
-    user_streaming: [riga(ID['video-shogun-01'], 1), riga(ID['video-shogun-02'], 2), { ...riga(ID['video-altro-0001'], 1), tmdb_id: 999, titolo: 'Altro' }],
-  })
+  const righe = [
+    riga('video-shogun-01', 1),
+    riga('video-shogun-02', 2),
+    { ...riga('video-shogun-01', 1), drive_file_id: ID['video-altro-0001'], nome_file: 'Altro.mp4', tmdb_id: 999, titolo: 'Altro' },
+  ]
+  await mockSupabase(page, { user_streaming: righe })
   await page.goto('/streaming')
-  await collega(page)
-  await expect(page.getByText('B99 S7E2', { exact: true })).toBeVisible()
-  // La videoteca ha finito di leggere l'archivio (a pagine: l'ultima richiesta,
-  // quella vuota, arriva dopo): la serie ha il suo titolo. Contando prima, la
-  // coda di quella lettura finiva fra le letture del lettore.
+  // La lettura dell'archivio finisce con una pagina vuota. Aspetta quella
+  // risposta prima di aprire il lettore, così le due letture restano distinte.
+  const [fineArchivio] = await Promise.all([
+    page.waitForResponse((response) => {
+      const { pathname, searchParams } = new URL(response.url())
+      return response.request().method() === 'GET' && response.ok()
+        && pathname === '/rest/v1/user_streaming' && searchParams.get('offset') === String(righe.length)
+        && !searchParams.has('tmdb_id') && !searchParams.has('drive_file_id')
+    }),
+    collega(page),
+  ])
+  expect(await fineArchivio.json()).toEqual([])
   await expect(page.getByRole('button', { name: /Shōgun/ })).toBeVisible()
 
-  const letture: string[] = []
-  page.on('request', (r) => {
-    if (r.method() === 'GET' && r.url().includes('/rest/v1/user_streaming')) letture.push(decodeURIComponent(r.url()))
+  const lettore = `/streaming/${primo}`
+  const letture: { file: string | null; serie: string | null }[] = []
+  let nelLettore = false
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) nelLettore = new URL(frame.url()).pathname === lettore
   })
-  await page.goto(`/streaming/${ID['video-shogun-01']}`)
+  page.on('request', (r) => {
+    if (!nelLettore || r.method() !== 'GET') return
+    const { pathname, searchParams } = new URL(r.url())
+    if (pathname === '/rest/v1/user_streaming') {
+      letture.push({ file: searchParams.get('drive_file_id'), serie: searchParams.get('tmdb_id') })
+    }
+  })
+  await page.goto(lettore)
   // Il prossimo episodio c'è: gli episodi della serie sono arrivati.
   await expect(page.getByRole('button', { name: /Prossimo episodio: S1E2/ })).toBeVisible()
-  expect(letture.length).toBeGreaterThan(0)
-  for (const url of letture) expect(url).toMatch(new RegExp(`drive_file_id=eq\\.${ID['video-shogun-01']}|tmdb_id=eq\\.126308`))
+  const soloFile = { file: `eq.${primo}`, serie: null }
+  const soloSerie = { file: null, serie: 'eq.126308' }
+  await expect.poll(() => letture).toEqual(expect.arrayContaining([soloFile, soloSerie]))
+  for (const lettura of letture) expect([soloFile, soloSerie]).toContainEqual(lettura)
 })
 
-// Due episodi di Shōgun, già riconosciuti, e la cartella già collegata.
-async function apriShogun(page: Page, initScript?: () => void) {
-  if (initScript) await page.addInitScript(initScript)
+async function titoliShogunVerificati(page: Page) {
   // Titoli già verificati: altrimenti la videoteca li ricontrolla in sottofondo
   // e il finto TMDB li rinomina a test in corso.
   await page.addInitScript((ids) => {
     for (const id of ids) localStorage.setItem(`ciak:titolo-originale-v3:${id}`, '1')
   }, [ID['video-shogun-01'], ID['video-shogun-02']])
+}
+
+// Due episodi di Shōgun, già riconosciuti, e la cartella già collegata.
+async function apriShogun(page: Page, initScript?: () => void) {
+  if (initScript) await page.addInitScript(initScript)
+  await titoliShogunVerificati(page)
   await conVideoFermo(page)
   await mockCartella(page, { conShogun: true, conShogunPrimo: true })
   const riga = (id: string, episodio: number) => ({
