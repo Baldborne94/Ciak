@@ -136,6 +136,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('nel negozio gli scaffali sono per genere: si prende una custodia, la si apre e il disco fa partire il film', async ({ page }) => {
+  await page.clock.install()
   await entra(page)
 
   // Un cartello per reparto, col genere principale di ogni titolo.
@@ -161,20 +162,42 @@ test('nel negozio gli scaffali sono per genere: si prende una custodia, la si ap
     w.schermoIntero = []
     document.addEventListener('fullscreenchange', () => w.schermoIntero.push(document.fullscreenElement === document.documentElement ? `dentro ${location.pathname}` : 'fuori'))
   })
-  await custodia.getByRole('button', { name: '▶ Guarda «Alien»' }).click()
+  const guarda = custodia.getByRole('button', { name: '▶ Guarda «Alien»' })
+  await guarda.click({ trial: true })
+  // Fermiamo il tempo prima del clic, che resta un gesto reale per lo schermo
+  // intero. Con l'orologio fermo Playwright non può attendere i fotogrammi
+  // necessari a un clic sul locator, quindi usiamo le coordinate del pulsante.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  const pulsante = (await guarda.boundingBox())!
+  await page.mouse.click(pulsante.x + pulsante.width / 2, pulsante.y + pulsante.height / 2)
 
   // Il disco va in sala: la porta in fondo dice «In proiezione», il
   // cartellone sopra lo schermo il titolo, e scorre il conto alla rovescia.
+  // Dal clic passano anche i 650 ms in cui il disco esce dalla custodia.
+  // Campioniamo appena dentro ciascuna fase, lontano dai confini dei timer.
+  const caricaDvd = 3_200
+  const primoNumero = 5_900
+  await page.clock.runFor(caricaDvd)
   await expect(page.getByRole('status').filter({ hasText: 'In sala: Alien' })).toBeAttached()
   await expect(page.locator('[data-sala-cinema]')).toContainText('Stasera in sala')
   await expect(page.locator('[data-sala-cinema]')).toContainText('Alien')
   // Prima il disco va nel lettore DVD sotto lo schermo.
   await expect(page.locator('[data-lettore-dvd="carica"] [data-disco]')).toBeAttached()
-  await expect(page.locator('[data-conto]')).toHaveText('3')
+  // Ogni cifra dura solo 400 ms. Facciamo avanzare il copione un numero per
+  // volta, così il runner non può arrivare quando il 3 è già scomparso.
+  await page.clock.runFor(primoNumero - caricaDvd)
   await expect(page.locator('[data-lettore-dvd]')).toHaveAttribute('data-lettore-dvd', 'acceso')
+  const conto = page.locator('[data-conto]')
+  await expect(conto).toHaveText('3')
+  const passoConto = 400
+  await page.clock.runFor(passoConto)
+  await expect(conto).toHaveText('2')
+  await page.clock.runFor(passoConto)
+  await expect(conto).toHaveText('1')
   // Poi lo schermo si allarga, ed è il lettore: già a schermo intero, chiesto
   // entrando in sala, al buio (dopo cinque secondi dal clic il browser non lo
   // concederebbe più; chiesto al clic, la sala si ridisegnava mentre ci si girava).
+  await page.clock.resume()
   await expect(page).toHaveURL(new RegExp(`/streaming/${id('alien')}$`), { timeout: 12_000 })
   await expect(page.getByRole('heading', { name: 'Alien' })).toBeAttached()
   // Entrato al clic, ancora nella cineteca, e da lì fino al lettore.
