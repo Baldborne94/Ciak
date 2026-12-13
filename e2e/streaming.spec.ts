@@ -29,6 +29,8 @@ const VIDEO: Record<string, string> = {
   'video-shogun-01': 'SERIE TV/Shogun.S01E01.mp4',
   'video-shogun-02': 'SERIE TV/Shogun.S01E02.mp4',
   'video-shogun-03': 'SERIE TV/Shogun.S01E03.mp4',
+  'video-leone-01-02': 'SERIE TV/Courage the Cowardly Dog - S01E01-E02.mp4',
+  'video-leone-03': 'SERIE TV/Courage the Cowardly Dog - S01E03.mp4',
   'video-snk-s01e04': 'ANIME/Shingeki no Kyojin [10bits x265]/Shingeki no Kyojin - S01E04 - Night of the Graduation Ceremony.mp4',
   'video-snk-oad01': "ANIME/Shingeki no Kyojin [10bits x265]/OADs/Shingeki no Kyojin - OADE01 - Ilse's Notebook.mp4",
   'video-snk-s01e135': 'ANIME/Shingeki no Kyojin [10bits x265]/Shingeki no Kyojin - S01E13.5 - Since That Day.mp4',
@@ -65,7 +67,7 @@ const alLettore = (chiave: string) => new RegExp(`/streaming/${ID[chiave]}$`)
 // «📂 Collega la cartella dei film» la sceglie (vedi `collega`).
 async function mockCartella(
   page: Page,
-  { vuota = false, sottotitoliNellaCartella = false, conSerie = false, conAnime = false, conRaccolta = false, conExtra = false, conShogun = false, conShogunPrimo = false, conSaga = false, conPacchetto = false, conFilmAnime = false, conLingueAudio = false, conWebisodes = false, conFinalChapters = false, conMashle = false } = {},
+  { vuota = false, sottotitoliNellaCartella = false, conSerie = false, conAnime = false, conRaccolta = false, conExtra = false, conShogun = false, conShogunPrimo = false, conLeone = false, conSaga = false, conPacchetto = false, conFilmAnime = false, conLingueAudio = false, conWebisodes = false, conFinalChapters = false, conMashle = false } = {},
 ) {
   const scelti = [
     ...(vuota
@@ -76,6 +78,7 @@ async function mockCartella(
         'video-kells-0001',
         ...(conShogun ? ['video-shogun-02', 'video-shogun-03'] : []),
         ...(conShogunPrimo ? ['video-shogun-01'] : []),
+        ...(conLeone ? ['video-leone-01-02', 'video-leone-03'] : []),
         ...(conAnime ? ['video-snk-s01e04', 'video-snk-oad01', 'video-snk-s01e135'] : []),
         ...(conFilmAnime ? ['video-snk-film'] : []),
         ...(conSerie ? ['video-sp-000301', 'video-sp-000302'] : []),
@@ -1404,6 +1407,62 @@ test('con i tempi esatti di TheIntroDB la sigla si salta proprio dove c’è, ep
   await expect(page.getByText(/Inizia fra \d+ s/)).toHaveCount(0)
   await videoA(page, 3401)
   await expect(page.getByRole('region', { name: 'Prossimo episodio' }).getByText(/Inizia fra \d+ s/)).toBeVisible()
+})
+
+test('Leone propone S1E3 anche se TheIntroDB colloca la coda oltre la durata del file', async ({ page }) => {
+  const titolo = 'Courage the Cowardly Dog'
+  const durata = 21 * 60 + 33
+  const riga = (chiave: string, episodio: number) => ({
+    user_id: E2E_USER.id,
+    drive_file_id: ID[chiave],
+    nome_file: nome(VIDEO[chiave]),
+    tmdb_id: 2085,
+    media_type: 'tv',
+    titolo,
+    stagione: 1,
+    episodio,
+    posizione: 0,
+    durata,
+    secondi_visti: 0,
+    visto_il: null,
+    abbinato_a_mano: true,
+  })
+  await conVideoFermo(page)
+  await mockCartella(page, { conLeone: true })
+  await mockSupabase(page, { user_streaming: [riga('video-leone-01-02', 1), riga('video-leone-03', 3)] })
+  await page.route('https://api.theintrodb.org/**', (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { tmdb_id: 2085, type: 'tv', intro: [{ start_ms: 0, end_ms: 27_000 }], credits: [{ start_ms: 1_315_000, end_ms: null }] },
+  }))
+  await page.addInitScript(() => localStorage.setItem('ciak:punti-sigla:tv-2085', JSON.stringify({ coda: 30 })))
+
+  await page.goto('/streaming')
+  await collega(page)
+  await expect(page.getByRole('button', { name: /Courage the Cowardly Dog/ })).toBeVisible()
+  await page.goto(`/streaming/${ID['video-leone-01-02']}`)
+  await expect(page.getByRole('button', { name: /Prossimo episodio: S1E3/ })).toBeVisible()
+  await expect(page.getByText(/sigla da 0:00 a 0:27/)).toBeVisible()
+
+  await videoA(page, 9, durata)
+  await page.getByRole('button', { name: '⏭ Salta sigla' }).click()
+  expect(await saltoDelVideo(page)).toBe(27)
+  await expect(page.getByText(/sigla da 0:00 a 0:27/)).toBeVisible()
+  await expect(page.getByText(/titoli di coda da 21:55/)).toHaveCount(0)
+
+  const riquadro = page.getByRole('region', { name: 'Prossimo episodio' })
+  await videoA(page, durata - 101, durata)
+  await expect(riquadro).toHaveCount(0)
+  // Sul NAS a 21:03 scorrevano già i titoli, ma il marcatore era a 21:55.
+  await videoA(page, 21 * 60 + 3, durata)
+  await expect(riquadro).toContainText('Prossimo · S1 · E3')
+  await expect(riquadro).toContainText('Inizia alla fine di questo episodio')
+
+  // Con «passa subito» torna a valere la coda imparata per la serie.
+  await page.getByLabel('passa subito al prossimo episodio').check()
+  await videoA(page, durata - 31, durata)
+  await expect(riquadro.getByText(/Inizia fra \d+ s/)).toHaveCount(0)
+  await videoA(page, durata - 30, durata)
+  await expect(riquadro.getByText(/Inizia fra \d+ s/)).toBeVisible()
 })
 
 test('la lista riconosce i film della cartella e li mostra col titolo e la locandina', async ({ page }) => {

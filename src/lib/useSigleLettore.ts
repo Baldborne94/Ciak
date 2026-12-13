@@ -94,7 +94,13 @@ export function useSigleLettore(
   }, [voceTv?.tmdb_id, voceTv?.stagione, voceTv?.episodio])
   // Corretti dallo scarto della serie, se chi guarda li ha corretti.
   const siglaEsatta = esatte?.inizio ? conScarto(esatte.inizio, punti.scarto) : null
-  const codaEsatta = esatte?.finale ?? null
+  const [durataFile, setDurataFile] = useState<number | null>(null)
+  const codaTheIntroDB = esatte?.finale?.da ?? null
+  // Il file può essere di un'altra edizione: un marcatore a fine file o
+  // oltre non può far comparire il riquadro durante i titoli di coda.
+  const codaPerDurata = (durata: number | null) =>
+    codaTheIntroDB !== null && (durata === null || codaTheIntroDB < durata) ? codaTheIntroDB : null
+  const codaEsatta = codaPerDurata(durataFile)
 
   // Premuto a mano durante la sigla finale: quanto mancava alla fine è dove
   // comincia la sigla finale di questa serie, per saltarla da sola. Un punto
@@ -147,8 +153,10 @@ export function useSigleLettore(
     const t = v.currentTime
     const ora = pulsanteSigla(t, { esatta: siglaEsatta, punti, durata: durataSigla ?? DURATA_SIGLA_PREDEFINITA })
     if (ora !== pulsante) setPulsante(ora)
-    const durataVideo = Number.isFinite(v.duration) ? v.duration : null
-    const coda = codaEsatta ? t >= codaEsatta.da : inSiglaFinale(t, durataVideo)
+    const durataVideo = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null
+    if (durataVideo !== durataFile) setDurataFile(durataVideo)
+    const inizioCoda = codaPerDurata(durataVideo)
+    const coda = inizioCoda !== null ? t >= inizioCoda : inSiglaFinale(t, durataVideo)
     if (coda !== inCoda) setInCoda(coda)
     const vicina = cartelloProssimo(t, durataVideo, coda)
     if (vicina !== fineVicina) setFineVicina(vicina)
@@ -157,7 +165,7 @@ export function useSigleLettore(
     // Dalla sigla finale parte il conto alla rovescia; tornando indietro si
     // ferma, invece di cambiare episodio a metà scena.
     const nellaCoda =
-      scelte.fine && conProssimo && (codaEsatta ? t >= codaEsatta.da : codaSiglaRaggiunta(t, durataVideo, punti.coda))
+      scelte.fine && conProssimo && (inizioCoda !== null ? coda : codaSiglaRaggiunta(t, durataVideo, punti.coda))
     if (nellaCoda !== codaAutomatica) setCodaAutomatica(nellaCoda)
   }
 
@@ -178,12 +186,12 @@ export function useSigleLettore(
 
   // Per il pannello «Sigle»: i tempi esatti, quando valgono loro.
   const testoEsatte =
-    esatte && (esatte.inizio || esatte.finale)
+    siglaEsatta || codaEsatta !== null
       ? `Per questo episodio valgono i tempi esatti di TheIntroDB${
           siglaEsatta
-            ? `: sigla da ${formattaTempo(siglaEsatta.da)} a ${formattaTempo(siglaEsatta.a)}${punti.scarto ? ` (corretta per questa serie: TheIntroDB diceva ${formattaTempo(esatte.inizio?.a ?? 0)})` : ''}`
+            ? `: sigla da ${formattaTempo(siglaEsatta.da)} a ${formattaTempo(siglaEsatta.a)}${punti.scarto ? ` (corretta per questa serie: TheIntroDB diceva ${formattaTempo(esatte?.inizio?.a ?? 0)})` : ''}`
             : ''
-        }${esatte.finale ? `${esatte.inizio ? ',' : ':'} titoli di coda da ${formattaTempo(esatte.finale.da)}` : ''}.`
+        }${codaEsatta !== null ? `${siglaEsatta ? ',' : ':'} titoli di coda da ${formattaTempo(codaEsatta)}` : ''}.`
       : null
 
   return {
