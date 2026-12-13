@@ -65,3 +65,38 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  windows-regressions:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Copre le regressioni dei percorsi e delle terminazioni CRLF su Windows.
+      - name: Run Windows unit regressions
+        run: npm test -- src/lib/chiaviNas.test.ts src/lib/manifest.test.ts src/lib/nasCompose.test.ts
+
+      - name: Install Chromium
+        run: npx playwright install chromium
+
+      # La cattura del puntatore aveva fallito su Windows anche con Chromium.
+      - name: Run Cineteca pointer-lock regression
+        run: npm run test:e2e -- e2e/negozio.spec.ts --grep "un clic nella sala cattura il mouse" --retries=0 --trace=retain-on-failure
+
+      - name: Upload Windows report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-windows
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
