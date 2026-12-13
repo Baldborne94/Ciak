@@ -412,9 +412,9 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
     const centroY = sala.top + sala.height / 2
     const dx = bersaglio.left + bersaglio.width / 2 - centroX
     const dy = bersaglio.top + bersaglio.height / 2 - centroY
-    // La custodia si alza appena il mirino la sfiora. Continua a puntare
-    // verso il centro della copertina per non fermarti sul bordo che si sposta.
-    if (Math.abs(dx) <= 4 && Math.abs(dy) <= 4 && custodia.getAttribute('data-mirata') === ''
+    // Il clic può prendere la custodia in qualunque punto della copertina
+    // raggiunto dal mirino. Il centro della copertina serve a guidare il mouse.
+    if (custodia.getAttribute('data-mirata') === ''
       && document.elementFromPoint(centroX, centroY)?.closest('[data-custodia]') === custodia) {
       const titolo = catturata.querySelector('[role="status"]')
       if (titolo?.textContent?.trim() !== 'Alien' || !titolo.checkVisibility({ visibilityProperty: true })) {
