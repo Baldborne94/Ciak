@@ -71,6 +71,15 @@ Il backup notturno sul NAS produce una copia SQL del database. L'esportazione da
 
 GitHub Actions pubblica l'immagine a ogni aggiornamento di `main`. Il servizio di aggiornamento del NAS scarica l'immagine, mentre le migrazioni restano un passaggio manuale. [Workflow dell'immagine](.github/workflows/immagine.yml)
 
+## Stabilità dei test E2E della videoteca
+
+Il 13 dicembre 2026 la PR #392 ha stabilizzato due test intermittenti intervenendo sulle fixture e sulla sincronizzazione di Playwright. [PR #392](https://github.com/Baldborne94/Ciak/pull/392)
+
+- **Conto alla rovescia in Cineteca.** Il test avanza l'orologio di Playwright fino al caricamento del DVD, poi di 400 ms alla volta per verificare le cifre **3 → 2 → 1** nell'ordine. Il clic resta un gesto reale del browser e il test continua a verificare lo schermo intero e il passaggio al lettore. [Test Cineteca](e2e/negozio.spec.ts)
+- **Lettore di Shōgun.** Il test usa i primi due episodi già riconosciuti e attende la pagina vuota che chiude il caricamento dell'archivio. Una volta aperto S1E1, verifica che il lettore proponga S1E2 e che le richieste a `user_streaming` includano entrambe le letture attese, quella del file corrente e quella degli episodi della serie, escludendo richieste all'intero archivio. [Test lettore](e2e/streaming.spec.ts)
+- **Esiti della suite.** In locale, 400 test E2E su 400 sono passati in Chrome senza retry. Nella verifica mirata sono passate anche tutte le 20 esecuzioni, dieci per test con sei worker e senza retry. La CI della PR ha riportato 400 test E2E superati. Dopo il merge, la CI su `main` e la pubblicazione dell'immagine per il NAS sono riuscite. [CI della PR](https://github.com/Baldborne94/Ciak/actions/runs/49146077510) · [CI su main](https://github.com/Baldborne94/Ciak/actions/runs/49146782434) · [Immagine NAS](https://github.com/Baldborne94/Ciak/actions/runs/49146782460)
+- **Verifica sul NAS.** La versione servita era `16979d04ef1f`. In Chrome, la Cineteca ha mostrato **3 → 2 → 1** nell'ordine prima di aprire il lettore. Da **Shōgun S1E3** il lettore ha proposto **S1E4**. Il flusso video è stato bloccato temporaneamente e il lettore è rimasto a **0:00**, preservando i progressi salvati. Il blocco è stato rimosso dopo il ritorno in Cineteca.
+
 ## Storia del progetto
 
 - **CineVault** era il nome iniziale. Le prime versioni hanno introdotto il catalogo TMDB, le liste personali, la ricerca bilingue e il sistema di trofei e temi. Le tabelle storiche restano documentate nelle migrazioni.
