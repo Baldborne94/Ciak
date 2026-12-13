@@ -1,124 +1,48 @@
-# 🎬 CineVault
+# 🎬 Ciak
 
-Il tuo archivio personale di cinema. Esplora un catalogo sempre aggiornato di **film, serie TV, anime e cartoni**, gestisci le tue liste e ricevi **raccomandazioni AI** su misura per i tuoi gusti.
-
-Estetica da sala cinematografica: tema scuro, oro proiettore, rosso sipario, ciak come logo. 🍿
-
-## Stack
-
-| Layer | Tecnologia |
-|---|---|
-| Frontend | React + Vite + TypeScript + Tailwind |
-| Catalogo | [TMDB API](https://developer.themoviedb.org) (dati live) |
-| Dati personali | [Supabase](https://supabase.com) sul NAS (Postgres + Auth + RLS) |
-| Raccomandazioni AI | [Anthropic API](https://www.anthropic.com) (lato server) |
-| Dove gira | Sul NAS di casa, in Docker ([`nas/LEGGIMI.md`](./nas/LEGGIMI.md)) |
+Ciak è un archivio personale di cinema con una videoteca per i propri video. Esplora film, serie TV, anime e cartoni con i dati di TMDB, registra le visioni e guarda i tuoi file dal disco o da Jellyfin. L'app, il database e i backup girano sul NAS di casa.
 
 ## Funzionalità
 
-- 🎞️ **Dashboard "Sala"** con trending TMDB e **statistiche personali reali** (visti, da vedere, in corso, preferiti)
-- 🔍 **Ricerca** con filtri combinabili (tipo, voto minimo)
-- 🎭 **Scheda dettaglio** con backdrop, locandina, generi, durata, cast e raccomandazioni
-- 🔐 **Autenticazione Supabase** (email e password, con «Password dimenticata?» via email)
-- 📋 **Liste personali** (Visti / Da vedere / In corso) salvate su Supabase — assegna lo stato dalla scheda titolo
-- ❤️ **Preferiti** con **voto (1–5 ★)** e **note** modificabili, ordinabili per voto/data/titolo
-- 🌙 **"Stasera"** — consigli AI in base a umore e tempo a disposizione, serverless `/api/tonight`, chiave Anthropic mai esposta al browser
-- 📖 **Diario di visione** — registro unico (Visti + diario datato) con voto inline e note per visione
-- ⚙️ **Impostazioni** con stato delle integrazioni
+- **Sala e catalogo.** Titoli in tendenza, ricerca e filtri per tipo, con voto, anno e lingua dove applicabili, schede con cast, trailer, disponibilità in streaming in Italia, stagioni ed episodi. Apri la ricerca rapida da qualsiasi pagina con Ctrl+K o ⌘K.
+- **Raccolta personale.** Stati di visione, preferiti, voti da 0,5 a 5 stelle, diario con rivisioni e progresso degli episodi. Le liste personali e la watchlist si possono condividere in sola lettura.
+- **Videoteca.** Riproduzione di file locali o di Jellyfin, ripresa della visione, sottotitoli e passaggio all'episodio successivo. La Cineteca organizza i titoli disponibili e la Valigia aiuta a portarli offline.
+- **Strumenti.** Statistiche, riepiloghi annuali, avvisi sulle uscite, guida per iniziare e funzioni Claude per i riassunti e l'ordine narrativo delle saghe.
+- **Accesso e dati.** Email e password tramite Supabase Auth. Il recupero via email richiede la configurazione SMTP del NAS. Dalle Impostazioni si possono esportare i dati personali.
 
-> Le schede titolo mostrano i dati TMDB in tempo reale: nessuna copia locale del catalogo. Solo i dati personali (stato, voto, note, preferiti) finiscono su Supabase.
+## Avvio in sviluppo
 
-## Avvio rapido
+Servono Node.js e npm. La CI usa Node 20 e l'immagine Docker usa Node 22.
 
-```bash
-npm install
-cp .env.example .env   # inserisci le tue chiavi
-npm run dev
-```
+1. Installa le dipendenze con `npm ci`.
+2. Copia [`.env.example`](.env.example) in `.env`. Imposta `TMDB_API_KEY` per il catalogo e `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` per l'accesso e i dati. In sviluppo puoi puntare all'indirizzo di Ciak sul NAS con la sua chiave anonima.
+3. Esegui `npm run dev` e apri [http://localhost:5173](http://localhost:5173).
 
-Apri http://localhost:5173. Senza chiavi l'app parte comunque, ma le sezioni che chiamano le API mostrano un messaggio d'errore a tema.
+Vite esegue il proxy locale `/api/tmdb`. Per provare l'intero insieme di API e l'inoltro a Supabase serve il server Node dell'installazione NAS. Le chiavi private, fra cui `TMDB_API_KEY` e `ANTHROPIC_API_KEY`, restano lato server e vanno configurate senza prefisso `VITE_`.
 
-### Variabili d'ambiente
-
-Vedi [`.env.example`](./.env.example):
-
-| Variabile | Dove |
-|---|---|
-| `TMDB_API_KEY` | [TMDB → API](https://www.themoviedb.org/settings/api) — lato server, senza `VITE_` |
-| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Supabase → Project Settings → API |
-| `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com) — **solo server**, niente prefisso `VITE_` |
-
-## Database
-
-Esegui [`supabase/schema.sql`](./supabase/schema.sql) nel SQL Editor di Supabase. Crea le tabelle `user_titles` e `user_preferences` con **Row Level Security** (ogni utente vede solo i propri dati) e trigger `updated_at` automatici.
-
-## Script
+## Comandi
 
 | Comando | Cosa fa |
-|---|---|
-| `npm run dev` | Server di sviluppo |
-| `npm run build` | Type-check + build di produzione |
-| `npm run typecheck` | Solo type-check |
-| `npm run lint` | ESLint |
-| `npm test` | Test unitari e dei componenti (Vitest) — circa 5 secondi |
-| `npm run test:e2e` | Test end-to-end (Playwright) su un browser vero |
-| `npm run test:e2e:ui` | Gli stessi E2E in modalità interattiva |
-| `npm run preview` | Anteprima della build |
+| --- | --- |
+| `npm run dev` | Avvia Vite in sviluppo |
+| `npm run lint` | Esegue ESLint |
+| `npm run typecheck` | Controlla i tipi TypeScript |
+| `npm test` | Esegue i test Vitest di logica, componenti, API e server |
+| `npm run test:watch` | Riesegue i test Vitest durante lo sviluppo |
+| `npm run build` | Controlla i tipi e compila il frontend |
+| `npm run build:server` | Compila il bundle Node del NAS |
+| `npm run preview` | Serve un'anteprima del frontend compilato |
+| `npm run test:e2e` | Esegue i test Playwright in Chromium |
+| `npm run test:e2e:ui` | Apre l'interfaccia di Playwright |
 
-## Test
+Per gli E2E locali, installa Chromium con `npx playwright install chromium`. I test simulano i servizi esterni e usano credenziali fittizie. La CI esegue lint, typecheck, Vitest, build del frontend ed E2E. [Guida ai test E2E](e2e/README.md) · [Workflow CI](.github/workflows/ci.yml)
 
-Tre livelli, tutti eseguiti dalla CI su ogni pull request:
+## Installazione e aggiornamenti sul NAS
 
-- **Unitari** (`src/lib/*.test.ts`, `api/*.test.ts`) — logica pura: statistiche,
-  avvisi, cache, filtri, titoli leggibili, e le autorizzazioni delle funzioni
-  serverless.
-- **Componenti** (`src/components/*.test.tsx`) — un componente alla volta in
-  jsdom: il voto a mezza stella, la trappola del focus di un modale, un avviso
-  che deve tacere. Girano in millisecondi, quindi si possono tenere accesi
-  mentre si scrive (`npm run test:watch`).
-- **End-to-end** (`e2e/*.spec.ts`) — l'app in Chromium: ogni schermata si apre
-  e ogni azione principale (segnare uno stato, votare, registrare una visione,
-  creare liste, filtrare, chiedere un avviso) fa davvero ciò che promette.
+L'installazione usa Docker Compose e Supabase locale. La guida NAS descrive la configurazione di `.env`, l'accesso HTTPS tramite Tailscale e il ripristino dai backup. Quando una modifica entra in `main`, GitHub pubblica l'immagine Docker e il NAS la scarica automaticamente. Le migrazioni SQL si applicano dal pannello Supabase del NAS. [Guida NAS](nas/LEGGIMI.md)
 
-I primi due insieme durano circa cinque secondi, gli E2E un quarto d'ora: vale
-la pena scegliere il livello più basso che sappia rispondere alla domanda.
+## Documentazione
 
-I test E2E sono **ermetici**: TMDB, Supabase e le immagini sono intercettati e
-sostituiti con dati finti, quindi non servono chiavi né account e i risultati
-non dipendono da cosa è popolare oggi. Una guardia
-(`e2e/routes-coverage.spec.ts`) fa fallire la CI se una schermata viene
-aggiunta senza il suo test. Dettagli in [`e2e/README.md`](./e2e/README.md).
-
-## Struttura
-
-```
-api/                  Serverless function (raccomandazioni Anthropic, lato server)
-public/ciak.svg       Favicon ciak
-supabase/schema.sql   Schema DB con RLS
-src/
-  components/         Layout, Navbar, MediaCard/Grid, SavedTitleCard,
-                      TitleActions, RequireAuth, PageHeader, stati
-  lib/                TMDB, Supabase, auth (context), userTitles (CRUD), tipi
-  pages/              Dashboard, Search, TitleDetail, ListPage, Favorites,
-                      DiaryPage, TonightPage, Settings, Login, NotFound
-```
-
-### Autenticazione e dati
-
-L'accesso usa **Supabase Auth**, solo con email e password. Tutte le query a `user_titles` passano per le policy **RLS**: ogni utente legge e scrive solo le proprie righe. Le rotte `/lists/*` e `/favorites` richiedono il login; le schede titolo e la ricerca restano pubbliche.
-
-> «Password dimenticata?» manda un'email con un link che riporta alla radice dell'app (la Site URL di Supabase → Authentication → URL Configuration): lì Ciak chiede subito la password nuova.
-
-## Roadmap
-
-1. ✅ Setup progetto
-2. ✅ Ricerca e scheda dettaglio (live su TMDB)
-3. ✅ Sistema liste su Supabase + Auth
-4. ✅ Preferiti con voto e note
-5. ✅ Dashboard con statistiche reali
-6. ✅ Raccomandazioni AI collegate ai dati utente
-7. Preferenze utente (`user_preferences`) e filtri avanzati (anime/cartoni, anno, genere, lingua)
-
-## Dove gira
-
-Solo sul NAS di casa: GitHub costruisce l'immagine a ogni merge e il NAS la scarica da solo. Database, login, funzioni di `api/` e backup stanno lì; istruzioni in [`nas/LEGGIMI.md`](./nas/LEGGIMI.md). Niente Vercel né Supabase nel cloud: una build di produzione legge le chiavi solo dalla pagina che il server del NAS le scrive.
+- [PROGETTO.md](PROGETTO.md) descrive architettura, rotte, integrazioni, schema e storia del progetto.
+- [AGENTS.md](AGENTS.md) e [CLAUDE.md](CLAUDE.md) raccolgono le convenzioni di sviluppo.
+- [strumenti/README.md](strumenti/README.md) descrive gli strumenti da PC per preparare i video.

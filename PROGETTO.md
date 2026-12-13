@@ -1,360 +1,85 @@
-# 🎬 CineVault — Documentazione del progetto
-
-Il tuo archivio personale di cinema: traccia **film, serie TV, anime e cartoni**, gestisci liste e preferiti, ricevi **raccomandazioni AI** e sblocca **trofei** mentre guardi. Estetica da sala cinematografica: sala buia, oro proiettore, rosso sipario, ciak come logo.
-
-> Gira sul NAS di casa: vedi [`nas/LEGGIMI.md`](./nas/LEGGIMI.md).
-
----
-
-## 📑 Indice
-
-1. [Stack tecnologico](#-stack-tecnologico)
-2. [Funzionalità](#-funzionalità)
-3. [Architettura e struttura](#-architettura-e-struttura)
-4. [Database (Supabase)](#-database-supabase)
-5. [Variabili d'ambiente e installazione](#-variabili-dambiente-e-installazione)
-6. [Sviluppo](#-sviluppo)
-7. [Sistema trofei e temi](#-sistema-trofei-e-temi)
-8. [Tassonomia anime / cartoni / film](#-tassonomia-anime--cartoni--film)
-9. [Cronologia del lavoro](#-cronologia-del-lavoro)
-10. [Roadmap](#-roadmap)
-
----
-
-## 🧱 Stack tecnologico
-
-| Layer | Tecnologia |
-|---|---|
-| Frontend | React + Vite + TypeScript + Tailwind CSS |
-| Catalogo | [TMDB API](https://developer.themoviedb.org) (dati live, nessuna copia locale) |
-| Dati personali | [Supabase](https://supabase.com) sul NAS (Postgres + Auth + Row Level Security) |
-| Raccomandazioni AI | [Anthropic API](https://www.anthropic.com) (lato server) |
-| Dove gira | Sul NAS di casa, in Docker (`Dockerfile`, `server/`, `nas/`) |
-| Routing | React Router v6 |
-
----
-
-## ✨ Funzionalità
-
-### 🏠 Homepage (Sala) — personale
-- **Statistiche reali** da Supabase: visti, da vedere, in corso, preferiti
-- **▶️ Continua a guardare** — i titoli "In corso"
-- **🎟️ Da vedere** — la watchlist
-- **✨ Suggeriti per te** — striscia AI on-demand risolta in card TMDB reali
-- **🔥 Di tendenza** — una riga compatta dei titoli del momento
-- Stati vuoti dedicati per ospiti e utenti senza titoli
-
-### 🔍 Cerca & Esplora (hub unico)
-Una sola pagina con schede (catalogo/entità) e, separati, gli **strumenti AI**:
-- **Titoli** — ricerca **bilingue** (IT + EN in parallelo, uniti e de-duplicati); a campo vuoto "Di tendenza ora" + sfoglia per genere. Filtro **Tipo**: Tutti · Film · Serie · **⛩️ Anime** · **🎨 Cartoni** (gli anime mostrano anche la sezione **😏 Pervertito** per ecchi/hentai) + voto minimo
-- **Persone** — attori / registi / compositori / sceneggiatori (filtro per ruolo); a campo vuoto "Attori celebri"
-- **Studi** — studi di produzione con logo; a campo vuoto "Studi celebri"
-- **Saghe** — collezioni/franchise; a campo vuoto "Saghe celebri" (con poster reali)
-- **✨ Strumenti AI** (staccati nella barra): **🎵 Canzone → film** (l'AI, con ricerca web, trova i film che usano una canzone) e **📷 Foto** (riconosce titoli e persone da un'immagine)
-
-> Anime e Cartoni (filtro sotto Titoli) si possono anche **cercare** per nome IT/EN. I titoli appaiono in **lingua originale** (più facili da cercare sui siti di streaming); gli anime restano leggibili (IT/EN, non in giapponese). I vecchi URL `/anime` e `/cartoons` reindirizzano qui.
-
-### 🎞️ Scheda titolo dettagliata
-- Backdrop, locandina, trama, generi, voto; **titolo originale** + 🇮🇹 italiano se diverso
-- **📺 Dove guardarlo** (streaming Italia): piattaforme in abbonamento / noleggio / acquisto + link JustWatch
-- **🎬 Trailer** YouTube integrato
-- **📺 Stagioni ed episodi** (serie/anime): selettore stagione + episodi in ordine (titolo, data, durata, voto, trama). Segnando episodi/stagioni la serie entra automaticamente in **In corso** e diventa **Vista** al completamento (sync con `user_titles`); il salvataggio fa rollback con avviso se fallisce
-- **Scheda tecnica**: regista/creatore, lingua originale, stato, paese, stagioni/episodi, durata, budget e incassi
-- **Studi** e **cast** cliccabili; raccomandazioni TMDB; link sito ufficiale
-
-### 🎬 Ordine di visione delle saghe
-- Film **numerati** con toggle **📅 Di uscita** ↔ **🤖 Secondo la storia** (ordine-trama via AI)
-
-### 🔐 Autenticazione
-- Supabase Auth: email/password + Google OAuth (opzionale)
-- Rotte personali protette da login
-
-### 📋 Liste e raccolte
-- Liste fisse: **Visto**, **Da vedere**, **In corso**, **Abbandonato** (dalla scheda titolo)
-- **🗂️ Liste personali tematiche** create da te ("Neo-noir", "Da vedere con lei"…) — "Aggiungi a lista" dalla scheda
-- **🌍 Liste condivisibili** — rendi pubblica una lista e condividila con un link (`/lista/:id`, sola lettura, niente login per chi la apre)
-- **🎟️ Watchlist condivisibile** — anche la lista fissa **Da vedere** ha un link pubblico opt-in (`/watchlist/:userId`, sola lettura); resta privata finché non la condividi
-- **📖 Diario di visione** — registra cosa guardi e quando (data, voto, **recensione lunga**, rivisioni con badge 🔁); voto modificabile dal diario, niente doppioni dello stesso film nello stesso giorno. **Filtri e ricerca**: per testo (titolo/recensione), anno di visione e voto minimo
-- **🔁 Da rivedere** — un film già «Visto» può tornare nella watchlist «Da vedere» senza perdere lo stato, per programmare una rivisione (flag `rewatch` su `user_titles`)
-- **🌙 Non so cosa vedere stasera** — l'AI sceglie in base a umore + tempo a disposizione
-
-### ❤️ Preferiti (a sezioni)
-- **Titoli** con voto **a mezza stella (0.5–5.0 ★)** stile Letterboxd e **note** modificabili, ordinabili
-- **Persone** e **Studi** preferiti → ritrovi al volo filmografie e produzioni
-
-### 📊 Profilo di gusto
-- Generi preferiti, distribuzione voti, cosa guardi (film/serie/anime/cartoni), voto medio, top titoli
-
-### 📊 Statistiche cinefile (`/statistiche`)
-- Ritratto dei tuoi gusti dai titoli visti + diario, arricchito coi dettagli TMDB (in cache):
-  film/serie, **ore di film**, voto medio e istogramma voti, **generi preferiti**, **registi & creatori** e **attori più visti**, **distribuzione per decennio** e **"il tuo anno in film"** (visioni e migliore per anno).
-
-### 🌙 "Stasera" — il consigliere AI
-- Serverless `/api/tonight` — chiave Anthropic **mai esposta al browser**
-- Sceglie cosa vedere in base a **umore** + **tempo a disposizione**, leggendo preferiti e visti
-- Unico consigliere AI dell'app: ha sostituito la vecchia pagina "Per te" / `/api/recommendations`
-
-### 🔒 Protezione dei crediti AI (lato server)
-Tutti gli endpoint `/api/*` AI sono protetti su due livelli:
-1. **Auth obbligatoria** — serve un JWT Supabase valido (blocca bot/anonimi, il principale vettore di spesa). Il client allega il token via `aiClient.ts`.
-2. **Tetto giornaliero** — contatore per-utente a prova di manomissione sulla tabella `ai_usage`, incrementato atomicamente dal service role (`consume_ai_credit`).
-
-La riga **"🤖 Usi AI rimasti oggi: X/3"** (`AiCreditsNote`) compare in modo coerente su tutte le superfici AI (Stasera, Canzone, Foto, ordine saga).
-
-### 🏆 Trofei e gamification (`/trophies`)
-- 20 trofei con rarità (bronzo / argento / oro / platino)
-- Badge equipaggiabile che cambia avatar, titolo profilo e **tema dell'app**
-- Toast animato allo sblocco
-
-### ❓ Guida & onboarding (`/guida`)
-- Tutorial **a slide** navigabili (frecce ◀▶, puntini, tastiera ← →, barra di avanzamento): "Per cominciare" in 3 passi + **riferimento di tutti gli strumenti** una slide per area (Cerca, Liste, Diario & progressi, AI, Profilo & extra), con link diretti. Accessibile anche da ospite; richiamata dagli stati vuoti della home e dal menu (`❓ Guida`).
-
-### ♿ Accessibilità
-- Modali con ruolo `dialog`, chiusura con **Esc**, focus spostato dentro e **trappola del focus** (Tab cicla, non esce)
-- Dropdown del menu con `aria-haspopup` / `aria-expanded` e chiusura da tastiera
-
----
-
-## 🗂️ Architettura e struttura
-
-```
-api/                        Serverless Anthropic (lato server, chiave protetta)
-                            NB: la guardia AI (auth JWT + tetto giornaliero) è
-                            INLINE in ogni endpoint, non in un modulo condiviso:
-                            così ogni funzione resta indipendente dalle altre.
-  tonight.ts                "Non so cosa vedere stasera" (umore + tempo a disposizione)
-  saga-order.ts             Ordine-trama di una saga
-  song-films.ts             Film che usano una canzone (con ricerca web)
-  identify.ts               Riconosce titoli/persone da un'immagine
-  check-releases.ts         Cron: notifiche push per le nuove uscite
-public/
-  ciak.svg                  Favicon ciak
-supabase/
-  schema.sql                Base: user_titles, user_preferences + RLS
-  schema_v2_achievements.sql Trofei: user_achievements, user_profile + genre_ids
-  schema_v3_entities.sql    Preferiti persone/studi: user_entities
-  schema_v4_lists_diary.sql Liste tematiche + diario: user_lists, user_list_items, user_diary
-  schema_v5_episodes.sql    Tracking episodi: user_episodes
-  schema_v6_alerts.sql      Avvisi uscite: user_alerts
-  schema_v7_push.sql        Notifiche push: push_subscriptions
-  schema_v8_song_cache.sql  Cache "Canzone → film": user_song_cache
-  schema_v9_ai_usage.sql    Limite usi AI lato server: ai_usage + consume_ai_credit()
-  schema_v10_half_star_ratings.sql  Voti a mezza stella (0.5–5.0): personal_rating/rating → numeric
-  schema_v11_identity.sql   Identità cinefila: nickname/avatar/tema su user_profile
-  schema_v12_public_lists.sql  Liste condivisibili: is_public + RLS lettura pubblica
-  schema_v13_public_watchlist.sql  Watchlist "Da vedere" condivisibile: watchlist_public + get_public_watchlist()
-  schema_v14_rewatch.sql    "Da rivedere": flag rewatch su user_titles
-src/
-  components/
-    Layout, Navbar, MediaCard/Grid, MediaRow (caroselli con frecce),
-    SavedTitleCard, TitleActions, RequireAuth, PageHeader, States,
-    AchievementToast, ToastHost (notifiche errori salvataggio),
-    Modal (popup centrato),
-    EntityFavoriteButton (cuore persone/studi),
-    AddToListButton, LogDiaryButton, SeasonsSection (stagioni/episodi,
-      con deep-link episodio e sync stato serie)
-  pages/
-    … StatsPage (statistiche cinefile), TrophiesPage (trofei),
-      GuidePage (guida/onboarding), PublicListPage (lista condivisa),
-      PublicWatchlistPage (watchlist condivisa) — entrambe in sola lettura
-  lib/
-    tmdb.ts                 Client TMDB (trending, search bilingue, discover,
-                            persone, studi, saghe, stagioni, provider, trailer,
-                            displayTitle)
-    supabase.ts             Client Supabase
-    auth.tsx                AuthProvider + useAuth
-    userTitles.ts           CRUD liste/preferiti, stats, trofei, listAll
-    entities.ts             CRUD preferiti persone/studi
-    lists.ts                CRUD liste personali
-    diary.ts                CRUD diario (anti-duplicato stesso film+giorno,
-                            modifica voto, sync voto ↔ user_titles)
-    toastCtx.ts / toastContext.tsx  Notifiche toast (errori salvataggio)
-    achievements.ts / achievementsContext.tsx  Trofei + temi
-    types.ts                Tipi condivisi
-  pages/
-    Dashboard.tsx           Homepage personale
-    Search.tsx              Cerca & Esplora (hub: titoli [+ filtro anime/
-                            cartoni], persone, studi, saghe, canzone, foto)
-    GenrePage / PersonPage / StudioPage / CollectionPage
-    TitleDetail.tsx         Scheda titolo (provider, trailer, stagioni…)
-    ListPage / Favorites / ListsPage / CustomListPage / DiaryPage
-    TasteProfile.tsx        Profilo di gusto (statistiche)
-    TonightPage.tsx         "Non so cosa vedere stasera" (umore + tempo)
-    TrophiesPage / Settings / Login / NotFound
-  App.tsx                   Rotte
-  main.tsx                  Provider (Auth + Toast + Achievements) + Router
-```
-
-### Principio chiave
-> Le schede mostrano i dati TMDB **in tempo reale**: nessuna copia locale del catalogo. Solo i dati **personali** (stato, voto, note, preferiti, trofei) finiscono su Supabase.
-
----
-
-## 🗄️ Database (Supabase)
-
-### `schema.sql` — base
-- **`user_titles`** — interazioni personali con un titolo (stato, preferito, voto, note, `watched_at`, `genre_ids`). Vincolo unico `(user_id, tmdb_id, media_type)`.
-- **`user_preferences`** — generi/lingue preferite per calibrare l'AI.
-- Trigger `set_updated_at()` su entrambe.
-- **RLS**: ogni utente vede e modifica solo le proprie righe.
-
-### `schema_v2_achievements.sql` — trofei
-- Aggiunge `genre_ids integer[]` a `user_titles`.
-- **`user_achievements`** (trofei sbloccati) + **`user_profile`** (badge attivo).
-
-### `schema_v3_entities.sql` — preferiti persone/studi
-- **`user_entities`** — persone e studi salvati tra i preferiti.
-
-### `schema_v4_lists_diary.sql` — liste tematiche + diario
-- **`user_lists`** + **`user_list_items`** — liste personali e i loro titoli.
-- **`user_diary`** — registro di visione (data, voto, nota).
-
-### `schema_v5_episodes.sql` — tracking episodi
-- **`user_episodes`** — singoli episodi segnati come visti (serie/anime). Il progresso è sincronizzato con `user_titles` (`syncSeriesStatus`): serie in corso → `in_progress`, serie completata → `watched`.
-
-### `schema_v12_public_lists.sql` — liste condivisibili
-- **`user_lists.is_public`** — flag di visibilità. Policy RLS aggiuntive di sola lettura: chiunque può leggere le liste (e i loro elementi) marcate pubbliche; il proprietario mantiene pieno accesso.
-
-### `schema_v13_public_watchlist.sql` — watchlist condivisibile
-- **`user_profile.watchlist_public`** — opt-in per condividere la lista "Da vedere".
-- **`get_public_watchlist(target uuid)`** — funzione `SECURITY DEFINER` che restituisce i titoli `to_watch` (campi minimi) solo se il proprietario ha attivato la condivisione.
-
-### `schema_v6_alerts.sql` — avvisi uscite
-- **`user_alerts`** — titoli per cui ricevere una notifica all'uscita.
-
-### `schema_v7_push.sql` — notifiche push
-- **`push_subscriptions`** — endpoint Web Push per dispositivo (usati dal cron).
-
-### `schema_v8_song_cache.sql` — cache "Canzone → film"
-- **`user_song_cache`** — risultati AI per canzone già cercata (riusati senza riconsumare crediti).
-
-### `schema_v9_ai_usage.sql` — limite usi AI lato server
-- **`ai_usage`** (`user_id`, `day`, `count`) + funzione `consume_ai_credit()`: contatore giornaliero a prova di manomissione, scritto solo dal service role. Protegge i crediti Anthropic insieme all'auth obbligatoria sugli endpoint `/api/*`.
-
-### `schema_v10_half_star_ratings.sql` — voti a mezza stella
-- Cambia `user_titles.personal_rating` e `user_diary.rating` da `integer` a `numeric(2,1)` con check a passi di 0.5 (0.5–5.0), per voti stile Letterboxd. I voti 1–5 esistenti restano validi: **nessuna migrazione dei dati**.
-
-> ⚠️ Esegui **tutti** gli script nel SQL Editor di Supabase, in ordine (v1 → … → v10). Ogni tabella ha la propria **RLS**.
-
----
-
-## 🔑 Variabili d'ambiente e installazione
-
-Sul NAS le chiavi stanno nel `.env` accanto a `nas/docker-compose.yaml`, e
-`nas/chiavi.html` lo prepara: istruzioni complete in
-[`nas/LEGGIMI.md`](./nas/LEGGIMI.md). I file `supabase/schema_vN_*.sql` si
-lanciano dal pannello del NAS (`:8444`, SQL Editor).
-
-> 🔒 `ANTHROPIC_API_KEY` e `TMDB_API_KEY` non devono **mai** avere il prefisso `VITE_`: restano lato server, mai esposte al browser.
-
----
-
-## 🚀 Sviluppo
-
-```bash
-npm install
-cp .env.example .env   # inserisci le chiavi
-npm run dev            # http://localhost:5173
-```
-
-| Comando | Cosa fa |
-|---|---|
-| `npm run dev` | Server di sviluppo |
-| `npm run build` | Type-check + build di produzione |
-| `npm run typecheck` | Solo type-check |
-| `npm run lint` | ESLint |
-| `npm run preview` | Anteprima della build |
-
----
-
-## 🏆 Sistema trofei e temi
-
-I trofei si calcolano lato client (`achievements.ts`) sui dati Supabase e si sbloccano dopo ogni azione su un titolo (`checkAndUnlockAchievements`).
-
-### Categorie di trofei
-- **Milestone**: 1 / 10 / 25 / 50 / 100 titoli visti
-- **Genere**: horror ("Il Mostro"), action, sci-fi, romance, comedy, fantasy, crime, thriller, anime ("Otaku"), western, drama
-- **Speciali**: collezionista (15 preferiti), critico (10 voti), perfezionista (5× cinque stelle), recensore (5 note), binge master (3 serie in corso)
-
-### Badge e temi dinamici
-Equipaggiando un trofeo dalla pagina **Trofei** cambiano:
-- l'**avatar** e il **titolo** nel profilo / navbar
-- il **tema visivo** dell'app (10 palette via CSS variables: horror, sci-fi, fantasy, anime, romance, action, gold, platinum, western, crime)
-
-Il tema attivo persiste in `localStorage`.
-
----
-
-## 🎭 Tassonomia anime / cartoni / film
-
-| Categoria | Definizione | Filtro TMDB |
-|---|---|---|
-| **Anime** | Animazione giapponese | `discover/tv`, genere 16, `original_language=ja` |
-| **Cartoni** | Serie animate occidentali (Scooby-Doo, Tom & Jerry) | `discover/tv`, genere 16, `original_language=en`, `vote_count ≥ 20` |
-| **Film d'animazione** | Lungometraggi animati (Re Leone, Pixar) | restano tra i **Film** ordinari |
-
----
-
-## 📜 Cronologia del lavoro
-
-| Fase | Contenuto | Stato |
-|---|---|---|
-| 1 | Scaffold: catalogo TMDB, client Supabase, schema SQL, serverless AI | ✅ su `main` |
-| 3 | Autenticazione Supabase + liste e preferiti persistiti | ✅ su `main` |
-| — | Cataloghi Anime e Cartoni | ✅ su `main` (PR #4) |
-| — | Dashboard a sezioni + ultime uscite | ✅ su `main` (PR #4) |
-| — | Sistema trofei, badge profilo, temi dinamici | ✅ su `main` (PR #4) |
-| — | Esplora (genere/attore/studio) + scheda titolo arricchita | ✅ su `main` (PR #4) |
-| — | Ricerca bilingue (IT + EN) | ✅ su `main` (PR #4) |
-| — | Home personale + tassonomia animazione corretta | 🔄 PR #5 |
-
----
-
-## 🗺️ Roadmap
-
-1. ✅ Setup progetto
-2. ✅ Ricerca e scheda dettaglio (live su TMDB)
-3. ✅ Sistema liste su Supabase + Auth
-4. ✅ Preferiti con voto e note
-5. ✅ Dashboard con statistiche reali
-6. ✅ Raccomandazioni AI collegate ai dati utente
-7. ✅ Trofei, badge e temi dinamici
-8. ✅ Cerca & Esplora (hub: titoli con filtro anime/cartoni, persone, studi, saghe)
-9. ✅ Ricerca bilingue + titoli in lingua originale
-10. ✅ Dove guardarlo (streaming IT) + trailer
-11. ✅ Profilo di gusto (statistiche personali)
-12. ✅ Liste personali tematiche
-13. ✅ Diario di visione (date, voti, rivisioni)
-14. ✅ Preferiti per persone e studi
-15. ✅ Ordine di visione delle saghe (uscita + storia via AI)
-16. ✅ Ricerca "Canzone → film" (via AI)
-17. ✅ Stagioni ed episodi per serie/anime
-
-18. ✅ Riconoscimento immagini (Foto → titoli/persone via AI)
-19. ✅ Notifiche push per le nuove uscite (cron + Web Push)
-20. ✅ Protezione crediti AI lato server (auth JWT + tetto giornaliero su DB)
-21. ✅ Affidabilità endpoint AI (guardia inline, errori leggibili col codice HTTP)
-22. ✅ Voti a mezza stella stile Letterboxd (0.5–5.0)
-23. ✅ "Non so cosa vedere stasera" (AI per umore + tempo)
-24. ✅ Statistiche cinefile (ore, generi, registi/attori, decenni, anno in film)
-25. ✅ Recensioni lunghe + rivisioni nel diario
-26. ✅ Liste condivisibili via link pubblico (liste personali + watchlist "Da vedere")
-27. ✅ Pass di accessibilità (focus trap modali, ARIA dropdown)
-28. ✅ Deep-link episodio dalla card "Riprendi a guardare"
-29. ✅ Filtri e ricerca nel diario (testo, anno, voto minimo)
-30. ✅ Watchlist "Da vedere" condivisibile (link pubblico opt-in)
-31. ✅ Guida / onboarding con riferimento di tutti gli strumenti (`/guida`)
-
-### Idee in coda (da valutare)
-- ✅ ~~Stagioni/episodi in ordine~~ → fatto
-- ✅ ~~Tracking episodi~~ → fatto (`user_episodes`); progresso sincronizzato con lo stato della serie (In corso / Vista)
-- ✅ ~~Aggiornare `@anthropic-ai/sdk`~~ → fatto (0.105.x)
-- ✅ ~~Errori di salvataggio non silenziosi~~ → fatto (sistema toast + `ToastHost`)
-- ✅ ~~Cancellare una voce di diario rimuove il voto sincronizzato in `user_titles`~~ → fatto
-- ✅ ~~Trofei~~ → riattivati (`/trophies`, link nel menu)
-- ⏳ **Preferenze utente** (`user_preferences`) e filtri avanzati (anno, lingua, paese)
-- ⏳ **Onboarding** + **command palette (Cmd+K)**
-
----
-
-_Generato durante lo sviluppo di CineVault. Dati forniti da [TMDB](https://www.themoviedb.org)._
+# Ciak — Documentazione del progetto
+
+Ciak è un archivio personale di cinema con una videoteca integrata. Per avviare lo sviluppo e consultare i comandi, parti dal [README](README.md). Per installare o aggiornare Ciak sul NAS, segui la [guida NAS](nas/LEGGIMI.md).
+
+## Funzionalità e rotte
+
+| Area | Rotte principali | Funzionalità |
+| --- | --- | --- |
+| Sala e ricerca | `/`, `/search`, `/explore` | Tendenze, raccolta personale e «Riprendi a guardare». Cerca ed Esplora condividono la stessa schermata, con ricerca dei titoli in italiano e inglese, filtri per tipo, voto, anno e lingua e schede per persone, studi e saghe. |
+| Schede e saghe | `/title/:mediaType/:id`, `/saghe` | Trama, cast, trailer, disponibilità in Italia, stagioni ed episodi, modalità senza spoiler e ordine narrativo delle saghe. |
+| Raccolta personale | `/lists/watchlist`, `/lists/in-progress`, `/lists/abandoned`, `/favorites`, `/liste`, `/diario` | Stati di visione, preferiti, liste tematiche, note, voti da 0,5 a 5 stelle e rivisioni. Il progresso degli episodi aggiorna lo stato della serie. |
+| Condivisione | `/lista/:id`, `/watchlist/:userId`, `/consiglia/:mediaType/:id` | Liste e watchlist di sola lettura dopo l'attivazione da parte del proprietario, oltre ai link per consigliare un titolo. |
+| Profilo e statistiche | `/profilo`, `/statistiche`, `/anno` | Gusti e abitudini di visione, distribuzione dei voti, generi, durata e riepilogo annuale. |
+| Videoteca | `/streaming`, `/streaming/:fileId`, `/streaming/cineteca`, `/streaming/salute`, `/streaming/valigia`, `/streaming/anno`, `/streaming/dialoghi` | Raccolta dei video, lettore, Cineteca, diagnostica, copie da portare offline, riepilogo e dialoghi. |
+| Uscite e guida | `/in-arrivo`, `/guida`, `/settings` | Avvisi sulle uscite, guida accessibile anche agli ospiti e impostazioni delle integrazioni. |
+
+La ricerca rapida si apre con Ctrl+K o ⌘K da qualsiasi pagina. Consente di aprire titoli e pagine dell'app e mostra i titoli aperti di recente. Le rotte personali sono protette da `RequireAuth`. L'accesso usa email e password tramite Supabase Auth. [Mappa delle rotte](src/App.tsx) · [Ricerca rapida](src/components/RicercaUnica.tsx) · [Autenticazione](src/lib/auth.tsx)
+
+### Videoteca e riproduzione
+
+La videoteca riconosce film ed episodi a partire dai file e consente di correggere gli abbinamenti. Sul computer può leggere una cartella tramite File System Access sui browser che lo supportano. Negli altri browser si può scegliere una cartella per la visita corrente. Si possono anche aprire film singoli o collegare Jellyfin come server di casa, una volta per account.
+
+Il lettore salva la posizione, gestisce le tracce audio disponibili e usa HLS.js quando serve per riprodurre i flussi. I sottotitoli possono arrivare dai file accanto al video, dal server di casa o da OpenSubtitles. TheIntroDB fornisce i tempi di sigle e titoli di coda quando disponibili. Il lettore prepara i sottotitoli dell'episodio successivo durante la visione. [Cartella locale](src/lib/cartellaLocale.ts) · [Jellyfin](src/lib/jellyfin.ts) · [Lettore](src/pages/StreamingPlayerPage.tsx)
+
+## Architettura
+
+| Percorso | Responsabilità |
+| --- | --- |
+| `src/main.tsx` e `src/App.tsx` | Avvio della SPA React, provider per autenticazione, identità, notifiche e raccolta, routing e caricamento delle schermate per rotta. |
+| `src/pages/` e `src/components/` | Schermate e componenti riutilizzabili, con Tailwind CSS e stili globali. |
+| `src/lib/` | Hook, logica applicativa, accesso ai dati, integrazioni e copie locali. `src/lib/tmdb.ts` riesporta i moduli del catalogo in `src/lib/tmdb/`. |
+| `api/` e `server/` | Funzioni lato server e processo HTTP Node.js che serve la SPA e le API. Le funzioni esposte sono registrate in `server/funzioni.ts`. |
+| `supabase/` e `nas/` | Schema PostgreSQL, policy di accesso, migrazioni, configurazione Docker Compose e backup. |
+| `e2e/` e `.github/workflows/` | Test Playwright con mock, CI e pubblicazione dell'immagine Docker. |
+
+In produzione il browser si collega a Ciak tramite HTTPS su Tailscale. Il server Node serve i file compilati e inoltra `/auth/v1/` e `/rest/v1/`, sulla stessa origine, a Supabase Auth e PostgREST. PostgreSQL conserva i dati personali. Il server inietta la configurazione pubblica nella pagina tramite `window.__CIAK__`. In sviluppo, `src/lib/configurazione.ts` legge invece le variabili pubbliche da Vite. [Server HTTP](server/ciak.ts) · [Configurazione](src/lib/configurazione.ts) · [Docker Compose](nas/docker-compose.yaml)
+
+Il catalogo è alimentato da TMDB. La raccolta personale ha una copia di riserva per l'uso offline. Le copie degli elenchi e degli abbinamenti della videoteca usano IndexedDB, mentre la Sala conserva in `localStorage` l'ultimo «Riprendi a guardare» finché arrivano i dati aggiornati. Il service worker tiene fuori dalla cache API, autenticazione e dati Supabase. [Copia della raccolta](src/lib/offlineCache.ts) · [Copie della videoteca](src/lib/copieVideoteca.ts) · [Service worker](public/sw.js)
+
+### API e integrazioni
+
+| API | Utilizzo |
+| --- | --- |
+| `/api/tmdb` | Proxy del catalogo con elenco di percorsi consentiti. |
+| `/api/riassunto`, `/api/saga-order` | Riassunti e ordine narrativo con Anthropic. Entrambe verificano il token Supabase e applicano un limite giornaliero per utente tramite `consume_ai_credit`. |
+| `/api/sottotitoli`, `/api/sigle` | Sottotitoli da OpenSubtitles e tempi di sigle e titoli di coda da TheIntroDB. |
+| `/api/copertina-gioco` | Copertine dei giochi da SteamGridDB. |
+| `/api/check-releases` | Controllo pianificato delle nuove uscite e invio di avvisi Web Push. |
+
+La pagina `/premi` legge gli elenchi dei premi da Wikidata e usa gli ID TMDB per le schede. [Registro delle API](server/funzioni.ts) · [Premi](src/lib/premi.ts)
+
+### Tassonomia del catalogo
+
+TMDB distingue film e serie (`movie` e `tv`). Ciak conserva anche `anime` e `cartoon` fra i propri tipi. Il genere di animazione e la lingua originale distinguono anime giapponesi e altri cartoni nei risultati di ricerca per nome. La navigazione per categoria usa filtri TMDB dedicati. Usa il tipo insieme all'ID per identificare un titolo, perché un film e una serie possono avere lo stesso ID numerico. [Filtri di ricerca](src/lib/filtriRicerca.ts) · [Moduli TMDB](src/lib/tmdb/)
+
+## Database e operazioni sul NAS
+
+Lo schema richiesto dal codice è **v26**. Su un database vuoto parti da `schema.sql` e applica i file `schema_vN_*.sql` in ordine numerico. Su un'installazione esistente applica dal SQL Editor del NAS le migrazioni mancanti. Il registro `schema_version` e `SCHEMA_RICHIESTO` consentono a `SchemaBanner` di segnalare quando il NAS è indietro rispetto all'app. [Versione richiesta](src/lib/schemaVersion.ts) · [File SQL](supabase/)
+
+| Versioni | Cosa introducono |
+| --- | --- |
+| Base–v5 | Titoli e preferenze, profilo e trofei, preferiti di persone e studi, liste, diario e progresso degli episodi. |
+| v6–v10 | Avvisi sulle uscite, Web Push, cache storica della ricerca per canzone, crediti AI e voti a mezza stella. |
+| v11–v17 | Identità, condivisione di liste e watchlist, rivisioni, trailer personalizzati, versione dello schema e diagnostica client. |
+| v18–v23 | Dati della videoteca, copertine delle liste e saghe personalizzate. La v19 introduceva i token Drive, rimossi dalla v23. |
+| v24–v26 | Sottogeneri scelti dall'utente, collegamento a Jellyfin e titoli rimossi da «Continua a guardare». |
+
+Le policy Row Level Security proteggono le righe personali. Le liste pubbliche hanno policy di sola lettura dedicate. La watchlist condivisa passa da `get_public_watchlist` e richiede l'attivazione esplicita da parte del proprietario.
+
+Il backup notturno sul NAS produce una copia SQL del database. L'esportazione dalle Impostazioni raccoglie in un file i dati personali selezionati da `TABELLE_ESPORTATE`, tra cui diario, liste, abbinamenti della videoteca e progressi. Il dump del NAS è il riferimento per ripristinare il database. [Backup e ripristino](nas/LEGGIMI.md#ogni-giorno) · [Esportazione](src/lib/exportData.ts)
+
+GitHub Actions pubblica l'immagine a ogni aggiornamento di `main`. Il servizio di aggiornamento del NAS scarica l'immagine, mentre le migrazioni restano un passaggio manuale. [Workflow dell'immagine](.github/workflows/immagine.yml)
+
+## Storia del progetto
+
+- **CineVault** era il nome iniziale. Le prime versioni hanno introdotto il catalogo TMDB, le liste personali, la ricerca bilingue e il sistema di trofei e temi. Le tabelle storiche restano documentate nelle migrazioni.
+- Il progetto ha aggiunto diario e rivisioni, progresso degli episodi, condivisione, statistiche e funzioni AI. Le schermate attuali sono quelle registrate in `src/App.tsx`.
+- Il passaggio al NAS ha riunito applicazione, database e backup nello stesso ambiente. La videoteca è passata da Google Drive a file locali e Jellyfin.
+- Il lavoro più recente nel repository riguarda il lettore, il riconoscimento degli episodi, le copie locali della videoteca e la paginazione delle tabelle nell'esportazione dei dati personali.
+
+### Idee da valutare
+
+La roadmap precedente proponeva un'interfaccia dedicata alle preferenze personali e un filtro per paese nella ricerca dei titoli. La tabella `user_preferences` è già nello schema. La ricerca offre già anno e lingua, oltre a tipo e voto, e l'app include già la guida e la ricerca rapida da tastiera.
+
+Il repository Git conserva la cronologia delle modifiche. I dati del catalogo sono forniti da [TMDB](https://www.themoviedb.org).

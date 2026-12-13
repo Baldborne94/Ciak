@@ -72,7 +72,7 @@ test.describe('sul telefono', () => {
   test('nel diario le stelle si possono toccare una mezza alla volta, e la ✕ si vede', async ({ page }) => {
     await signIn(page)
     await mockTmdb(page)
-    await mockSupabase(page, {
+    const db = await mockSupabase(page, {
       user_titles: [riga(550, 'Fight Club', 'watched')],
       user_diary: [{ id: 'd-1', user_id: E2E_USER.id, tmdb_id: 550, media_type: 'movie', title: 'Fight Club', poster_path: '/p.jpg', watched_on: '2026-08-01', rating: 4, note: null, created_at: '2026-08-01T10:00:00Z' }],
     })
@@ -86,19 +86,24 @@ test.describe('sul telefono', () => {
     const x = page.getByRole('button', { name: 'Rimuovi dal diario' }).first()
     await expect(x).toBeVisible()
     await expect.poll(() => opacita(x)).toBe(1)
+    await mezza.tap()
+    await expect.poll(() => db.tables.user_diary[0]?.rating).toBe(3.5)
   })
 
   test('nei preferiti le cinque stelle stanno dentro la card', async ({ page }) => {
     await signIn(page)
     await mockTmdb(page)
-    await mockSupabase(page, { user_titles: [riga(550, 'Fight Club', 'watched', { is_favorite: true, personal_rating: 5 })] })
+    const db = await mockSupabase(page, { user_titles: [riga(550, 'Fight Club', 'watched', { is_favorite: true, personal_rating: 5 })] })
     await page.goto('/favorites')
     // Ingrandite per il dito, a 28 px la quinta usciva dal bordo della card.
     const quinta = (await page.getByRole('button', { name: '5 stelle', exact: true }).boundingBox())!
     const note = (await page.getByPlaceholder('Note personali…').boundingBox())!
     expect(quinta.x + quinta.width).toBeLessThanOrEqual(note.x + note.width + 1)
     // Ancora abbastanza grandi da prendere una mezza stella col dito.
-    expect((await page.getByRole('button', { name: '4.5 stelle' }).boundingBox())!.width).toBeGreaterThanOrEqual(12)
+    const mezza = page.getByRole('button', { name: '4.5 stelle' })
+    expect((await mezza.boundingBox())!.width).toBeGreaterThanOrEqual(12)
+    await mezza.tap()
+    await expect.poll(() => db.tables.user_titles[0]?.personal_rating).toBe(4.5)
   })
 })
 

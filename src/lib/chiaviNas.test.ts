@@ -8,6 +8,7 @@ import { resolve } from 'node:path'
 // controlla che il .env porti ogni variabile che docker-compose.yaml chiede.
 
 const html = readFileSync(resolve(__dirname, '../../nas/chiavi.html'), 'utf8')
+const compose = readFileSync(resolve(__dirname, '../../nas/docker-compose.yaml'), 'utf8').replace(/\r\n/g, '\n')
 const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]
 
 interface Chiavi {
@@ -46,7 +47,6 @@ describe('chiavi.html', () => {
   })
 
   it('il .env porta ogni variabile senza valore predefinito di docker-compose.yaml', async () => {
-    const compose = readFileSync(resolve(__dirname, '../../nas/docker-compose.yaml'), 'utf8')
     const richieste = [...compose.matchAll(/\$\{([A-Z_]+)\}/g)].map((m) => m[1])
     const testo = Chiavi.componi({ INDIRIZZO_PUBBLICO: 'https://nas.esempio.ts.net:8443/', TMDB_API_KEY: ' tmdb ' }, await Chiavi.segreti(webcrypto as unknown as Crypto, 0))
     const definite = new Set([...testo.matchAll(/^([A-Z_]+)=/gm)].map((m) => m[1]))
@@ -57,7 +57,6 @@ describe('chiavi.html', () => {
   })
 
   it('ciak legge tutto il .env: una chiave nuova non va aggiunta anche al docker-compose.yaml', () => {
-    const compose = readFileSync(resolve(__dirname, '../../nas/docker-compose.yaml'), 'utf8')
     const ciak = /\n {2}ciak:\n([\s\S]*?)\n {2}[a-z]+:\n/.exec(compose)?.[1] ?? ''
     expect(ciak).toMatch(/^ {4}env_file: \.env$/m)
   })
