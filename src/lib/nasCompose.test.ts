@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 // nas/docker-compose.yaml: le regole imparate sul NAS vero (UGREEN), dove i
 // file copiati nella cartella condivisa non sono leggibili dall'utente del
 // database.
-const compose = readFileSync(resolve(__dirname, '../../nas/docker-compose.yaml'), 'utf8')
+const compose = readFileSync(resolve(__dirname, '../../nas/docker-compose.yaml'), 'utf8').replace(/\r\n/g, '\n')
 
 function servizio(nome: string): string {
   const inizio = compose.indexOf(`\n  ${nome}:\n`)

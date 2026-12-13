@@ -63,7 +63,7 @@ describe('le icone', () => {
   })
 
   it('ci sono anche la favicon, l’icona di iPhone e la sagoma per le notifiche', () => {
-    const indice = readFileSync(pubblico('index.html').replace('/public/', '/'), 'utf8')
+    const indice = readFileSync(resolve(__dirname, '../../index.html'), 'utf8')
     for (const [, href] of indice.matchAll(/<link rel="(?:icon|apple-touch-icon)"[^>]*href="([^"]+)"/g)) expect(existsSync(pubblico(href)), href).toBe(true)
     expect(png('badge-96.png')).toMatchObject({ larghezza: 96, altezza: 96, alfaAngolo: 0 })
   })
