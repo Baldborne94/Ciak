@@ -871,22 +871,29 @@ test.describe('sul tablet', () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true, isMobile: true })
 
   test('si cammina col dito: la levetta spinta in su porta avanti, lasciata ci si ferma', async ({ page }) => {
+    await page.clock.install()
     await entra(page)
     await expect(page.getByText('Trascina per guardarti intorno · la levetta per camminare')).toBeVisible()
     const levetta = page.getByRole('group', { name: 'Levetta per camminare' })
+    await expect(levetta).toBeVisible()
+    // L'inerzia avanza a ogni fotogramma. In CI le attese reali potevano
+    // finire mentre la sala stava ancora frenando.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
     const box = (await levetta.boundingBox())!
     const prima = await dove(page)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2, box.y - 20)
-    await expect.poll(() => dove(page)).not.toBe(prima)
+    await page.clock.runFor(150)
+    const inMoto = await dove(page)
+    expect(inMoto).not.toBe(prima)
     // Avanti, senza girare.
-    expect(await dove(page)).toContain('rotateY(0rad)')
+    expect(inMoto).toContain('rotateY(0rad)')
     await page.mouse.up()
     // Lasciata, dopo la frenata la sala non si muove più.
-    await page.waitForTimeout(500)
+    await page.clock.runFor(500)
     const fermo = await dove(page)
-    await page.waitForTimeout(200)
+    await page.clock.runFor(200)
     expect(await dove(page)).toBe(fermo)
   })
 })
