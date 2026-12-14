@@ -3,6 +3,9 @@ import type { MediaItem } from '../lib/types'
 import MediaCard from './MediaCard'
 
 const SCROLL = 'flex gap-4 overflow-x-auto pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+// La misura della casella decide quella della scheda: chi sta dentro una
+// ScrollRow è largo `w-full`. Una scheda con la sua misura fissa (w-40) sul
+// telefono sbordava sotto la successiva, la ✕ di quella sopra questa.
 const CARD = 'w-32 shrink-0 sm:w-36 md:w-40'
 
 // Horizontal carousel with arrow controls + vertical-wheel-to-horizontal scroll,

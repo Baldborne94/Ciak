@@ -34,7 +34,7 @@ function ContinueCard({
   const poster = posterUrl(c.posterPath)
   const pct = c.totalEpisodes > 0 ? Math.round((c.watchedCount / c.totalEpisodes) * 100) : 0
   return (
-    <div className="group/card relative w-40 shrink-0 overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
+    <div className="group/card relative w-full overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
       <button
         type="button"
         aria-label="Rimuovi da Riprendi a guardare"
@@ -85,7 +85,7 @@ function SectionTitle({ icon, title, action }: { icon: string; title: string; ac
 function SagaCard({ saga, onDismiss }: { saga: SagaContinuation; onDismiss: (collectionId: number) => void }) {
   const { item } = saga
   return (
-    <div className="group/card relative w-36 shrink-0 overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
+    <div className="group/card relative w-full overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
       <button
         type="button"
         aria-label="Non mi interessa continuare questa saga"
@@ -269,7 +269,7 @@ export default function Dashboard() {
             </div>
             <ScrollRow>
               {watchlist.slice(0, 12).map((t) => (
-                <div key={t.id} className="w-40 shrink-0">
+                <div key={t.id}>
                   <SavedTitleCard record={t}>
                     <GuardaOra videoteca={videoteca} tmdbId={t.tmdb_id} mediaType={t.media_type === 'tv' ? 'tv' : 'movie'} />
                   </SavedTitleCard>
@@ -289,7 +289,7 @@ export default function Dashboard() {
             </div>
             <ScrollRow>
               {recenti.map((t) => (
-                <div key={t.id} className="w-40 shrink-0">
+                <div key={t.id}>
                   <SavedTitleCard record={t} />
                 </div>
               ))}
@@ -331,7 +331,7 @@ export default function Dashboard() {
                 <Link
                   key={entry.id}
                   to={`/title/${entry.media_type}/${entry.tmdb_id}`}
-                  className="group w-36 shrink-0 overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40"
+                  className="group block w-full overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40"
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden bg-theatre-800">
                     {posterUrl(entry.poster_path) ? (

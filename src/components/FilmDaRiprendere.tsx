@@ -19,7 +19,7 @@ export default function FilmDaRiprendere({ film, onTogli, youtube }: { film: Fil
   // Un video di una cartella di YouTube porta la sua coda: finito, parte il prossimo.
   const guarda = { to: `/streaming/${voce.drive_file_id}`, state: statoPerLettore({ id: voce.drive_file_id, titolo, file: voce.nome_file ?? undefined }, youtube?.coda) }
   return (
-    <div className="group/card relative w-40 shrink-0 overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
+    <div className="group/card relative w-full overflow-hidden rounded-xl border border-theatre-800 bg-theatre-900 transition hover:-translate-y-1 hover:border-projector/40">
       <button
         type="button"
         aria-label={`Togli ${titolo} da Riprendi a guardare`}

@@ -170,6 +170,34 @@ test('riaprendo la Sala «Riprendi a guardare» c’è subito, com’era, anche 
   await expect(fila.getByText('Song of the Sea')).toBeVisible()
 })
 
+test('sul telefono le schede di «Riprendi a guardare» e «Da vedere» non si accavallano', async ({ page }) => {
+  // Sul telefono la casella della fila è larga 128 pixel e la scheda dentro
+  // restava fissa a 160: ognuna finiva sotto la successiva, la ✕ di questa
+  // sopra quella di prima.
+  await page.setViewportSize({ width: 412, height: 900 })
+  await mockTmdb(page)
+  await mockSupabase(page, {
+    user_streaming: [
+      SONG,
+      voce({ drive_file_id: 'loc-kells', tmdb_id: 26963, media_type: 'movie', titolo: 'The Secret of Kells', posizione: 1200 }),
+      voce({ drive_file_id: 'loc-mandy', tmdb_id: 7, media_type: 'movie', titolo: 'Mandy', posizione: 1500 }),
+    ],
+    user_titles: [1, 2, 3].map((n) => titolo({ id: `t-${n}`, tmdb_id: 100 + n, media_type: 'movie', title: `Da vedere ${n}` })),
+    user_continua_tolti: [],
+  })
+
+  await page.goto('/')
+  for (const [fila, scheda] of [
+    [/Riprendi a guardare/, /lasciato a metà/],
+    [/Da vedere/, /^Da vedere \d/],
+  ] as const) {
+    const schede = page.locator('section', { has: page.getByRole('heading', { name: fila }) }).getByRole('link', { name: scheda })
+    await expect(schede.nth(2)).toBeVisible()
+    const scatole = await Promise.all([0, 1, 2].map((i) => schede.nth(i).boundingBox()))
+    for (let i = 0; i < 2; i++) expect(scatole[i]!.x + scatole[i]!.width).toBeLessThanOrEqual(scatole[i + 1]!.x + 1)
+  }
+})
+
 test('nella Sala un film lasciato a metà sta in «Riprendi a guardare», e il ✕ lo toglie anche dalla Cineteca', async ({ page }) => {
   // La Sala proponeva solo le serie del diario: un film fermato a metà nel
   // lettore si ritrovava solo entrando nella videoteca.
