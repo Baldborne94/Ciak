@@ -401,6 +401,7 @@ test('la videoteca si riapre nella vista dell’ultima volta: elenco o cineteca'
 })
 
 test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la custodia davanti al mirino', async ({ page }) => {
+  await page.clock.install()
   await entra(page)
   const scena = page.getByTestId('sala')
   const salaInterattiva = scena.locator('..')
@@ -419,6 +420,9 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
   await expect.poll(() => salaInterattiva.evaluate((el) => document.pointerLockElement === el)).toBe(true)
   await expect(page.getByText(/Esc libera il mouse/)).toBeVisible()
 
+  // La cattura è già avvenuta davvero. Da qui controlliamo i fotogrammi
+  // della mira, così un runner lento non riduce il numero di passi eseguiti.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
   const orientamento = () => scena.evaluate((el) =>
     el.style.transform.match(/rotateX\([^)]+\) rotateY\([^)]+\)/)?.[0],
   )
@@ -426,7 +430,7 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
   // Le righe di stato sopra la sala possono cambiare mentre il catalogo si
   // carica. Misura il centro attuale del mirino e la custodia nello stesso
   // passo. Il browser continua a decidere quale custodia c'è sotto il mirino.
-  await expect.poll(() => alien.evaluate(async (custodia) => {
+  const miraOPrendi = () => alien.evaluate((custodia) => {
     const catturata = document.pointerLockElement
     if (!catturata) return 'puntatore libero'
     const sala = catturata.getBoundingClientRect()
@@ -437,8 +441,8 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
     const dy = bersaglio.top + bersaglio.height / 2 - centroY
     // Il clic può prendere la custodia in qualunque punto della copertina
     // raggiunto dal mirino. Il centro della copertina serve a guidare il mouse.
-    if (custodia.getAttribute('data-mirata') === ''
-      && document.elementFromPoint(centroX, centroY)?.closest('[data-custodia]') === custodia) {
+    const sotto = document.elementFromPoint(centroX, centroY)?.closest('[data-custodia]')
+    if (custodia.getAttribute('data-mirata') === '' && sotto === custodia) {
       const titolo = catturata.querySelector('[role="status"]')
       if (titolo?.textContent?.trim() !== 'Alien' || !titolo.checkVisibility({ visibilityProperty: true })) {
         return 'titolo del mirino ancora assente'
@@ -458,9 +462,16 @@ test('un clic nella sala cattura il mouse: lo sguardo lo segue, e si prende la c
       movementX: passo(dx),
       movementY: passo(dy),
     }))
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-    return 'mira in movimento'
-  }), { intervals: [16] }).toBe('clic sulla sala con Alien nel mirino')
+    return `mira in movimento (${Math.round(dx)}, ${Math.round(dy)} px), sotto: ${sotto?.getAttribute('title') ?? 'nessuna custodia'}`
+  })
+  const clicRiuscito = 'clic sulla sala con Alien nel mirino'
+  let esito = await miraOPrendi()
+  for (let passo = 0; passo < 40 && esito !== clicRiuscito; passo++) {
+    await page.clock.runFor(32)
+    esito = await miraOPrendi()
+  }
+  expect(esito).toBe(clicRiuscito)
+  await page.clock.resume()
   expect(await orientamento()).not.toBe(prima)
   await expect(page.getByRole('dialog', { name: 'Alien' })).toBeVisible()
   // Con la custodia in mano il puntatore è di nuovo libero, per aprirla.
