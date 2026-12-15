@@ -93,13 +93,16 @@ export function useSigleLettore(
     }
   }, [voceTv?.tmdb_id, voceTv?.stagione, voceTv?.episodio])
   // Corretti dallo scarto della serie, se chi guarda li ha corretti.
-  const siglaEsatta = esatte?.inizio ? conScarto(esatte.inizio, punti.scarto) : null
+  const siglaTheIntroDB = esatte?.inizio ? conScarto(esatte.inizio, punti.scarto) : null
   const [durataFile, setDurataFile] = useState<number | null>(null)
   const codaTheIntroDB = esatte?.finale?.da ?? null
-  // Il file può essere di un'altra edizione: un marcatore a fine file o
-  // oltre non può far comparire il riquadro durante i titoli di coda.
+  // Un'altra edizione può avere marcatori a fine file o oltre. Ignorali:
+  // il salto porterebbe alla fine e la coda non sarebbe mai raggiunta in tempo.
+  const siglaPerDurata = (durata: number | null) =>
+    siglaTheIntroDB && (durata === null || siglaTheIntroDB.a < durata) ? siglaTheIntroDB : null
   const codaPerDurata = (durata: number | null) =>
     codaTheIntroDB !== null && (durata === null || codaTheIntroDB < durata) ? codaTheIntroDB : null
+  const siglaEsatta = siglaPerDurata(durataFile)
   const codaEsatta = codaPerDurata(durataFile)
 
   // Premuto a mano durante la sigla finale: quanto mancava alla fine è dove
@@ -123,7 +126,9 @@ export function useSigleLettore(
     const v = videoRef.current
     if (!v || durataSigla === null) return
     const da = v.currentTime
-    const a = arrivoSalto(da, punti, durataSigla, Number.isFinite(v.duration) ? v.duration : null, siglaEsatta)
+    const durataVideo = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null
+    const sigla = siglaPerDurata(durataVideo)
+    const a = arrivoSalto(da, punti, durataSigla, durataVideo, sigla)
     v.currentTime = a
     // Anche coi tempi esatti: se poi si riporta la barra dove la sigla finisce
     // davvero, quello è lo scarto di TheIntroDB per questa serie (suSalto).
@@ -132,7 +137,7 @@ export function useSigleLettore(
     if (automatica) setRivedi(da)
     // Con i tempi esatti non c'è niente da imparare, e un inizio già noto non
     // lo sposta un salto premuto in ritardo: si parte da «Reimpara».
-    else if (!siglaEsatta && punti.inizio === null) imparaPunti({ inizio: Math.round(da) })
+    else if (!sigla && punti.inizio === null) imparaPunti({ inizio: Math.round(da) })
   }
 
   function rivediSigla() {
@@ -151,16 +156,17 @@ export function useSigleLettore(
   // minuti.
   function suTempo(v: HTMLVideoElement) {
     const t = v.currentTime
-    const ora = pulsanteSigla(t, { esatta: siglaEsatta, punti, durata: durataSigla ?? DURATA_SIGLA_PREDEFINITA })
-    if (ora !== pulsante) setPulsante(ora)
     const durataVideo = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null
     if (durataVideo !== durataFile) setDurataFile(durataVideo)
+    const sigla = siglaPerDurata(durataVideo)
+    const ora = pulsanteSigla(t, { esatta: sigla, punti, durata: durataSigla ?? DURATA_SIGLA_PREDEFINITA })
+    if (ora !== pulsante) setPulsante(ora)
     const inizioCoda = codaPerDurata(durataVideo)
     const coda = inizioCoda !== null ? t >= inizioCoda : inSiglaFinale(t, durataVideo)
     if (coda !== inCoda) setInCoda(coda)
     const vicina = cartelloProssimo(t, durataVideo, coda)
     if (vicina !== fineVicina) setFineVicina(vicina)
-    const partenzaSigla = siglaEsatta ? siglaEsatta.da : punti.inizio
+    const partenzaSigla = sigla?.da ?? punti.inizio
     if (scelte.inizio && !siglaSaltata && inizioSiglaRaggiunto(t, partenzaSigla)) saltaSigla(true)
     // Dalla sigla finale parte il conto alla rovescia; tornando indietro si
     // ferma, invece di cambiare episodio a metà scena.
