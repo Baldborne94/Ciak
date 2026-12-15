@@ -1409,6 +1409,26 @@ test('con i tempi esatti di TheIntroDB la sigla si salta proprio dove c’è, ep
   await expect(page.getByRole('region', { name: 'Prossimo episodio' }).getByText(/Inizia fra \d+ s/)).toBeVisible()
 })
 
+test('una sigla che finirebbe oltre la durata del file non fa partire il salto automatico', async ({ page }) => {
+  await page.route('https://api.theintrodb.org/**', (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { tmdb_id: 126308, type: 'tv', intro: [{ start_ms: 20_000, end_ms: 205_000 }] },
+  }))
+  await apriShogun(page)
+  const tempiOnline = page.getByText(/sigla da 0:20 a 3:25/)
+  await expect(tempiOnline).toBeVisible()
+  await page.getByLabel('Salta sempre la sigla iniziale').check()
+
+  await videoA(page, 20, 180)
+  expect(await saltoDelVideo(page)).toBeUndefined()
+  await expect(tempiOnline).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '↩ Rivedi la sigla' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Pausa o riprendi' }).hover()
+  await page.getByRole('button', { name: '⏭ Salta sigla' }).click()
+  expect(await saltoDelVideo(page)).toBe(110)
+})
+
 test('Leone propone S1E3 anche se TheIntroDB colloca la coda oltre la durata del file', async ({ page }) => {
   const titolo = 'Courage the Cowardly Dog'
   const durata = 21 * 60 + 33
