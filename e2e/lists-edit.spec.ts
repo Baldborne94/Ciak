@@ -74,15 +74,24 @@ test('una lista si può rinominare senza perdere i titoli', async ({ page }) => 
   expect(db.tables.user_list_items).toHaveLength(2)
 })
 
-test('la descrizione si può finalmente scrivere', async ({ page }) => {
-  const db = await mockSupabase(page, { user_lists: [LISTA], user_list_items: [] })
+// Il caricamento dei moduli di Vite ha un budget separato dalle azioni di modifica.
+const conLista = test.extend<{ lista: Awaited<ReturnType<typeof mockSupabase>> }>({
+  lista: [async ({ page }, use) => {
+    const db = await mockSupabase(page, { user_lists: [LISTA], user_list_items: [] })
+    const risposta = await page.goto('/liste/list-1')
+    expect(risposta?.status()).toBe(200)
+    await expect(page.getByRole('heading', { name: 'Neo-noir' })).toBeVisible({ timeout: 30_000 })
+    await use(db)
+  }, { timeout: 30_000 }],
+})
 
-  await page.goto('/liste/list-1')
+conLista('la descrizione si può finalmente scrivere', async ({ page, lista: db }) => {
   await page.getByRole('button', { name: /Rinomina/ }).click()
   await page.getByLabel(/Descrizione/).fill('Quelli con la pioggia e le insegne al neon')
   await page.getByRole('button', { name: 'Salva', exact: true }).click()
 
-  await expect(page.getByText('Quelli con la pioggia e le insegne al neon')).toBeVisible()
+  await expect(page.getByLabel(/Descrizione/)).toBeHidden()
+  await expect(page.getByText('Quelli con la pioggia e le insegne al neon', { exact: true })).toBeVisible()
   expect((db.tables.user_lists[0] as Record<string, unknown>).description).toBe(
     'Quelli con la pioggia e le insegne al neon',
   )
