@@ -143,6 +143,10 @@ async function mockJellyfin(page: Page): Promise<Richieste> {
 
 async function collega(page: Page) {
   await page.goto('/streaming')
+  await compilaCollegamento(page)
+}
+
+async function compilaCollegamento(page: Page) {
   await page.getByRole('button', { name: '🏠 Collega il server di casa' }).click()
   await page.getByLabel('Indirizzo del server').fill('casa.esempio.ts.net/')
   await page.getByLabel('Utente di Jellyfin').fill('ale')
@@ -159,10 +163,20 @@ test.beforeEach(async ({ page }) => {
   await mockTmdb(page)
 })
 
-test('collegato il server di casa, la videoteca mostra i suoi film, MKV compresi', async ({ page }) => {
-  await mockSupabase(page)
-  const richieste = await mockJellyfin(page)
-  await collega(page)
+// Il primo avvio di Vite non deve consumare il tempo per collegamento, ricarica e scollegamento.
+const conVideoteca = test.extend<{ richieste: Awaited<ReturnType<typeof mockJellyfin>> }>({
+  richieste: [async ({ page }, use) => {
+    await mockSupabase(page)
+    const richieste = await mockJellyfin(page)
+    const risposta = await page.goto('/streaming')
+    expect(risposta?.status()).toBe(200)
+    await expect(page.getByRole('button', { name: '🏠 Collega il server di casa' })).toBeVisible({ timeout: 30_000 })
+    await use(richieste)
+  }, { timeout: 30_000 }],
+})
+
+conVideoteca('collegato il server di casa, la videoteca mostra i suoi film, MKV compresi', async ({ page, richieste }) => {
+  await compilaCollegamento(page)
 
   // Le cartelle del disco fanno da titolo, come quelle di Drive; l'MKV c'è,
   // perché lo converte Jellyfin.
