@@ -11,6 +11,7 @@ import { getCachedFacts } from '../lib/titleFactsCache'
 import { filtraVideoteca, generiPresenti, ordinaVideoteca, sigla, type GruppoSerie, type OrdineVideoteca, type RigaVideoteca } from '../lib/videoteca'
 import SerieVideoteca from '../components/SerieVideoteca'
 import SagaVideoteca from '../components/SagaVideoteca'
+import ElencoVideoteca from '../components/ElencoVideoteca'
 import FilmVideoteca from '../components/FilmVideoteca'
 import ModaliSaghe, { type SagaInModifica } from '../components/ModaliSaghe'
 import ElencoSulDispositivo from '../components/ElencoSulDispositivo'
@@ -49,6 +50,7 @@ import { useInfoTitoli } from '../lib/useInfoTitoli'
 import { useSulDispositivo } from '../lib/useSulDispositivo'
 import { eliminaDalDispositivo } from '../lib/eliminaDalDispositivo'
 import { useSerieInCiak } from '../lib/useSerieInCiak'
+import { useGruppiAperti } from '../lib/useGruppiAperti'
 
 // La videoteca: i video della cartella collegata del PC e del server di casa,
 // divisi in schede (le cartelle di primo livello), con le serie raccolte in
@@ -87,7 +89,8 @@ export default function StreamingPage() {
   const [soloDaSistemare, setSoloDaSistemare] = useState(false)
   // Le serie aperte, per nome di cartella: la chiave della serie cambia quando
   // viene riconosciuta, e la lista aperta si richiudeva da sola.
-  const [serieAperte, setSerieAperte] = useState<Set<string>>(new Set())
+  const [serieAperte, impostaSerie] = useGruppiAperti()
+  const [sagheAperte, impostaSaga] = useGruppiAperti()
   // Locandine (la parete) o righe (l'elenco di prima): si ricorda.
   const [forma, setForma] = usePersistedState<'griglia' | 'generi' | 'lista'>('ciak:videoteca-forma', 'griglia')
   // La serie o la saga aperta dalla griglia, nella sua finestra.
@@ -184,15 +187,20 @@ export default function StreamingPage() {
   // Le schede della videoteca e i video della scheda scelta. Una scheda che non
   // esiste più (cartella rinominata o svuotata) torna a «Tutto».
   // Il numero di ogni scheda conta i titoli (una serie, non i suoi episodi).
-  const titoli = titoliPerScheda(video, archivio)
-  const schede = schedeCategorie(video).map((c) => ({ ...c, video: c.quanti, quanti: titoli.get(c.cartella) ?? c.quanti }))
+  const schede = useMemo(() => {
+    const titoli = titoliPerScheda(video, archivio)
+    return schedeCategorie(video).map((c) => ({ ...c, video: c.quanti, quanti: titoli.get(c.cartella) ?? c.quanti }))
+  }, [video, archivio])
   const schedaValida = scheda === '*' || schede.some((c) => (c.cartella ?? '') === scheda) ? scheda : '*'
-  const mostrati = schedaValida === '*' ? video : video.filter((v) => (v.categoria ?? '') === schedaValida)
-  const composta = componiVideoteca(mostrati, archivio, infoTitoli, raccolte, elenco.vistiNelDiario)
+  // La ricerca filtra le righe già composte senza ricostruire serie e saghe a ogni tasto.
+  const composta = useMemo(() => {
+    const mostrati = schedaValida === '*' ? video : video.filter((v) => (v.categoria ?? '') === schedaValida)
+    return componiVideoteca(mostrati, archivio, infoTitoli, raccolte, elenco.vistiNelDiario)
+  }, [video, schedaValida, archivio, infoTitoli, raccolte, elenco.vistiNelDiario])
   const { infoDi, videoPerId, filmPerId, chiaveTitolo, serie, saghe, voci } = composta
-  const righe = voci.map((f) => f.riga)
-  const videoDi = new Map(voci.map((f) => [f.riga.id, f.video]))
-  const generiScheda = generiPresenti(righe, nomiGeneri)
+  const righe = useMemo(() => voci.map((f) => f.riga), [voci])
+  const videoDi = useMemo(() => new Map(voci.map((f) => [f.riga.id, f.video])), [voci])
+  const generiScheda = useMemo(() => generiPresenti(righe, nomiGeneri), [righe, nomiGeneri])
   // Un genere che in questa scheda non c'è (cambiando scheda) vale «tutti».
   const genereValido = genere !== null && generiScheda.some((g) => g.id === genere) ? genere : null
   // Finché i titoli riconosciuti non sono arrivati, ogni file sembrerebbe da sistemare.
@@ -200,15 +208,20 @@ export default function StreamingPage() {
   const quantiDaSistemare = pronto ? righe.filter((r) => r.daSistemare).length : 0
   // Il numero sulla «Salute»: ciò che si sa senza leggere i file (quelli rotti
   // e i sottotitoli li controlla la pagina, file per file).
-  const problemiNoti = (pronto ? daRiconoscere(video, archivio).length + doppioni(video, archivio).length : 0) + elenco.nonRiproducibili.length
+  const nonRiconosciuti = useMemo(() => pronto ? daRiconoscere(video, archivio).length : 0, [pronto, video, archivio])
+  const duplicati = useMemo(() => pronto ? doppioni(video, archivio).length : 0, [pronto, video, archivio])
+  const problemiNoti = nonRiconosciuti + duplicati + elenco.nonRiproducibili.length
   // Sistemato l'ultimo, il filtro si spegne da solo invece di lasciare un elenco vuoto.
   const filtroDaSistemare = soloDaSistemare && quantiDaSistemare > 0
-  const elencoMostrato = ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine)
+  const elencoMostrato = useMemo(
+    () => ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine),
+    [righe, query, genereValido, filtroDaSistemare, ordine],
+  )
 
   // Le locandine: le custodie della Cineteca, una per riga dell'elenco.
-  const custodie = new Map(custodieDaVideoteca(composta, archivio, undefined, undefined, elenco.miniature).map((c) => [c.id, c]))
+  const custodie = new Map((forma === 'lista' ? [] : custodieDaVideoteca(composta, archivio, undefined, undefined, elenco.miniature)).map((c) => [c.id, c]))
   const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
-  const vociMostrate = elencoMostrato.flatMap((riga) => (custodie.has(riga.id) ? [vocePer(custodie.get(riga.id) as Custodia)] : []))
+  const vociMostrate = forma === 'lista' ? [] : elencoMostrato.flatMap((riga) => (custodie.has(riga.id) ? [vocePer(custodie.get(riga.id) as Custodia)] : []))
   // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
   // Un cofanetto (una saga, una cartella di YouTube) porta la coda dei suoi dischi: a video finito parte il prossimo.
   const guarda = (c: Custodia) =>
@@ -221,7 +234,7 @@ export default function StreamingPage() {
     const scheda = schedaDellaSerie(c)
     if (scheda) return navigate(scheda)
     const g = serie.get(c.id)
-    if (g) setSerieAperte((prima) => new Set(prima).add(g.cartella))
+    if (g) impostaSerie(g.cartella, true)
     setDettagli(c.id)
   }
 
@@ -233,14 +246,7 @@ export default function StreamingPage() {
       episodi={gruppo.episodi}
       scaricati={scaricati}
       aperta={serieAperte.has(gruppo.cartella)}
-      onAperta={(aperta) =>
-        setSerieAperte((prima) => {
-          const dopo = new Set(prima)
-          if (aperta) dopo.add(gruppo.cartella)
-          else dopo.delete(gruppo.cartella)
-          return dopo
-        })
-      }
+      onAperta={(aperta) => impostaSerie(gruppo.cartella, aperta)}
       onApri={(e) =>
         navigate(`/streaming/${e.id}`, {
           state: { titolo: sigla(e) ? `${gruppo.titolo} · ${sigla(e)}` : e.nome, file: e.file },
@@ -355,6 +361,8 @@ export default function StreamingPage() {
         visti={suoi.filter((f) => !!archivio.get(f.video.id)?.visto_il).length}
         anni={anni.length === 0 ? null : anni[0] === anni[anni.length - 1] ? anni[0] : `${anni[0]}–${anni[anni.length - 1]}`}
         apertaSempre={sempreAperta || query.trim() !== ''}
+        aperta={sagheAperte.has(chiave)}
+        onAperta={(aperta) => impostaSaga(chiave, aperta)}
         onCancella={() => void cancellaGruppo(saga.chiave, saga.saga.name, suoi.map((f) => f.video))}
         cancellando={cancellando === saga.chiave}
       >
@@ -501,7 +509,7 @@ export default function StreamingPage() {
             <p className="mb-3 text-sm text-zinc-500">
               Titoli che Ciak non ha riconosciuto, senza copertina o con episodi che non sa dove mettere. Per un film premi ✎ (anche accanto a un file fra gli «Altri episodi»); per
               una serie aprila e premi «Scegli il titolo».
-              <RiprovaRiconoscimento quanti={daRiconoscere(video, archivio).length} riprovando={elenco.riprovando} onRiprova={elenco.riprovaRiconoscimento} />
+              <RiprovaRiconoscimento quanti={nonRiconosciuti} riprovando={elenco.riprovando} onRiprova={elenco.riprovaRiconoscimento} />
             </p>
           )}
           <div role="group" aria-label="Come mostrare la videoteca" className="mb-3 flex justify-end gap-1 text-sm">
@@ -537,16 +545,12 @@ export default function StreamingPage() {
               )}
             </>
           ) : (
-            <ul aria-label="Video della videoteca" className="divide-y divide-theatre-800 rounded-2xl border border-theatre-800 bg-theatre-900/40">
-              {elencoMostrato.map((riga) => {
+            <ElencoVideoteca righe={elencoMostrato}>
+              {(riga) => {
                 const gruppo = serie.get(riga.id)
-                return (
-                  <li key={riga.id}>
-                    {gruppo ? rigaSerie(gruppo) : saghe.has(riga.id) ? rigaSaga(riga.id) : rigaFilm(videoDi.get(riga.id) as VideoFile, riga)}
-                  </li>
-                )
-              })}
-            </ul>
+                return gruppo ? rigaSerie(gruppo) : saghe.has(riga.id) ? rigaSaga(riga.id) : rigaFilm(videoDi.get(riga.id) as VideoFile, riga)
+              }}
+            </ElencoVideoteca>
           )}
         </>
       )}

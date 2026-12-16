@@ -10,6 +10,8 @@ export default function SagaVideoteca({
   visti,
   anni,
   apertaSempre = false,
+  aperta: controllata,
+  onAperta,
   onCancella,
   cancellando = false,
   azioni,
@@ -27,6 +29,8 @@ export default function SagaVideoteca({
   // Mentre si cerca: la saga compare perché un suo film corrisponde, e
   // chiusa nasconderebbe proprio quello.
   apertaSempre?: boolean
+  aperta?: boolean
+  onAperta?: (aperta: boolean) => void
   // Tutta la saga cancellata dal disco (la pagina chiede conferma).
   onCancella?: () => void
   cancellando?: boolean
@@ -44,13 +48,14 @@ export default function SagaVideoteca({
   children: ReactNode
 }) {
   const [apertaQui, setApertaQui] = useState(false)
-  const aperta = apertaSempre || apertaQui
+  const espansa = controllata ?? apertaQui
+  const aperta = apertaSempre || espansa
   const idElenco = `saga-${nome.replace(/\W+/g, '-')}`
   return (
     <>
       <button
         type="button"
-        onClick={() => setApertaQui((a) => !a)}
+        onClick={() => (onAperta ?? setApertaQui)(!espansa)}
         aria-expanded={aperta}
         aria-controls={idElenco}
         className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition hover:bg-theatre-800/60"
