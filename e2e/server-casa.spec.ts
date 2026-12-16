@@ -163,6 +163,85 @@ test.beforeEach(async ({ page }) => {
   await mockTmdb(page)
 })
 
+async function videotecaGrande(page: Page, quanti: number, conSaga = false) {
+  await mockSupabase(page)
+  await mockJellyfin(page)
+  const film = Array.from({ length: quanti }, (_, i) => {
+    const nome = 'Campione' + String(i).padStart(5, '0')
+    return {
+      Id: (i + 1).toString(16).padStart(32, '0'), Type: 'Movie', Name: nome,
+      Path: `E:/Ciak/FILM/${conSaga && i < 2 ? 'Alien Collection' : `${nome} (2014)`}/${nome}.mp4`,
+      DateCreated: '2026-10-01T10:00:00Z',
+    }
+  })
+  await page.route(`${SERVER}/Items?**`, (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const q = new URL(route.request().url()).searchParams
+    const inizio = Number(q.get('StartIndex') ?? 0)
+    const limite = Number(q.get('Limit') ?? film.length)
+    return route.fulfill({
+      json: { Items: film.slice(inizio, inizio + limite), TotalRecordCount: film.length },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    })
+  })
+  await collega(page)
+  return page.getByRole('list', { name: 'Video della videoteca' }).locator(':scope > li')
+}
+
+test('6000 film in elenco: ricerca e scorrimento raggiungono anche gli ultimi titoli', async ({ page }) => {
+  const righe = await videotecaGrande(page, 6000)
+  await expect(righe.first()).toContainText('Campione00000', { timeout: 15_000 })
+  expect(await righe.count()).toBeLessThan(80)
+  const cerca = page.getByRole('searchbox', { name: 'Cerca nella videoteca' })
+  await cerca.fill('Campione05999')
+  await expect(righe).toHaveCount(1)
+  await expect(righe.first()).toContainText('Campione05999')
+  await cerca.clear()
+  await expect(righe.first()).toHaveAttribute('aria-setsize', '6000')
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(righe.last()).toHaveAttribute('aria-posinset', '6000')
+  await expect(righe.last()).toContainText('Campione05999')
+  await expect(righe.last()).toBeInViewport()
+  await righe.last().getByRole('button', { name: /Campione05999/ }).click()
+  await expect(page).toHaveURL(/\/streaming\/jf-00000000000000000000000000001770$/)
+})
+
+test('dopo lo scorrimento Tab prosegue dal film che ha il focus', async ({ page }) => {
+  const righe = await videotecaGrande(page, 120)
+  const modifica = righe.first().getByRole('button', { name: 'Scegli il titolo' })
+  await modifica.focus()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(righe.last()).toHaveAttribute('aria-posinset', '120')
+  await expect(modifica).toBeFocused()
+  await page.keyboard.press('Tab')
+  const secondo = page.getByRole('button', { name: /Campione00001/ })
+  await expect(secondo).toBeFocused()
+  await expect(secondo).toBeInViewport()
+})
+
+test('la saga aperta resta espansa dopo lo scorrimento su schermo stretto', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const righe = await videotecaGrande(page, 120, true)
+  const saga = righe.first().getByRole('button', { name: /Alien/ })
+  await saga.click()
+  const film = righe.first().getByRole('list', { name: /Film di Alien/ })
+  await expect(film.getByRole('listitem')).toHaveCount(2)
+  const distanza = () => righe.evaluateAll(([prima, seconda]) =>
+    Math.abs(seconda.getBoundingClientRect().top - prima.getBoundingClientRect().bottom))
+  await expect.poll(distanza).toBeLessThan(1)
+  // Portiamo il focus fuori dalla saga per verificare anche lo smontaggio della riga.
+  await page.getByRole('searchbox', { name: 'Cerca nella videoteca' }).focus()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await expect(righe.last()).toHaveAttribute('aria-posinset', '119')
+  await expect(saga).toHaveCount(0)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(saga).toHaveAttribute('aria-expanded', 'true')
+  await expect(film).toBeVisible()
+  await saga.click()
+  await expect(film).toHaveCount(0)
+  await expect.poll(distanza).toBeLessThan(1)
+})
+
 // Il primo avvio di Vite non deve consumare il tempo per collegamento, ricarica e scollegamento.
 const conVideoteca = test.extend<{ richieste: Awaited<ReturnType<typeof mockJellyfin>> }>({
   richieste: [async ({ page }, use) => {
