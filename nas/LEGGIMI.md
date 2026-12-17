@@ -18,6 +18,7 @@ Tailscale: lo stesso indirizzo di Jellyfin, con `:8443` in fondo.
 | `ciak-rest` | Le tabelle, con le stesse regole di accesso di prima |
 | `ciak-studio`, `ciak-meta` | Il pannello di Supabase, per i file SQL (`:8444`) |
 | `ciak-backup` | Una copia del database ogni notte alle 4, in `dati/backup` |
+| `ciak-monitor-backup` | Ogni 15 minuti verifica l'ultima copia in sola lettura. Comunica a Ciak solo stato e ora del controllo |
 | `ciak-prepara` | A ogni avvio, le password interne del database; poi resta in attesa |
 | `ciak-aggiorna` | Scarica le versioni nuove di Ciak da sola, ogni ora |
 
@@ -111,13 +112,14 @@ c'è nessuna chiave: le chiavi stanno solo nel `.env` sul NAS.
 `https://<nome del NAS>.<tua rete>.ts.net:8444` → «SQL Editor».
 
 **Backup.** In `docker/ciak/dati/backup`, uno per notte (`ciak-AAAA-MM-GG.sql.gz`),
-tenuti 30 giorni (`BACKUP_GIORNI` nel `.env` per cambiarlo). Sono file normali:
-puoi copiarli anche altrove. Per rimetterne uno, ferma `ciak`, poi dal
-terminale del container `ciak-db`:
+tenuti 30 giorni (`BACKUP_GIORNI` nel `.env` per cambiarlo). Contengono i dati
+privati e di accesso degli schemi `auth` e `public`. Conserva anche una copia
+cifrata fuori dal NAS e custodisci separatamente il `.env`. I film, il progetto
+Docker e i segreti del NAS richiedono copie proprie.
 
-```
-gunzip -c /percorso/ciak-AAAA-MM-GG.sql.gz | psql -U supabase_admin -d postgres
-```
+Per il [monitoraggio e il ripristino isolato](BACKUP.md) usa gli script della
+cartella `script`. **Non importare un dump direttamente in ciak-db**. Gli
+schemi esistono già e un'importazione parziale può mescolare dati di date diverse.
 
 **Password dimenticata.** L'email di reimpostazione parte solo con una casella
 da cui spedirla: aggiungi al `.env` `SMTP_HOST`, `SMTP_PORT`, `SMTP_UTENTE`,

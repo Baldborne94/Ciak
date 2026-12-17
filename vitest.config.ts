@@ -21,6 +21,7 @@ export default defineConfig({
       'api/**/*.test.ts',
       // Il server che sul NAS prende il posto di Vercel (server/).
       'server/**/*.test.ts',
+      'nas/*.test.mjs',
     ],
   },
 })

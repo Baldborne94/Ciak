@@ -41,6 +41,7 @@ export type Funzione = (req: RichiestaApi, res: RispostaApi) => unknown
 // Ciò che il browser legge da `window.__CIAK__` (vedi src/lib/configurazione).
 // Senza `supabaseUrl` il browser usa la sua stessa origine: è il caso del NAS.
 export interface ConfigurazioneClient {
+  monitoraBackup?: boolean
   supabaseUrl?: string
   supabaseAnonKey?: string
   vapidPublicKey?: string

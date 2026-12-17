@@ -34,6 +34,7 @@ const server = creaServer({
   },
   chiaviApi,
   configurazione: {
+    monitoraBackup: env.MONITORA_BACKUP === '1',
     supabaseAnonKey: env.VITE_SUPABASE_ANON_KEY || undefined,
     vapidPublicKey: env.VITE_VAPID_PUBLIC_KEY || undefined,
     aiDailyLimit: env.AI_DAILY_LIMIT ? Number(env.AI_DAILY_LIMIT) : undefined,
