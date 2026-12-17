@@ -15,6 +15,16 @@ function servizio(nome: string): string {
 }
 
 describe('docker-compose del NAS', () => {
+  it('isola i dump e condivide con Ciak soltanto lo stato in lettura', () => {
+    const monitor = servizio('monitor-backup')
+    expect(monitor).toContain('network_mode: none')
+    expect(monitor).toContain('./dati/backup:/backup:ro')
+    expect(monitor).toContain('stato-backup:/stato')
+    expect(monitor).not.toMatch(/env_file:|POSTGRES_PASSWORD|docker\.sock/)
+    expect(servizio('ciak')).toContain('stato-backup:/stato-backup:ro')
+    expect(servizio('ciak')).not.toContain('dati/backup')
+  })
+
   it('niente file letti dal database alla prima accensione', () => {
     // Uno illeggibile («Permission denied») fermava la preparazione: le
     // password interne non venivano mai impostate e login e tabelle

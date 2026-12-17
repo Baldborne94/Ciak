@@ -7,6 +7,7 @@ import InstallPrompt from './InstallPrompt'
 import ReleaseAlerts from './ReleaseAlerts'
 import ErrorBoundary from './ErrorBoundary'
 import SchemaBanner from './SchemaBanner'
+import BackupBanner from './BackupBanner'
 import AccessoBanner from './AccessoBanner'
 import RecuperoPassword from './RecuperoPassword'
 import GuardiaBambini from './GuardiaBambini'
@@ -36,6 +37,7 @@ export default function Layout() {
       <GuardiaBambini />
       <OfflineBanner />
       <SchemaBanner />
+      <BackupBanner />
       <main className="container-cine flex-1 py-8">
         <TornaIndietro />
         <ErrorBoundary key={pathname}>

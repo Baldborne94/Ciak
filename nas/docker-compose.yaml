@@ -18,6 +18,8 @@ services:
     # per STEAMGRIDDB_API_KEY) basta aggiungerla al .env. Elencata solo qui,
     # su un NAS col docker-compose.yaml dell'installazione non arrivava.
     env_file: .env
+    volumes:
+      - stato-backup:/stato-backup:ro
     restart: unless-stopped
     depends_on:
       auth:
@@ -33,6 +35,7 @@ services:
       ANON_KEY: ${ANON_KEY}
       SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
       SUPABASE_AUTH_URL: http://auth:9999
+      MONITORA_BACKUP: "1"
       SUPABASE_REST_URL: http://rest:3000
       TMDB_API_KEY: ${TMDB_API_KEY}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -234,6 +237,26 @@ services:
       GIORNI: ${BACKUP_GIORNI:-30}
       TZ: Europe/Rome
 
+  # Separato da Ciak e senza rete. Nessuna credenziale del database.
+  monitor-backup:
+    image: node:22-alpine
+    container_name: ciak-monitor-backup
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    command: ["node", "/script/monitora.mjs"]
+    volumes:
+      - ./script:/script:ro
+      - ./dati/backup:/backup:ro
+      - stato-backup:/stato
+    healthcheck:
+      test: ["CMD", "node", "/script/monitora.mjs", "--salute"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+
   # Scarica la versione nuova di Ciak quando c'è e riavvia solo «ciak»: come
   # Vercel, che pubblicava da solo a ogni modifica. È il seguito mantenuto di
   # containrrr/watchtower, che con Docker 29 non parte più.
@@ -250,3 +273,4 @@ services:
 
 volumes:
   db-config:
+  stato-backup:

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Una copia del database ogni notte alle 4, in dati/backup sul NAS. Prima
 # i backup li faceva Supabase; ora che i dati stanno qui, li fa questo.
-# Le copie più vecchie di GIORNI giorni si cancellano. Una copia si rimette
-# con: psql … -f ciak-AAAA-MM-GG.sql (vedi LEGGIMI.md).
+# Rotazione solo dopo una copia riuscita. Per il recupero isolato vedi LEGGIMI.md.
 set -uo pipefail
 
 copia() {
   local file="/backup/ciak-$(date +%F).sql.gz"
-  if pg_dump "$LOCALE" --schema=public --schema=auth | gzip > "$file.tmp"; then
-    mv "$file.tmp" "$file"
+  if pg_dump "$LOCALE" --schema=public --schema=auth | gzip > "$file.tmp" &&
+    gzip -t "$file.tmp" && mv "$file.tmp" "$file"; then
     echo "[backup] $(date '+%F %T') copia fatta: $(basename "$file") ($(du -h "$file" | cut -f1))"
   else
     rm -f "$file.tmp"
-    echo "[backup] $(date '+%F %T') ERRORE: copia non riuscita"
+    echo "[backup] $(date '+%F %T') ERRORE: copia non riuscita" >&2
+    return 1
   fi
   find /backup -name 'ciak-*.sql.gz' -mtime +"${GIORNI:-30}" -delete
 }

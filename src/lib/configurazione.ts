@@ -14,6 +14,7 @@
 // ora parla solo col server che la serve.
 
 export interface ConfigurazioneCiak {
+  monitoraBackup?: boolean
   supabaseUrl?: string
   supabaseAnonKey?: string
   vapidPublicKey?: string
@@ -27,6 +28,7 @@ declare global {
 }
 
 export interface Configurazione {
+  monitoraBackup?: boolean
   supabaseUrl: string | undefined
   supabaseAnonKey: string | undefined
   vapidPublicKey: string | undefined
@@ -52,6 +54,7 @@ export function leggiConfigurazione(
   if (dalServer?.supabaseAnonKey) {
     return {
       supabaseUrl: dalServer.supabaseUrl || origine,
+      monitoraBackup: dalServer.monitoraBackup,
       supabaseAnonKey: dalServer.supabaseAnonKey,
       vapidPublicKey: dalServer.vapidPublicKey ?? env.VITE_VAPID_PUBLIC_KEY,
       aiDailyLimit: dalServer.aiDailyLimit ?? Number(env.VITE_AI_DAILY_LIMIT ?? '3'),
