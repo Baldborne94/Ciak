@@ -1,0 +1,20 @@
+# Aggiunta opzionale al Compose per una scansione quotidiana.
+# Costruire dalla copia del progetto, non dalla cartella dati del NAS.
+services:
+  indice-sigle:
+    build:
+      context: ..
+      dockerfile: nas/Dockerfile.sigle
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 1.0
+    mem_limit: 768m
+    restart: unless-stopped
+    volumes:
+      - ${CIAK_SERIE:?Indicare la cartella delle serie}:/serie:ro
+      - ./dati/tempi-file:/indice
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "while true; do node nas/indice-sigle.mjs /indice /serie; sleep 86400; done"

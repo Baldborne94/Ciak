@@ -17,6 +17,7 @@ import { createServer, request as richiestaHttp, type IncomingMessage, type Serv
 import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
+import { createHash } from 'node:crypto'
 
 export type Query = Record<string, string | string[] | undefined>
 
@@ -49,6 +50,7 @@ export interface ConfigurazioneClient {
 }
 
 export interface OpzioniServer {
+  indiceSigle?: string
   cartella: string
   funzioni: Record<string, Funzione>
   // Dove stanno login e tabelle di Supabase (http://auth:9999, http://rest:3000).
@@ -312,6 +314,25 @@ export function creaServer(opzioni: OpzioniServer): Server {
     }
     if (opzioni.supabase && percorso.startsWith('/rest/v1/')) {
       return inoltra(opzioni.supabase.rest, percorso.slice('/rest/v1'.length) + dopoQuery, false, req, res)
+    }
+    if (percorso === '/api/tempi-file') {
+      if (req.method !== 'POST') return inviaJson(res, 405, null)
+      res.setHeader('Cache-Control', 'no-store')
+      // Dal client non accettiamo percorsi. Il nome non finisce nei log URL.
+      return void leggiCorpo(req, 2048).then(async byte => {
+        const id = createHash('sha256').update(byte.toString().normalize()).digest('hex')
+        try {
+          const file = resolve(opzioni.indiceSigle ?? '/tempi-file', id + '.json')
+          const { durata, inizio, finale, fonti } = JSON.parse(await readFile(file, 'utf8'))
+          inviaJson(res, 200, { durata, inizio, finale, fonti })
+        } catch (e) {
+          if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+            opzioni.registra?.('Lettura tempi episodio', e)
+            return inviaJson(res, 500, null)
+          }
+          inviaJson(res, 200, null)
+        }
+      }, () => inviaJson(res, 400, null))
     }
     const api = /^\/api\/([\w-]+)\/?$/.exec(percorso)
     if (api) return void funzione(api[1], req, res, url)

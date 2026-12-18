@@ -220,3 +220,38 @@ sinistra dice come sta arrivando il video («4K HDR · diretto», «convertito a
   Download: spunta **Conserva i torrent incompleti in** con una cartella fuori
   dalle librerie di Jellyfin, e **Aggiungi l'estensione .!qB ai file
   incompleti**. Così un file entra nella libreria solo quando è finito.
+
+## Sigle e titoli di coda
+
+Il lettore usa i capitoli espliciti del file, poi l'indice del NAS e i tempi
+di TheIntroDB, separatamente per apertura e coda. La musica ricorrente e
+il testo su fondo scuro sono stime. Se l'audio si interrompe ma il punto
+di partenza coincide, TheIntroDB può completare la sigla. In assenza di
+marcatori restano le impostazioni della serie e le finestre di riserva.
+
+La cartella `dati/tempi-file` va montata in sola lettura su `/tempi-file`
+nel servizio `ciak`. Aggiornare anche il Compose delle installazioni esistenti
+e ricreare solo quel servizio. Un aggiornamento della sola immagine non
+aggiunge il montaggio. Il lettore chiede il nome del file sulla stessa origine
+con POST, il server legge solo il JSON corrispondente al suo hash SHA-256.
+
+Per una scansione da una copia del progetto con Node 24, FFmpeg e FFprobe,
+passare prima la cartella dell'indice e poi le cartelle delle serie.
+
+```sh
+node nas/indice-sigle.mjs /percorso/ciak/dati/tempi-file "/percorso/Serie tv" /percorso/Anime
+```
+
+Separare le serie in cartelle. L'analisi confronta file vicini nella stessa
+cartella, ignora i nomi duplicati nella scansione e riusa i risultati se
+dimensione e data dei file non cambiano. Non modifica i video e non accede
+al database. La prima scansione può richiedere ore. I successivi avvii
+riprovano anche gli episodi con errori di lettura.
+
+Per automatizzarla, dalla copia del progetto usare `nas/sigle.yaml` come
+file aggiuntivo al Compose. Impostare `CIAK_SERIE` sul percorso assoluto
+della libreria e dare all'utente del container (UID 1000) lettura sui video
+e scrittura sulla sola cartella dell'indice. Controllare che il percorso
+host di `/indice` sia lo stesso montato da Ciak. Il servizio opzionale
+`indice-sigle` si avvia senza rete, analizza un file alla volta e attende
+24 ore fra scansioni. Il log riporta totali, errori e nomi ambigui.

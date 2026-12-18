@@ -160,7 +160,7 @@ function LettoreStreaming() {
   // L'episodio accanto, o in una maratona il film accanto della saga: dal
   // lettore, dalla tastiera (N, P) e dalla schermata di blocco del telefono.
   const { prossimo, precedente, filmDopo, vaiAlProssimo, vaiAlPrecedente } = useViciniNelLettore(fileId, archivio, stato?.coda)
-  const sigle = useSigleLettore(videoRef, archivio.voce, !!prossimo, vaiAlProssimo)
+  const sigle = useSigleLettore(videoRef, archivio.voce, !!prossimo, vaiAlProssimo, casa ? infoCasa?.capitoli : undefined)
   const { serie, inCoda, cartelloProssimo, finito, codaAutomatica } = sigle
   useEffect(() => {
     const v = videoRef.current

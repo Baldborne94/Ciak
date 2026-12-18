@@ -1,0 +1,7 @@
+FROM node:24-alpine
+RUN apk add --no-cache ffmpeg
+WORKDIR /app
+COPY nas/audio-sigle.mjs nas/indice-sigle.mjs ./nas/
+COPY src/lib/tempiFile.ts ./src/lib/
+USER node
+ENTRYPOINT ["node","nas/indice-sigle.mjs","/indice","/serie"]
