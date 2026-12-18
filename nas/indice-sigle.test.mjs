@@ -1,10 +1,23 @@
 import { expect, it } from 'vitest'
 import { allinea } from './audio-sigle.mjs'
-import { codaVideo, indicizza, sequenza } from './indice-sigle.mjs'
+import { codaVideo, gruppi, indicizza, sequenza } from './indice-sigle.mjs'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+it('esclude gli extra nascosti di UGREEN e il cestino dal confronto', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ciak-gruppi-'))
+  try {
+    for (const nome of ['.extra', '#recycle', 'Serie']) {
+      mkdirSync(join(dir, nome))
+      writeFileSync(join(dir, nome, 'S01E01.mkv'), '')
+    }
+    expect([...gruppi(dir)]).toEqual([[join(dir, 'Serie', 'S01E01.mkv')]])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 it('conserva la coda integrata anche quando TheIntroDB non risponde più', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ciak-indice-'))

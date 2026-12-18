@@ -1,5 +1,10 @@
 import { execFileSync } from 'node:child_process'
 
+// Un flusso danneggiato può generare migliaia di righe per episodio.
+// Ferma la singola analisi e lascia che l'indice ne conti l'errore.
+const input = ['-v', 'error', '-xerror', '-nostdin']
+const stdio = ['ignore', 'pipe', 'ignore']
+
 // Energia in otto bande tramite trasformata di Haar. Si confrontano le
 // variazioni fra finestre da 100 ms per tollerare livelli di volume diversi.
 export function impronta(pcm) {
@@ -49,9 +54,9 @@ export function confronta(a,b) {
 }
 
 export function leggiAudio(file, da, durata) {
-  const dati = execFileSync('ffmpeg',['-v','error','-nostdin','-threads','1','-ss',String(da),'-i',file,
+  const dati = execFileSync('ffmpeg',[...input,'-threads','1','-ss',String(da),'-i',file,
     '-t',String(durata),'-map','0:a:0','-ac','1','-ar','5120','-f','s16le','pipe:1'],
-    { timeout: 120000, maxBuffer: 8*1024*1024 })
+    { stdio, timeout: 120000, maxBuffer: 8*1024*1024 })
   return new Int16Array(dati.buffer,dati.byteOffset,dati.length/2)
 }
 
@@ -69,7 +74,7 @@ export function allinea(pcm, altro) {
 
 export function metadati(file) {
   const info = JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries',
-    'format=duration:chapter=start_time:chapter_tags=title','-of','json',file],{timeout:30000}))
+    'format=duration:chapter=start_time:chapter_tags=title','-of','json',file],{stdio,timeout:30000}))
   const durata = Number(info.format.duration)
   if (!(durata>0 && Number.isFinite(durata))) throw Error('Durata sconosciuta')
   const capitoli = info.chapters.map(c=>({inizio:Number(c.start_time),nome:c.tags?.title ?? ''}))
@@ -79,9 +84,9 @@ export function metadati(file) {
 // Campionamento della coda a due fotogrammi al secondo. Cerchiamo testo
 // chiaro su fondo uniforme con molte transizioni orizzontali, non il nero.
 export function fotogrammi(file, da) {
-  const dati = execFileSync('ffmpeg',['-v','error','-nostdin','-threads','2','-ss',String(da),'-i',file,
+  const dati = execFileSync('ffmpeg',[...input,'-threads','2','-ss',String(da),'-i',file,
     '-t','240','-an','-sn','-vf','fps=2,scale=256:144,format=gray','-f','rawvideo','pipe:1'],
-    { timeout: 240000, maxBuffer: 20*1024*1024 })
+    { stdio, timeout: 240000, maxBuffer: 20*1024*1024 })
   const esiti = []
   for (let k=0;k+36864<=dati.length;k+=36864) {
     let nero=0, bianco=0, bordi=0
