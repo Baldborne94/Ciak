@@ -1,7 +1,10 @@
 FROM node:24-alpine
 RUN apk add --no-cache ffmpeg
 WORKDIR /app
-COPY nas/audio-sigle.mjs nas/indice-sigle.mjs ./nas/
-COPY src/lib/tempiFile.ts ./src/lib/
+# UGREEN può trasferire ACL restrittive dai file della cartella condivisa.
+COPY --chown=node:node --chmod=0644 nas/audio-sigle.mjs nas/indice-sigle.mjs ./nas/
+COPY --chown=node:node --chmod=0644 src/lib/tempiFile.ts ./src/lib/
 USER node
+# Fallire già durante la build se il processo non riesce a caricare i moduli.
+RUN node --input-type=module -e "await import('./nas/indice-sigle.mjs')"
 ENTRYPOINT ["node","nas/indice-sigle.mjs","/indice","/serie"]
