@@ -108,9 +108,10 @@ export function indicizza(cartella,file,altro,online=null) {
 }
 
 // Una cartella per serie o stagione. Mai attraversare collegamenti simbolici.
-function* gruppi(dir) {
+export function* gruppi(dir) {
   const episodi = []
   for (const voce of readdirSync(dir,{withFileTypes:true})) {
+    if (voce.name.startsWith('.') || voce.name === '#recycle') continue
     const file = join(dir,voce.name)
     if (voce.isDirectory() && !/^(extra|featurette|sample|trailer)s?$/i.test(voce.name)) yield* gruppi(file)
     if (voce.isFile() && /\.(mkv|mp4|avi|m4v|webm)$/i.test(voce.name)) episodi.push(file)
