@@ -1,0 +1,49 @@
+import { expect, it } from 'vitest'
+import { allinea } from './audio-sigle.mjs'
+import { codaVideo, indicizza, sequenza } from './indice-sigle.mjs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+it('conserva la coda integrata anche quando TheIntroDB non risponde più', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ciak-indice-'))
+  try {
+    const nome = 'test.mkv'
+    const file = join(dir,nome)
+    writeFileSync(file,'')
+    const hash = createHash('sha256').update(nome).digest('hex')
+    const versione = JSON.stringify([4,[[0,statSync(file).mtimeMs]]])
+    writeFileSync(join(dir,hash+'.json'),JSON.stringify({
+      versione, durata:1435, inizio:{da:111.4,a:158.2}, finale:null,
+      fonti:{inizio:'audio',finale:null}, errori:[],
+    }))
+    const online = {inizio:{da:111.035,a:201},finale:{da:1345.015}}
+    indicizza(dir,file,null,online)
+    expect(indicizza(dir,file,null)).toMatchObject(online)
+  } finally {
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+it('riconosce una sequenza comune anche con prologhi, volumi e fase diversi', () => {
+  const brano = Int16Array.from({ length: 5120*30 }, (_,i) =>
+    Math.sin(i*0.12 + Math.sin(i*0.001)) * (12000 + 11000*Math.sin(i*i*1e-8)))
+  const a = new Int16Array(5120*50), b = new Int16Array(a.length)
+  a.set(brano,5120*5)
+  b.set(brano.map(x=>x/2),5120*11+256)
+  const s = sequenza(allinea(a,b))
+  expect(s.da).toBeCloseTo(5,0)
+  expect(s.a).toBeCloseTo(35,0)
+  expect(sequenza(allinea(a,new Int16Array(a.length)))).toBeNull()
+})
+
+it('scarta loghi, testo isolato, silenzio e brani troncati in coda', () => {
+  expect(sequenza({da:0,a:8,score:40})).toBeNull()
+  expect(sequenza({da:0,a:155,score:120},true)).toBeNull()
+  const f = Array(480).fill(false)
+  f.fill(true,455)
+  expect(codaVideo(f,1000,[])).toBeNull()
+  f.fill(true,400)
+  expect(codaVideo(f,1000,[{inizio:958}])).toEqual({da:958})
+})

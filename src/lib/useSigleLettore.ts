@@ -8,6 +8,7 @@ import {
   durataDaPunti,
   fineDaCorrezione,
   inSiglaFinale,
+  inSiglaEsatta,
   inizioSiglaRaggiunto,
   leggiDurataSigla,
   leggiPuntiSigla,
@@ -24,6 +25,9 @@ import {
 } from './sigle'
 import { sigleEpisodio, type SigleEpisodio } from './sigleOnline'
 import { formattaTempo, type VoceStreaming } from './streaming'
+import type { Capitolo } from './capitoli'
+import { tempiFile, type IndiceFile } from './tempiFile'
+import { logFailure } from './logFailure'
 
 // Le sigle nel lettore: «Salta sigla», il salto da solo, il conto alla rovescia
 // dai titoli di coda e i tempi imparati per la serie (vedi lib/sigle), o quelli
@@ -36,13 +40,14 @@ export function useSigleLettore(
   voce: VoceStreaming | null,
   conProssimo: boolean,
   vaiAlProssimo: () => void,
+  capitoli: Capitolo[] = [],
 ) {
   // Dove si è nell'episodio: all'inizio (si può saltare la sigla), nella sigla
   // finale, finito. Si aggiornano solo quando cambiano, non a ogni timeupdate.
   // «Salta sigla» fisso, solo toccando, o niente (vedi `pulsanteSigla`).
   const [pulsante, setPulsante] = useState<'fisso' | 'con-comandi' | null>('con-comandi')
   const [inCoda, setInCoda] = useState(false)
-  // I titoli di coda, nell'ultimo minuto e quaranta: lì compare il riquadro del prossimo episodio.
+  // L'ultimo minuto e quaranta resta una riserva quando manca il marcatore.
   const [fineVicina, setFineVicina] = useState(false)
   const [finito, setFinito] = useState(false)
   const [siglaSaltata, setSiglaSaltata] = useState(false)
@@ -82,26 +87,78 @@ export function useSigleLettore(
   )
   // I tempi esatti di questo episodio, se TheIntroDB li ha: valgono più del
   // punto imparato per la serie, perché ogni episodio ha i suoi.
-  const [esatte, setEsatte] = useState<SigleEpisodio | null>(null)
+  const [online, setOnline] = useState<{ id: string; dati: SigleEpisodio | null }>()
   const voceTv = voce?.media_type === 'tv' ? voce : null
+  const id = JSON.stringify([voceTv?.tmdb_id, voceTv?.stagione, voceTv?.episodio, voceTv?.drive_file_id])
+  const esatte = online?.id === id ? online.dati : null
+  const nome = voceTv?.nome_file
+  const [indice, setIndice] = useState<{ nome: string; dati: IndiceFile | null }>()
+  const attesaIndice = !!nome && !!window.__CIAK__ && indice?.nome !== nome
+  useEffect(() => {
+    if (!nome || !window.__CIAK__) return
+    const controller = new AbortController()
+    // Non avviare un salto imparato a zero mentre arriva il punto del file.
+    const limite = setTimeout(() => {
+      controller.abort()
+      setIndice({ nome, dati: null })
+    }, 2000)
+    void fetch('/api/tempi-file', { method: 'POST', body: nome, signal: controller.signal })
+      .then(async res => {
+        if (!res.ok) throw Error(String(res.status))
+        const dati = await res.json()
+        if (!controller.signal.aborted) setIndice({ nome, dati })
+      }).catch(e => {
+        if (!controller.signal.aborted) {
+          setIndice({ nome, dati: null })
+          logFailure('Tempi del file sul NAS')(e)
+        }
+      }).finally(() => clearTimeout(limite))
+    return () => {
+      clearTimeout(limite)
+      controller.abort()
+    }
+  }, [nome])
   useEffect(() => {
     if (!voceTv?.tmdb_id || voceTv.stagione == null || voceTv.episodio == null) return
     let vivo = true
-    void sigleEpisodio(voceTv.tmdb_id, voceTv.stagione, voceTv.episodio).then((s) => vivo && setEsatte(s))
+    void sigleEpisodio(voceTv.tmdb_id, voceTv.stagione, voceTv.episodio).then(dati => vivo && setOnline({ id, dati }))
     return () => {
       vivo = false
     }
-  }, [voceTv?.tmdb_id, voceTv?.stagione, voceTv?.episodio])
+  }, [id, voceTv?.tmdb_id, voceTv?.stagione, voceTv?.episodio])
   // Corretti dallo scarto della serie, se chi guarda li ha corretti.
   const siglaTheIntroDB = esatte?.inizio ? conScarto(esatte.inizio, punti.scarto) : null
   const [durataFile, setDurataFile] = useState<number | null>(null)
   const codaTheIntroDB = esatte?.finale?.da ?? null
+  const locali = (d: number | null) => {
+    const copia = indice && indice.nome === nome ? indice.dati : null
+    const elenco = serie ? capitoli : []
+    const base = tempiFile(d ?? 0, elenco, copia)
+    if (base.inizio && copia?.fonti?.inizio === 'audio' && esatte) {
+      base.inizio = tempiFile(d ?? 0, elenco, copia, esatte).inizio
+    }
+    return base
+  }
+  const file = locali(durataFile)
+  // Una correzione di questa copia non deve cambiare lo scarto di TheIntroDB
+  // per tutti gli altri episodi.
+  const chiaveFine = 'ciak:fine-file:' + id
+  const [rettifica, setRettifica] = useState<{ chiave: string; fine: number }>()
+  useEffect(() => {
+    try {
+      setRettifica({ chiave: chiaveFine, fine: Number(localStorage.getItem(chiaveFine)) })
+    } catch (e) { logFailure('Lettura fine sigla del file')(e) }
+  }, [chiaveFine])
   // Un'altra edizione può avere marcatori a fine file o oltre. Ignorali:
   // il salto porterebbe alla fine e la coda non sarebbe mai raggiunta in tempo.
-  const siglaPerDurata = (durata: number | null) =>
-    siglaTheIntroDB && (durata === null || siglaTheIntroDB.a < durata) ? siglaTheIntroDB : null
+  const siglaPerDurata = (durata: number | null) => {
+    const s = locali(durata).inizio
+    const fine = rettifica?.chiave === chiaveFine ? rettifica.fine : 0
+    if (s && durata && fine > s.da + 1 && fine < durata) return { ...s, a: fine }
+    return s ?? (siglaTheIntroDB && (durata === null || siglaTheIntroDB.a < durata) ? siglaTheIntroDB : null)
+  }
   const codaPerDurata = (durata: number | null) =>
-    codaTheIntroDB !== null && (durata === null || codaTheIntroDB < durata) ? codaTheIntroDB : null
+    locali(durata).finale?.da ?? (codaTheIntroDB !== null && (durata === null || codaTheIntroDB < durata) ? codaTheIntroDB : null)
   const siglaEsatta = siglaPerDurata(durataFile)
   const codaEsatta = codaPerDurata(durataFile)
 
@@ -117,7 +174,7 @@ export function useSigleLettore(
     vaiAlProssimo()
   }, [videoRef, finito, codaAutomatica, punti.coda, imparaPunti, vaiAlProssimo])
 
-  const siglaSaltabile = durataSigla !== null && pulsante !== null && !siglaSaltata && !finito
+  const siglaSaltabile = !attesaIndice && durataSigla !== null && pulsante !== null && !siglaSaltata && !finito
 
   // A mano insegna anche dove comincia la sigla in questa serie; da sola
   // (`automatica`) lascia per qualche secondo «↩ Rivedi la sigla». Il salto
@@ -159,27 +216,37 @@ export function useSigleLettore(
     const durataVideo = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null
     if (durataVideo !== durataFile) setDurataFile(durataVideo)
     const sigla = siglaPerDurata(durataVideo)
-    const ora = pulsanteSigla(t, { esatta: sigla, punti, durata: durataSigla ?? DURATA_SIGLA_PREDEFINITA })
+    const ora = sigla && !inSiglaEsatta(t, sigla) ? null :
+      pulsanteSigla(t, { esatta: sigla, punti, durata: durataSigla ?? DURATA_SIGLA_PREDEFINITA })
     if (ora !== pulsante) setPulsante(ora)
     const inizioCoda = codaPerDurata(durataVideo)
     const coda = inizioCoda !== null ? t >= inizioCoda : inSiglaFinale(t, durataVideo)
     if (coda !== inCoda) setInCoda(coda)
-    const vicina = cartelloProssimo(t, durataVideo, coda)
+    const vicina = inizioCoda !== null ? coda : cartelloProssimo(t, durataVideo, coda)
     if (vicina !== fineVicina) setFineVicina(vicina)
     const partenzaSigla = sigla?.da ?? punti.inizio
-    if (scelte.inizio && !siglaSaltata && inizioSiglaRaggiunto(t, partenzaSigla)) saltaSigla(true)
+    if (!attesaIndice && scelte.inizio && !siglaSaltata && inizioSiglaRaggiunto(t, partenzaSigla)) saltaSigla(true)
     // Dalla sigla finale parte il conto alla rovescia; tornando indietro si
     // ferma, invece di cambiare episodio a metà scena.
     const nellaCoda =
-      scelte.fine && conProssimo && (inizioCoda !== null ? coda : codaSiglaRaggiunta(t, durataVideo, punti.coda))
+      !attesaIndice && scelte.fine && conProssimo && (inizioCoda !== null ? coda : codaSiglaRaggiunta(t, durataVideo, punti.coda))
     if (nellaCoda !== codaAutomatica) setCodaAutomatica(nellaCoda)
+  }
+
+  function correggiFine(fine: number) {
+    if (!file.inizio) return imparaPunti(correzioneFine(fine, esatte?.inizio ?? null))
+    if (fine <= file.inizio.da + 1 || !durataFile || fine >= durataFile) return
+    setRettifica({ chiave: chiaveFine, fine })
+    try {
+      localStorage.setItem(chiaveFine, String(fine))
+    } catch (e) { logFailure('Salvataggio fine sigla del file')(e) }
   }
 
   function suSalto(t: number) {
     const fine = fineDaCorrezione(ultimoSalto.current, t, Date.now())
     if (fine !== null) {
       ultimoSalto.current = null
-      imparaPunti(correzioneFine(fine, esatte?.inizio ?? null))
+      correggiFine(fine)
     }
   }
 
@@ -187,15 +254,15 @@ export function useSigleLettore(
   function fineSiglaQui() {
     const v = videoRef.current
     if (!v || !serie) return
-    imparaPunti(correzioneFine(v.currentTime, esatte?.inizio ?? null))
+    correggiFine(v.currentTime)
   }
 
   // Per il pannello «Sigle»: i tempi esatti, quando valgono loro.
   const testoEsatte =
     siglaEsatta || codaEsatta !== null
-      ? `Per questo episodio valgono i tempi esatti di TheIntroDB${
+      ? `Per questo episodio valgono ${file.inizio || file.finale ? 'i tempi del file integrati dove necessario' : 'i tempi esatti di TheIntroDB'}${
           siglaEsatta
-            ? `: sigla da ${formattaTempo(siglaEsatta.da)} a ${formattaTempo(siglaEsatta.a)}${punti.scarto ? ` (corretta per questa serie: TheIntroDB diceva ${formattaTempo(esatte?.inizio?.a ?? 0)})` : ''}`
+            ? `: sigla da ${formattaTempo(siglaEsatta.da)} a ${formattaTempo(siglaEsatta.a)}${!file.inizio && punti.scarto ? ` (corretta per questa serie: TheIntroDB diceva ${formattaTempo(esatte?.inizio?.a ?? 0)})` : ''}`
             : ''
         }${codaEsatta !== null ? `${siglaEsatta ? ',' : ':'} titoli di coda da ${formattaTempo(codaEsatta)}` : ''}.`
       : null

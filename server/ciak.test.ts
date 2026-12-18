@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server } from 'node:http'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,6 +39,18 @@ afterEach(async () => {
 })
 
 describe('l’app', () => {
+  it('serve solo i tempi del file richiesto e non accetta percorsi', async () => {
+    const base = await ciak({ indiceSigle: cartella })
+    const nome = 'Shōgun.mkv'
+    const hash = createHash('sha256').update(nome).digest('hex')
+    const dati = { durata: 800, inizio: { da: 30, a: 75 }, finale: null }
+    writeFileSync(join(cartella, hash + '.json'), JSON.stringify({ ...dati, versione: 'privata' }))
+    const leggi = (body: string) => fetch(base + '/api/tempi-file', { method: 'POST', body }).then(r => r.json())
+    expect(await leggi(nome.normalize('NFD'))).toEqual(dati)
+    expect(await leggi('../versione.json')).toBeNull()
+    expect((await fetch(base + '/api/tempi-file')).status).toBe(405)
+  })
+
   it('una pagina dell’app è index.html, con la configurazione per il browser', async () => {
     const base = await ciak({ configurazione: { supabaseAnonKey: 'anon</script>', vapidPublicKey: 'vapid' } })
     const r = await fetch(`${base}/film/603`)

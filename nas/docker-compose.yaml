@@ -20,6 +20,7 @@ services:
     env_file: .env
     volumes:
       - stato-backup:/stato-backup:ro
+      - ./dati/tempi-file:/tempi-file:ro
     restart: unless-stopped
     depends_on:
       auth:
