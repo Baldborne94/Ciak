@@ -23,6 +23,7 @@ const ELENCO_AUDIO = JSON.stringify({
 // dalla dimensione del file, come nell'app. Pesi piccoli ma sopra i 5 MB:
 // sotto, la videoteca li scarta come promo della release.
 const VIDEO: Record<string, string> = {
+  'video-blood': 'SERIE TV/Breaking.Bad.S05E09.Blood.Money.1080p.mp4',
   'video-song-0001': 'FILM/Song of the Sea (2014) [1080p]/Song.of.the.Sea.2014.1080p.mp4',
   'video-b99-00001': 'SERIE TV/B99 S7E2.mp4',
   'video-kells-0001': 'FILM/The.Secret.of.Kells.2009.mkv',
@@ -67,7 +68,7 @@ const alLettore = (chiave: string) => new RegExp(`/streaming/${ID[chiave]}$`)
 // «📂 Collega la cartella dei film» la sceglie (vedi `collega`).
 async function mockCartella(
   page: Page,
-  { vuota = false, sottotitoliNellaCartella = false, conSerie = false, conAnime = false, conRaccolta = false, conExtra = false, conShogun = false, conShogunPrimo = false, conLeone = false, conSaga = false, conPacchetto = false, conFilmAnime = false, conLingueAudio = false, conWebisodes = false, conFinalChapters = false, conMashle = false } = {},
+  { vuota = false, conBlood = false, sottotitoliNellaCartella = false, conSerie = false, conAnime = false, conRaccolta = false, conExtra = false, conShogun = false, conShogunPrimo = false, conLeone = false, conSaga = false, conPacchetto = false, conFilmAnime = false, conLingueAudio = false, conWebisodes = false, conFinalChapters = false, conMashle = false } = {},
 ) {
   const scelti = [
     ...(vuota
@@ -76,6 +77,7 @@ async function mockCartella(
         'video-song-0001',
         'video-b99-00001',
         'video-kells-0001',
+        ...(conBlood ? ['video-blood'] : []),
         ...(conShogun ? ['video-shogun-02', 'video-shogun-03'] : []),
         ...(conShogunPrimo ? ['video-shogun-01'] : []),
         ...(conLeone ? ['video-leone-01-02', 'video-leone-03'] : []),
@@ -123,6 +125,24 @@ async function mockCartella(
     { file, cartelle },
   )
 }
+
+test('Videoteca: blood trova e apre direttamente Blood Money', async ({ page }) => {
+  await conVideoFermo(page)
+  await mockCartella(page, { conBlood: true })
+  await mockSupabase(page, { user_streaming: [{
+    user_id: E2E_USER.id, drive_file_id: ID['video-blood'], nome_file: nome(VIDEO['video-blood']),
+    titolo: 'Breaking Bad', media_type: 'tv', tmdb_id: 1396, stagione: 5, episodio: 9, abbinato_a_mano: true,
+  }] })
+  await cercaTmdb(page, [], movieDetail(1396, 'Breaking Bad', { name: 'Breaking Bad' }))
+  await page.goto('/streaming')
+  await collega(page)
+  await page.getByPlaceholder(/Cerca un titolo/).fill('blood')
+  await expect(page.getByRole('heading', { name: /Episodi trovati/ })).toBeVisible()
+  await expect(page.getByText('Nessun titolo')).toHaveCount(0)
+  await page.getByRole('button', { name: /Breaking Bad.*S5E9.*Blood Money/ }).click()
+  await expect(page).toHaveURL(alLettore('video-blood'))
+  await expect(page.getByRole('heading', { name: 'Breaking Bad · S5E9' })).toBeVisible()
+})
 
 async function collega(page: Page) {
   await page.getByRole('button', { name: '📂 Collega la cartella dei film' }).click()

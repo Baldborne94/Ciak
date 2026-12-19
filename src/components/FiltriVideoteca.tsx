@@ -21,6 +21,7 @@ export default function FiltriVideoteca({
   onSoloDaSistemare,
   onCreaSaga,
   mostrati,
+  episodi = 0,
   totale,
 }: {
   query: string
@@ -37,6 +38,7 @@ export default function FiltriVideoteca({
   // Assente quando non c'è nessun film fra cui comporre una saga.
   onCreaSaga: (() => void) | null
   mostrati: number
+  episodi?: number
   totale: number
 }) {
   const [aperti, setAperti] = useState(false)
@@ -105,9 +107,9 @@ export default function FiltriVideoteca({
         </button>
       )}
       </div>
-      {mostrati !== totale && (
+      {(mostrati !== totale || episodi > 0) && (
         <span className="text-sm text-zinc-500">
-          {mostrati} di {totale}
+          {episodi ? [mostrati ? `${mostrati} ${mostrati === 1 ? 'titolo' : 'titoli'}` : '', `${episodi} ${episodi === 1 ? 'episodio' : 'episodi'}`].filter(Boolean).join(' · ') : `${mostrati} di ${totale}`}
         </span>
       )}
     </div>

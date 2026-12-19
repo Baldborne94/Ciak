@@ -36,6 +36,8 @@ import { daRiconoscere, doppioni } from '../lib/saluteVideoteca'
 import { dimenticaRitorno, leggiVistaVideoteca } from '../lib/viaggioCineteca'
 import { eLocale } from '../lib/filmLocali'
 import { cancellabileDalDisco, cancellaDalDisco } from '../lib/cartellaLocale'
+import { EpisodiTrovati } from '../components/EpisodiTrovati'
+import { separaRisultati } from '../lib/ricercaVideoteca'
 import { componiVideoteca, titoliPerScheda, type FilmDellElenco } from '../lib/elencoVideoteca'
 import { custodieDaVideoteca, type Custodia } from '../lib/negozio'
 import { statoFilm } from '../lib/negozioCustodie'
@@ -213,15 +215,16 @@ export default function StreamingPage() {
   const problemiNoti = nonRiconosciuti + duplicati + elenco.nonRiproducibili.length
   // Sistemato l'ultimo, il filtro si spegne da solo invece di lasciare un elenco vuoto.
   const filtroDaSistemare = soloDaSistemare && quantiDaSistemare > 0
-  const elencoMostrato = useMemo(
-    () => ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine),
-    [righe, query, genereValido, filtroDaSistemare, ordine],
+  const { sezioni, episodi } = useMemo(
+    () => separaRisultati(ordinaVideoteca(filtraVideoteca(righe, { query, genere: genereValido, daSistemare: filtroDaSistemare }), ordine), serie, query),
+    [righe, query, genereValido, filtroDaSistemare, ordine, serie],
   )
 
   // Le locandine: le custodie della Cineteca, una per riga dell'elenco.
   const custodie = new Map((forma === 'lista' ? [] : custodieDaVideoteca(composta, archivio, undefined, undefined, elenco.miniature)).map((c) => [c.id, c]))
   const vocePer = (c: Custodia) => vocePerGriglia(c, { voce: archivio.get(c.disco.videoId), episodi: serie.get(c.id)?.episodi })
-  const vociMostrate = forma === 'lista' ? [] : elencoMostrato.flatMap((riga) => (custodie.has(riga.id) ? [vocePer(custodie.get(riga.id) as Custodia)] : []))
+  const apriEpisodio = (serie: string, e: GruppoSerie['episodi'][number]) =>
+    navigate(`/streaming/${e.id}`, { state: { titolo: sigla(e) ? `${serie} · ${sigla(e)}` : e.nome, file: e.file } })
   // Il disco di una custodia nel lettore: il film, l'episodio da cui continuare.
   // Un cofanetto (una saga, una cartella di YouTube) porta la coda dei suoi dischi: a video finito parte il prossimo.
   const guarda = (c: Custodia) =>
@@ -247,11 +250,7 @@ export default function StreamingPage() {
       scaricati={scaricati}
       aperta={serieAperte.has(gruppo.cartella)}
       onAperta={(aperta) => impostaSerie(gruppo.cartella, aperta)}
-      onApri={(e) =>
-        navigate(`/streaming/${e.id}`, {
-          state: { titolo: sigla(e) ? `${gruppo.titolo} · ${sigla(e)}` : e.nome, file: e.file },
-        })
-      }
+      onApri={(e) => apriEpisodio(gruppo.titolo, e)}
       riconosciuta={!!gruppo.tmdb}
       inAttesa={!pronto}
       tmdbId={gruppo.tmdb.startsWith('tv-') ? Number(gruppo.tmdb.slice(3)) : null}
@@ -502,7 +501,8 @@ export default function StreamingPage() {
             soloDaSistemare={filtroDaSistemare}
             onSoloDaSistemare={() => setSoloDaSistemare((s) => !s)}
             onCreaSaga={composta.filmPerSaga.length > 0 ? () => setInModifica({ listaId: null }) : null}
-            mostrati={elencoMostrato.length}
+            mostrati={sezioni.reduce((n, s) => n + s.righe.length, 0)}
+            episodi={episodi.length}
             totale={righe.length}
           />
           {filtroDaSistemare && (
@@ -519,39 +519,47 @@ export default function StreamingPage() {
               </button>
             ))}
           </div>
-          {elencoMostrato.length === 0 ? (
+          {!sezioni.length && !episodi.length && (
             <EmptyState title="Nessun titolo" message="Nessun video corrisponde alla ricerca o al genere scelto." icon="🔍" />
-          ) : forma !== 'lista' ? (
-            <>
-              {/* La vetrina solo sulla parete intera: cercando o filtrando si vuole l'elenco. */}
-              {!query.trim() && genereValido === null && !filtroDaSistemare && (
-                <>
-                  <VetrinaVideoteca
-                    custodie={[...custodie.values()]}
-                    userId={user?.id ?? null}
-                    nomiGeneri={nomiGeneri}
-                    vocePer={vocePer}
-                    onGuarda={guarda}
-                    onSegnaVisto={(c) => void elenco.segnaFilmVisto(c.disco.videoId)}
-                  />
-                  <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">Tutta la videoteca</h2>
-                </>
-              )}
-              {/* Per genere si sfoglia; scelto un genere (anche da «Vedi tutti») c'è la parete. */}
-              {forma === 'generi' && genereValido === null ? (
-                <FilePerGenere voci={vociMostrate} nomiGeneri={nomiGeneri} onApri={apri} onTutti={setGenere} />
-              ) : (
-                <GrigliaVideoteca voci={vociMostrate} onApri={apri} />
-              )}
-            </>
-          ) : (
-            <ElencoVideoteca righe={elencoMostrato}>
-              {(riga) => {
-                const gruppo = serie.get(riga.id)
-                return gruppo ? rigaSerie(gruppo) : saghe.has(riga.id) ? rigaSaga(riga.id) : rigaFilm(videoDi.get(riga.id) as VideoFile, riga)
-              }}
-            </ElencoVideoteca>
           )}
+          {sezioni.map(({ nome, righe: elencoMostrato }) => {
+            const vociMostrate = forma === 'lista' ? [] : elencoMostrato.flatMap((riga) => (custodie.has(riga.id) ? [vocePer(custodie.get(riga.id) as Custodia)] : []))
+            return <div key={nome}>
+              {nome && <h2 className="mb-3 mt-6 font-display text-xl text-zinc-100">{nome}</h2>}
+              {forma !== 'lista' ? (
+                  <>
+                    {/* La vetrina solo sulla parete intera: cercando o filtrando si vuole l'elenco. */}
+                    {!query.trim() && genereValido === null && !filtroDaSistemare && (
+                      <>
+                        <VetrinaVideoteca
+                          custodie={[...custodie.values()]}
+                          userId={user?.id ?? null}
+                          nomiGeneri={nomiGeneri}
+                          vocePer={vocePer}
+                          onGuarda={guarda}
+                          onSegnaVisto={(c) => void elenco.segnaFilmVisto(c.disco.videoId)}
+                        />
+                        <h2 className="mb-3 font-display text-xl tracking-wide text-zinc-100">Tutta la videoteca</h2>
+                      </>
+                    )}
+                    {/* Per genere si sfoglia; scelto un genere (anche da «Vedi tutti») c'è la parete. */}
+                    {forma === 'generi' && genereValido === null ? (
+                      <FilePerGenere voci={vociMostrate} nomiGeneri={nomiGeneri} onApri={apri} onTutti={setGenere} />
+                    ) : (
+                      <GrigliaVideoteca voci={vociMostrate} onApri={apri} />
+                    )}
+                  </>
+                ) : (
+                  <ElencoVideoteca righe={elencoMostrato}>
+                    {(riga) => {
+                      const gruppo = serie.get(riga.id)
+                      return gruppo ? rigaSerie(gruppo) : saghe.has(riga.id) ? rigaSaga(riga.id) : rigaFilm(videoDi.get(riga.id) as VideoFile, riga)
+                    }}
+                  </ElencoVideoteca>
+              )}
+            </div>
+          })}
+          <EpisodiTrovati key={query} episodi={episodi} onApri={apriEpisodio} />
         </>
       )}
 
