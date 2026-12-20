@@ -19,6 +19,7 @@ export const ORDINI_VIDEOTECA: { value: OrdineVideoteca; label: string }[] = [
 export interface RigaVideoteca {
   id: string
   nome: string // il titolo mostrato
+  filmSaga?: string[]
   file: string // il nome del file, anche lui ricercabile
   anno: string | null
   generi: number[]

@@ -133,6 +133,7 @@ export function componiVideoteca(
       riga: {
         id: g.chiave,
         nome: g.saga.name,
+        filmSaga: suoi.map((r) => r.nome),
         // Cercando un film della saga si trova la saga, che si apre da sola.
         file: suoi.map((r) => `${r.nome} ${r.file}`).join('\n'),
         anno: anni[0] ?? null,
