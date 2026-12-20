@@ -255,3 +255,39 @@ e scrittura sulla sola cartella dell'indice. Controllare che il percorso
 host di `/indice` sia lo stesso montato da Ciak. Il servizio opzionale
 `indice-sigle` si avvia senza rete, analizza un file alla volta e attende
 24 ore fra scansioni. Il log riporta totali, errori e nomi ambigui.
+
+### Monitoraggio e verifica dei marcatori
+
+In **Impostazioni → Sigle e titoli di coda**, il riepilogo riguarda i file
+del NAS. Aprendo i dettagli, Ciak associa le segnalazioni ai soli nomi
+presenti nella videoteca del profilo attivo. I dati si aggiornano ogni minuto
+quando la pagina è visibile. La data del rapporto e quella dell'ultimo file
+sono distinte. Un episodio privo di sigla può essere legittimamente segnalato.
+
+Su Linux, da una copia del progetto con Node 24, FFmpeg e FFprobe, dare al
+verificatore gli stessi percorsi della scansione. Per una singola esecuzione
+usare il primo comando, per il servizio periodico il secondo (richiede anche
+`flock`, `nice` e `ionice`).
+
+```sh
+node nas/verifica-sigle.mjs /indice "/video/Serie tv" /video/Anime /video/Cartoni
+sh nas/verifica-periodica.sh /indice "/video/Serie tv" /video/Anime /video/Cartoni
+```
+
+Il controllo legge la libreria e i risultati già disponibili, segnala
+intervalli impossibili e durate insolite rispetto alla mediana della stagione.
+Verifica fino a sei file per giro (variabile `CIAK_CAMPIONI`, zero per il
+solo censimento), alternando episodi completi e sospetti. Il campionamento
+consiste in brevi finestre audio e video a cavallo dei marcatori. Un cambio
+di scena non garantisce che l'episodio sia finito. Per correggere usa un
+capitolo esplicito o richiede due confronti audio concordi, una durata
+compatibile con la stagione e un riscontro video. Il servizio attende
+90 secondi tra i giri. Non scrive nel database e non avvia il lettore.
+
+In `/indice/verifiche`, `stato.json` contiene il rapporto. Ogni altro JSON
+di episodio contiene la firma del risultato originale, le misure e le
+eventuali modifiche. Il server le usa soltanto se la firma coincide e
+i tempi sono validi. Per annullare una correzione, a verificatore fermo
+spostare fuori da `verifiche` il relativo JSON. Al riavvio il controllo
+potrà proporla di nuovo. Non serve cambiare il montaggio in sola lettura
+di Ciak né riscrivere l'indice originale.

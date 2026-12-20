@@ -39,6 +39,27 @@ afterEach(async () => {
 })
 
 describe('l’app', () => {
+  it('associa solo i nomi richiesti e ignora correzioni di una scansione precedente', async () => {
+    const base = await ciak({ indiceSigle: cartella })
+    const hash = (s: string) => createHash('sha256').update(s).digest('hex')
+    const nome = 'Archer.mkv'
+    const id = hash(nome)
+    const dir = join(cartella,'verifiche')
+    mkdirSync(dir)
+    const raw = JSON.stringify({durata:1400,inizio:null,finale:null})
+    writeFileSync(join(cartella,id+'.json'),raw)
+    writeFileSync(join(dir,id+'.json'), JSON.stringify({firma:hash(raw),modifiche:{
+      inizio:{fonte:'audio incrociato',valore:{da:10,a:46}}, finale:{fonte:'capitolo',valore:{da:1500}},
+    }}))
+    const leggi = (path: string,body: string) => fetch(base+'/api/'+path,{method:'POST',body}).then(r=>r.json())
+    expect(await leggi('tempi-file',nome)).toMatchObject({inizio:{da:10,a:46},finale:null})
+    writeFileSync(join(cartella,id+'.json'),raw+' ')
+    expect(await leggi('tempi-file',nome)).toMatchObject({inizio:null})
+    writeFileSync(join(dir,'stato.json'),JSON.stringify({totale:2,dettagli:[{id},{id:hash('privato')}]}))
+    expect(await leggi('stato-sigle','[]')).toEqual({totale:2,dettagli:[]})
+    expect(await leggi('stato-sigle',JSON.stringify([nome]))).toEqual({totale:2,dettagli:[{indice:0}]})
+  })
+
   it('serve solo i tempi del file richiesto e non accetta percorsi', async () => {
     const base = await ciak({ indiceSigle: cartella })
     const nome = 'Shōgun.mkv'
