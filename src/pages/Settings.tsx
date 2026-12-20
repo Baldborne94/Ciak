@@ -25,6 +25,7 @@ import AddobbiImpostazioni from '../components/AddobbiImpostazioni'
 import SguardoImpostazioni from '../components/SguardoImpostazioni'
 import FuoriCasaImpostazioni from '../components/FuoriCasaImpostazioni'
 import Conversione4kImpostazioni from '../components/Conversione4kImpostazioni'
+import MonitorSigle from '../components/MonitorSigle'
 
 function quando(iso: string): string {
   return new Date(iso).toLocaleString('it-IT', {
@@ -434,6 +435,8 @@ export default function Settings() {
         <SguardoImpostazioni />
 
         <Conversione4kImpostazioni />
+
+        <MonitorSigle />
 
         <DiagnosticaSettings />
       </div>

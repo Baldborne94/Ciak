@@ -17,7 +17,7 @@ import { createServer, request as richiestaHttp, type IncomingMessage, type Serv
 import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { createHash } from 'node:crypto'
+import { leggiTempi, statoSigle } from './verificaSigle'
 
 export type Query = Record<string, string | string[] | undefined>
 
@@ -315,16 +315,21 @@ export function creaServer(opzioni: OpzioniServer): Server {
     if (opzioni.supabase && percorso.startsWith('/rest/v1/')) {
       return inoltra(opzioni.supabase.rest, percorso.slice('/rest/v1'.length) + dopoQuery, false, req, res)
     }
-    if (percorso === '/api/tempi-file') {
+    if (percorso === '/api/tempi-file' || percorso === '/api/stato-sigle') {
       if (req.method !== 'POST') return inviaJson(res, 405, null)
       res.setHeader('Cache-Control', 'no-store')
       // Dal client non accettiamo percorsi. Il nome non finisce nei log URL.
-      return void leggiCorpo(req, 2048).then(async byte => {
-        const id = createHash('sha256').update(byte.toString().normalize()).digest('hex')
+      const rapporto = percorso === '/api/stato-sigle'
+      return void leggiCorpo(req, rapporto ? limite : 2048).then(async byte => {
+        const dir = opzioni.indiceSigle ?? '/tempi-file'
         try {
-          const file = resolve(opzioni.indiceSigle ?? '/tempi-file', id + '.json')
-          const { durata, inizio, finale, fonti } = JSON.parse(await readFile(file, 'utf8'))
-          inviaJson(res, 200, { durata, inizio, finale, fonti })
+          if (!rapporto) return inviaJson(res, 200, await leggiTempi(dir, byte.toString(), registra))
+          let nomi: unknown
+          try { nomi = JSON.parse(byte.toString()) } catch { return inviaJson(res, 400, null) }
+          if (!Array.isArray(nomi) || nomi.length > 20000 || !nomi.every(n=>typeof n === 'string')) {
+            return inviaJson(res, 400, null)
+          }
+          inviaJson(res, 200, await statoSigle(dir, nomi))
         } catch (e) {
           if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
             opzioni.registra?.('Lettura tempi episodio', e)

@@ -3,3 +3,4 @@
 strumenti/*.bat -text
 strumenti/*.ps1 -text
 nas/script/*.sh text eol=lf
+nas/verifica-periodica.sh text eol=lf
