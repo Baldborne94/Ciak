@@ -28,6 +28,29 @@ export interface VoceStreaming {
 
 const TABELLA = 'user_streaming'
 
+// Le colonne che l'app legge: con «*» arrivavano anche id e user_id, un sesto
+// dei 6 MB della videoteca, che nessuno usa. Un oggetto con tutte le chiavi di
+// VoceStreaming, così un campo nuovo che manca qui non passa il typecheck.
+const CAMPI_VOCE: Record<keyof VoceStreaming, true> = {
+  drive_file_id: true,
+  nome_file: true,
+  tmdb_id: true,
+  media_type: true,
+  titolo: true,
+  poster_path: true,
+  stagione: true,
+  episodio: true,
+  abbinato_a_mano: true,
+  posizione: true,
+  durata: true,
+  secondi_visti: true,
+  visto_il: true,
+  updated_at: true,
+}
+// «as '*'» per i tipi di supabase-js, che leggono il select solo se scritto
+// per esteso: le colonne sono esattamente quelle di VoceStreaming.
+export const COLONNE_VOCE = Object.keys(CAMPI_VOCE).join(',') as '*'
+
 function client() {
   if (!supabase) throw new Error('Supabase non è configurato.')
   return supabase
@@ -182,14 +205,40 @@ export function titoloDaMostrare(voce: Pick<VoceStreaming, 'titolo' | 'media_typ
 // L'ordine fisso tiene le pagine senza buchi né doppioni.
 export async function elencaStreaming(userId: string): Promise<VoceStreaming[]> {
   return fetchAllRows<VoceStreaming>((from, to) =>
-    client().from(TABELLA).select('*').eq('user_id', userId).order('drive_file_id', { ascending: true }).range(from, to),
+    client().from(TABELLA).select(COLONNE_VOCE).eq('user_id', userId).order('drive_file_id', { ascending: true }).range(from, to),
   )
+}
+
+// Per i pulsanti «Guarda» della Sala, delle schede e delle liste: servono solo
+// i file con un titolo, e quelli lasciati a metà (i video di YouTube non hanno
+// titolo, ma si riprendono dalla Sala). Quelli mai riconosciuti erano centinaia
+// di righe scaricate per niente.
+export async function elencaStreamingConTitolo(userId: string): Promise<VoceStreaming[]> {
+  return fetchAllRows<VoceStreaming>((from, to) =>
+    client()
+      .from(TABELLA)
+      .select(COLONNE_VOCE)
+      .eq('user_id', userId)
+      .or('tmdb_id.not.is.null,posizione.gt.0')
+      .order('drive_file_id', { ascending: true })
+      .range(from, to),
+  )
+}
+
+// Dimentica le righe dei file che non ci sono più (vedi righeOrfane): a
+// gruppi, perché gli id vanno nell'indirizzo della richiesta e migliaia non ci
+// stanno.
+export async function dimenticaRighe(userId: string, ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += 200) {
+    const { error } = await client().from(TABELLA).delete().eq('user_id', userId).in('drive_file_id', ids.slice(i, i + 200))
+    if (error) throw new Error(error.message)
+  }
 }
 
 export async function voceStreaming(userId: string, fileId: string): Promise<VoceStreaming | null> {
   const { data, error } = await client()
     .from(TABELLA)
-    .select('*')
+    .select(COLONNE_VOCE)
     .eq('user_id', userId)
     .eq('drive_file_id', fileId)
     .maybeSingle()
@@ -208,7 +257,7 @@ export async function episodiDellaSerie(userId: string, tmdbId: number): Promise
   return fetchAllRows<VoceStreaming>((from, to) =>
     client()
       .from(TABELLA)
-      .select('*')
+      .select(COLONNE_VOCE)
       .eq('user_id', userId)
       .eq('media_type', 'tv')
       .eq('tmdb_id', tmdbId)

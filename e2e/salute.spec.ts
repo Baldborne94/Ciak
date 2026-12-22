@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mockTmdb, mockSupabase, signIn, E2E_USER } from './support/mocks'
+import { mockTmdb, mockSupabase, signIn, E2E_USER, type SupabaseMock } from './support/mocks'
 import { movie, movieDetail } from './support/fixtures'
 import { idLocale } from '../src/lib/filmLocali'
 
@@ -68,6 +68,21 @@ function voce(k: Chiave, tmdb_id: number, titolo: string, altro: Record<string, 
 
 const serie = { media_type: 'tv', stagione: 1 }
 
+// Righe di file che non ci sono più: il Drive di una volta, un file della
+// cartella spostato, e due da tenere (un visto, e un file del server di casa,
+// che qui non è collegato: dei suoi file non si sa niente).
+function sparita(drive_file_id: string, nome_file: string, altro: Record<string, unknown> = {}) {
+  return { ...voce('boh', 1, 'Vecchio'), id: `s-${drive_file_id}`, drive_file_id, nome_file, abbinato_a_mano: false, ...altro }
+}
+const SPARITE = [
+  sparita('1AbCdriveVecchio', 'Vecchio.Drive.2019.mp4', { titolo: 'Vecchio dal Drive' }),
+  sparita('loc-spostato', 'Spostato.2021.mp4', { titolo: 'Spostato' }),
+  sparita('loc-visto', 'Visto.2020.mp4', { visto_il: '2025-03-01T20:00:00Z' }),
+  sparita('jf-casa', 'Da.Casa.2022.mkv'),
+]
+
+let db: SupabaseMock
+
 test.beforeEach(async ({ page }) => {
   await signIn(page)
   await mockTmdb(page, {
@@ -78,8 +93,9 @@ test.beforeEach(async ({ page }) => {
           ? movieDetail(n, n === 348 ? 'Alien' : 'Aliens')
           : undefined,
   })
-  await mockSupabase(page, {
+  db = await mockSupabase(page, {
     user_streaming: [
+      ...SPARITE,
       // Finito a gennaio 2025: da tempo, e non è fra i preferiti.
       voce('alien', 348, 'Alien', { visto_il: '2025-01-10T21:00:00Z' }),
       voce('aliens', 679, 'Aliens'),
@@ -190,6 +206,32 @@ test('fare spazio: propone ciò che hai finito da tempo, col peso, e il periodo 
   // La scelta si ricorda.
   await page.reload()
   await expect(sezione(page, 'Fare spazio sul disco').getByRole('button', { name: 'due anni' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('le righe dei file spariti si dimenticano, dopo averlo chiesto; i visti e le fonti non lette restano', async ({ page }) => {
+  await apri(page)
+  const righe = sezione(page, 'Righe di file spariti')
+  await expect(righe.getByRole('listitem')).toHaveCount(2)
+  await expect(righe).toContainText('Vecchio.Drive.2019.mp4')
+  await expect(righe).toContainText('Google Drive di una volta')
+  await expect(righe).toContainText('Spostato.2021.mp4')
+  await expect(righe).not.toContainText('Visto.2020.mp4')
+  await expect(righe).not.toContainText('Da.Casa.2022.mkv')
+  await expect(page.getByRole('navigation', { name: 'Riepilogo della salute' }).getByRole('link', { name: 'Righe di file spariti: 2' })).toBeVisible()
+
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('I file sul disco non si toccano')
+    void d.accept()
+  })
+  await righe.getByRole('button', { name: '🧹 Dimentica le 2 righe' }).click()
+  await expect(righe).toContainText('✓ Dimenticate 2 righe.')
+  const rimaste = (db.tables.user_streaming ?? []).map((r) => r.drive_file_id)
+  expect(rimaste).not.toContain('1AbCdriveVecchio')
+  expect(rimaste).not.toContain('loc-spostato')
+  expect(rimaste).toContain('loc-visto')
+  expect(rimaste).toContain('jf-casa')
+  // I file che ci sono restano.
+  expect(rimaste).toContain(id('alien'))
 })
 
 test('senza una videoteca collegata dice dove collegarla', async ({ page }) => {

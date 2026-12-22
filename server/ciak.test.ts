@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createServer, type Server } from 'node:http'
+import { createServer, request as richiestaGrezza, type Server } from 'node:http'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -216,6 +216,42 @@ describe('il cancello verso Supabase', () => {
     expect(rest.viste).toHaveLength(0)
     expect((await fetch(`${base}/auth/v1/verify?token=t&type=recovery`)).status).toBe(200)
     expect(auth.viste.map((v) => v.url)).toEqual(['/verify?token=t&type=recovery'])
+  })
+
+  // PostgREST non comprime: la videoteca (dodicimila righe) viaggiava in 6 MB
+  // a ogni apertura, anche da fuori casa sul telefono.
+  it('comprime le risposte del database a chi le accetta compresse', async () => {
+    const righe = JSON.stringify(Array.from({ length: 2000 }, (_, i) => ({ drive_file_id: `jf-${i}`, titolo: 'Shōgun', posizione: 0 })))
+    const rest = await avvia(
+      createServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(righe), 'Content-Range': '0-1999/2000' })
+        res.end(righe)
+      }),
+    )
+    const base = await ciak({ supabase: { auth: rest, rest }, chiaviApi: ['ANON'] })
+    const grezza = (encoding?: string) =>
+      new Promise<{ headers: Record<string, unknown>; corpo: Buffer }>((risolvi, rifiuta) => {
+        const url = new URL(`${base}/rest/v1/user_streaming?select=*`)
+        const headers: Record<string, string> = { apikey: 'ANON' }
+        if (encoding) headers['accept-encoding'] = encoding
+        richiestaGrezza({ hostname: url.hostname, port: url.port, path: url.pathname + url.search, headers }, (r) => {
+          const pezzi: Buffer[] = []
+          r.on('data', (p: Buffer) => pezzi.push(p))
+          r.on('end', () => risolvi({ headers: r.headers, corpo: Buffer.concat(pezzi) }))
+        }).on('error', rifiuta).end()
+      })
+
+    const compressa = await grezza('gzip, deflate, br')
+    expect(compressa.headers['content-encoding']).toBe('gzip')
+    expect(compressa.headers['content-range']).toBe('0-1999/2000')
+    expect(compressa.headers['content-length']).toBeUndefined()
+    expect(compressa.corpo.length).toBeLessThan(Buffer.byteLength(righe) / 5)
+    expect(gunzipSync(compressa.corpo).toString('utf8')).toBe(righe)
+
+    // Chi non la chiede compressa la riceve com'è.
+    const intera = await grezza()
+    expect(intera.headers['content-encoding']).toBeUndefined()
+    expect(intera.corpo.toString('utf8')).toBe(righe)
   })
 
   it('con Supabase spento lo dice, invece di restare appeso', async () => {
