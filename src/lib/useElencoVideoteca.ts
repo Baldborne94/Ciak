@@ -18,6 +18,7 @@ import { contaComeVisto } from './fineVisione'
 import { getDetail } from './tmdb'
 import { episodioNelDiario, type EpisodioVideoteca } from './videoteca'
 import { salvaPresenti } from './videoPresenti'
+import type { LetturaVideoteca } from './righeOrfane'
 import { dimenticaVideoteca } from './useVideoteca'
 
 // L'elenco della videoteca: i video della cartella collegata del PC e del
@@ -112,6 +113,11 @@ export function useElencoVideoteca(user: User | null) {
     setCopiaDel(copia.salvatoIl)
   }, [user, copie.pronte])
 
+  // Cosa ha trovato l'ultima lettura fresca, fonte per fonte: dice quali righe
+  // di user_streaming sono di file che non ci sono più (vedi righeOrfane).
+  // null finché non c'è una lettura fresca con i titoli riconosciuti.
+  const [lettura, setLettura] = useState<LetturaVideoteca | null>(null)
+
   const carica = useCallback(async () => {
     setErrore(null)
     setCaricando(true)
@@ -200,6 +206,13 @@ export function useElencoVideoteca(user: User | null) {
           setArchivio(riconosciuti)
           void salvaCopiaArchivio(user.id, [...riconosciuti.values()])
           dimenticaVideoteca()
+          // Le due fonti prima di unirle: dove sono doppie, unisciFonti tiene
+          // la copia di casa, ma il file della cartella c'è lo stesso.
+          setLettura({
+            presenti: new Set([...sulPc, ...casa].map((v) => v.id)),
+            casaIntera: daCasa && aCasa.status === 'fulfilled',
+            cartellaIntera: daCartella && inCartella.status === 'fulfilled' && salta.size === 0,
+          })
         } catch (e) {
           logFailure('Titoli dei film della videoteca')(e)
         }
@@ -397,6 +410,7 @@ export function useElencoVideoteca(user: User | null) {
   const miniature = useMiniatureYoutube(videoVisibili)
 
   return {
+    lettura,
     archivioPronto,
     riprovando,
     riprovaRiconoscimento,

@@ -16,7 +16,8 @@
 import { createServer, request as richiestaHttp, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { pipeline } from 'node:stream'
+import { createGzip, gzipSync } from 'node:zlib'
 import { leggiTempi, statoSigle } from './verificaSigle'
 
 export type Query = Record<string, string | string[] | undefined>
@@ -104,6 +105,18 @@ const DI_CONNESSIONE = new Set([
 // ritorno da un accesso esterno): non portano la chiave, come nel cancello di
 // Supabase.
 const LOGIN_APERTO = /^\/auth\/v1\/(?:verify|callback|authorize)(?:\/|$)/
+
+// PostgREST e il login rispondono senza comprimere: la videoteca (dodicimila
+// righe di user_streaming) arrivava in 6 MB a ogni apertura, anche da fuori
+// casa sul telefono. Compressa è un decimo. Le risposte piccole non valgono
+// il lavoro, e una già compressa resta com'è.
+export function daComprimere(accetta: string | string[] | undefined, intestazioni: Record<string, string | string[] | undefined>, metodo: string | undefined): boolean {
+  if (metodo === 'HEAD' || intestazioni['content-encoding']) return false
+  if (!/\bgzip\b/.test(String(accetta ?? ''))) return false
+  if (!/json|text/.test(String(intestazioni['content-type'] ?? ''))) return false
+  const lunghezza = Number(intestazioni['content-length'])
+  return !(Number.isFinite(lunghezza) && lunghezza < 1024)
+}
 
 export function queryDa(url: URL): Query {
   const query: Query = {}
@@ -244,8 +257,21 @@ export function creaServer(opzioni: OpzioniServer): Server {
         for (const [nome, valore] of Object.entries(risposta.headers)) {
           if (valore !== undefined && !DI_CONNESSIONE.has(nome)) sue[nome] = valore
         }
+        if (!daComprimere(req.headers['accept-encoding'], risposta.headers, req.method)) {
+          res.writeHead(risposta.statusCode ?? 502, sue)
+          risposta.pipe(res)
+          return
+        }
+        delete sue['content-length']
+        sue['content-encoding'] = 'gzip'
+        sue['vary'] = sue['vary'] ? `${String(sue['vary'])}, Accept-Encoding` : 'Accept-Encoding'
         res.writeHead(risposta.statusCode ?? 502, sue)
-        risposta.pipe(res)
+        // Livello 5: sul processore del NAS sei megabyte in poche decine di
+        // millisecondi, quasi quanto il massimo.
+        pipeline(risposta, createGzip({ level: 5 }), res, (e) => {
+          // Il browser che chiude la richiesta a metà (una pagina lasciata) non è un guasto.
+          if (e && (e as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') registra(`Risposta di Supabase interrotta (${destinazione}):`, e)
+        })
       },
     )
     uscita.on('error', (e) => {

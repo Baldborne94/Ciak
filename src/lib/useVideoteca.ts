@@ -3,7 +3,7 @@ import { useAuth } from './auth'
 import { logFailure } from './logFailure'
 import { jellyfinCollegato } from './jellyfin'
 import { cartellaCollegata } from './cartellaLocale'
-import { conDiario, elencaStreaming, type VoceStreaming } from './streaming'
+import { conDiario, elencaStreamingConTitolo, type VoceStreaming } from './streaming'
 import { listAllWatchedEpisodes } from './episodes'
 import { elencaFilmOffline } from './filmOffline'
 import { leggiPresenti, soloPresenti } from './videoPresenti'
@@ -21,7 +21,7 @@ function leggi(userId: string): Promise<VoceStreaming[]> {
     logFailure('Episodi visti per «Guarda ora»')(e)
     return new Map<string, string>()
   })
-  const righe = Promise.all([elencaStreaming(userId), diario])
+  const righe = Promise.all([elencaStreamingConTitolo(userId), diario])
     .then(([r, d]) => conDiario(r, d))
     .catch((e) => {
       logFailure('Videoteca per «Guarda ora»')(e)

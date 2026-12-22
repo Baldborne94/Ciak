@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import SezioneSalute from '../components/SezioneSalute'
 import RiepilogoSalute from '../components/RiepilogoSalute'
+import RigheDimenticabili from '../components/RigheDimenticabili'
 import Modal from '../components/Modal'
 import SceltaTitolo from '../components/SceltaTitolo'
 import ScegliCartella from '../components/ScegliCartella'
@@ -10,6 +11,7 @@ import { EmptyState, Loader } from '../components/States'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
 import { useEsameVideoteca } from '../lib/useEsameVideoteca'
+import { useRigheOrfane } from '../lib/useRigheOrfane'
 import { useStagioniSerie } from '../lib/useStagioniSerie'
 import { buchiDelleSerie, descriviMancanti, idSerieTmdb } from '../lib/stagioniTmdb'
 import { daRiconoscere, doppioni, nomeDi, rotti, senzaItaliano } from '../lib/saluteVideoteca'
@@ -51,6 +53,7 @@ export default function SalutePage() {
   const collegato = elenco.casaCollegata || elenco.cartella !== null
   const pronto = caricato && !caricando
   const esame = useEsameVideoteca(pronto)
+  const righe = useRigheOrfane(user?.id, archivio, setArchivio, elenco.lettura)
   const esami = esame.esami
   const [scelta, setScelta] = useState<VideoFile | null>(null)
   const [messaggio, setMessaggio] = useState<string | null>(null)
@@ -196,6 +199,7 @@ export default function SalutePage() {
               { id: 'salute-sottotitoli', icona: '💬', titolo: 'Senza italiano', quanti: senzaIt.length, tono: 'avviso', inAttesa: !!attesaEsame },
               { id: 'salute-episodi', icona: '📺', titolo: 'Episodi mancanti', quanti: buchi.length, tono: 'avviso', inAttesa: buchi.length === 0 && serieSenzaRisposta > 0 },
               { id: 'salute-spazio', icona: '💾', titolo: 'Fare spazio', quanti: liberabili.length, tono: 'occasione', inAttesa: titoli === null, nota: daLiberareTotale > 0 ? dimensione(daLiberareTotale) : null },
+              { id: 'salute-righe', icona: '🧹', titolo: 'Righe di file spariti', quanti: righe.orfane?.length ?? 0, tono: 'occasione', inAttesa: righe.orfane === null },
             ]}
           />
           <p className="text-sm text-zinc-400">
@@ -398,6 +402,8 @@ export default function SalutePage() {
               </>
             )}
           </SezioneSalute>
+
+          <RigheDimenticabili {...righe} />
         </>
       )}
       {scelta && (
