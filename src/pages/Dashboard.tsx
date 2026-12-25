@@ -371,7 +371,7 @@ export default function Dashboard() {
         {!user && (
           <section className="rounded-2xl border border-dashed border-theatre-700 p-8 text-center">
             <p className="text-zinc-300">
-              Accedi per creare le tue liste, salvare i preferiti e ricevere suggerimenti AI su misura.
+              Accedi per creare le tue liste, salvare i preferiti e tenere un diario delle visioni.
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-3">
               <Link to="/login" className="btn-primary inline-flex">🎟️ Accedi</Link>
