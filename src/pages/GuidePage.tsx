@@ -29,7 +29,7 @@ const SLIDES: Slide[] = [
       {
         icon: '🎟️',
         title: '1. Accedi',
-        body: 'Crea un account con email e password (la password dimenticata si recupera dalla pagina di accesso). Serve per salvare liste, preferiti, diario e per i suggerimenti AI: i tuoi dati ti seguono su qualsiasi dispositivo.',
+        body: 'Crea un account con email e password per ritrovare le tue liste, i preferiti e il diario su tutti i dispositivi. Se dimentichi la password, puoi recuperarla dalla pagina di accesso.',
         to: '/login',
         cta: 'Vai al login',
       },
@@ -226,7 +226,7 @@ export default function GuidePage() {
         {!user && index === 0 && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-projector/30 bg-projector/5 p-4">
             <p className="text-sm text-zinc-300">
-              Accedi per sbloccare liste, diario, preferiti e suggerimenti AI su misura.
+              Accedi per usare le liste, il diario e i preferiti.
             </p>
             <Link to="/login" className="btn-primary">🎟️ Accedi</Link>
           </div>
