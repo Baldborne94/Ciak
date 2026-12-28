@@ -1,10 +1,25 @@
 import { expect, it } from 'vitest'
-import { allinea } from './audio-sigle.mjs'
+import { allinea, decodificaAudio } from './audio-sigle.mjs'
 import { codaVideo, gruppi, indicizza, sequenza } from './indice-sigle.mjs'
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+it('recupera pacchetti isolati solo se la durata audio rimane attendibile', () => {
+  const errore = Object.assign(new Error('decodifica'), {status:183})
+  const prova = secondi => decodificaAudio(100, opzioni => {
+    if (opzioni.includes('-xerror')) throw errore
+    expect(opzioni).toContain('-max_error_rate')
+    return Buffer.alloc(secondi*10240)
+  })
+  expect(prova(99.46875).length).toBe(99.46875*10240)
+  expect(()=>prova(96)).toThrow()
+  expect(()=>prova(104)).toThrow()
+  let tentativi = 0
+  expect(()=>decodificaAudio(10,()=>{ tentativi++; throw new Error('timeout') })).toThrow('timeout')
+  expect(tentativi).toBe(1)
+})
 
 it('esclude gli extra nascosti di UGREEN e il cestino dal confronto', () => {
   const dir = mkdtempSync(join(tmpdir(), 'ciak-gruppi-'))

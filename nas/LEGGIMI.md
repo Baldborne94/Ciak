@@ -287,6 +287,15 @@ capitolo esplicito o richiede due confronti audio concordi, una durata
 compatibile con la stagione e un riscontro video. Il servizio attende
 90 secondi tra i giri. Non scrive nel database e non avvia il lettore.
 
+Se FFmpeg si ferma su un pacchetto audio difettoso, il controllo riprova
+una volta con una soglia di errore del 2% e scarta l'audio se la durata
+si discosta di oltre il 2% o di oltre 0,6 secondi. Per i marcatori ancora
+assenti, `ritmo-sigle.mjs` cerca variazioni di volume comuni ad altri due
+episodi della stagione anche senza mediana. Richiede stacchi visivi per
+la sigla e l'apparizione del testo per la coda. Per code brevi controlla
+anche che il testo sia fitto e variabile fino alla fine. Le verifiche
+già memorizzate restano valide finché non cambia la firma dell'indice.
+
 In `/indice/verifiche`, `stato.json` contiene il rapporto. Ogni altro JSON
 di episodio contiene la firma del risultato originale, le misure e le
 eventuali modifiche. Il server le usa soltanto se la firma coincide e
