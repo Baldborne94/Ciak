@@ -224,7 +224,10 @@ sinistra dice come sta arrivando il video («4K HDR · diretto», «convertito a
 ## Sigle e titoli di coda
 
 Il lettore usa i capitoli espliciti del file, poi l'indice del NAS e i tempi
-di TheIntroDB, separatamente per apertura e coda. La musica ricorrente e
+di TheIntroDB v4, separatamente per apertura e coda. Il lettore invia ID TMDB,
+stagione ed episodio, direttamente o tramite `/api/sigle`. La cache v4 è separata
+da quella v3. Questi risultati online non modificano il rapporto della scansione
+locale, che funziona anche senza rete. La musica ricorrente e
 il testo su fondo scuro sono stime. Se l'audio si interrompe ma il punto
 di partenza coincide, TheIntroDB può completare la sigla. In assenza di
 marcatori restano le impostazioni della serie e le finestre di riserva.

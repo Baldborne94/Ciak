@@ -18,7 +18,7 @@ describe('leggiEpisodio', () => {
 describe('urlTheIntroDb', () => {
   it('solo i tre parametri, nell’indirizzo giusto', () => {
     expect(urlTheIntroDb({ tmdbId: 2190, stagione: 3, episodio: 6 })).toBe(
-      'https://api.theintrodb.org/v3/media?tmdb_id=2190&season=3&episode=6',
+      'https://api.theintrodb.org/v4/media?tmdb_id=2190&season=3&episode=6',
     )
   })
 })
@@ -27,6 +27,8 @@ describe('normalizzaSigle', () => {
   it('in secondi: dove inizia e finisce la sigla, e dove partono i titoli di coda', () => {
     expect(
       normalizzaSigle({
+        tvdb_id: 75897,
+        type: 'tv',
         intro: [{ start_ms: 32_000, end_ms: 122_500 }],
         recap: [],
         credits: [{ start_ms: 1_265_000, end_ms: null }],
