@@ -53,10 +53,23 @@ export function confronta(a,b) {
   return best
 }
 
+// Un pacchetto AAC o AC3 illeggibile può fermare una traccia altrimenti
+// utilizzabile. Non riprovare timeout, segnali o errori di avvio.
+export function decodificaAudio(durata, esegui) {
+  try { return esegui(input) }
+  catch (errore) {
+    if (!(errore.status > 0) || errore.code || errore.signal) throw errore
+    const pcm = esegui(['-v','error','-nostdin','-max_error_rate','0.02'])
+    // Mono a 5120 Hz, 16 bit. Un buco esteso sposterebbe i marcatori.
+    if (!pcm.length || Math.abs(pcm.length/10240-durata)>Math.min(0.6,durata*0.02)) throw errore
+    return pcm
+  }
+}
+
 export function leggiAudio(file, da, durata) {
-  const dati = execFileSync('ffmpeg',[...input,'-threads','1','-ss',String(da),'-i',file,
+  const dati = decodificaAudio(durata, opzioni => execFileSync('ffmpeg',[...opzioni,'-threads','1','-ss',String(da),'-i',file,
     '-t',String(durata),'-map','0:a:0','-ac','1','-ar','5120','-f','s16le','pipe:1'],
-    { stdio, timeout: 120000, maxBuffer: 8*1024*1024 })
+    { stdio, timeout: 120000, maxBuffer: 8*1024*1024 }))
   return new Int16Array(dati.buffer,dati.byteOffset,dati.length/2)
 }
 
