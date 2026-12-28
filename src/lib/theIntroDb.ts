@@ -2,7 +2,9 @@
 // coda. Le parti pure, condivise dal browser (che lo chiede direttamente) e
 // dalla funzione /api/sigle (che resta come riserva).
 
-const BASE_THEINTRODB = 'https://api.theintrodb.org/v3/media'
+// La v4 risolve tmdb_id e restituisce tvdb_id. Ciak usa solo i segmenti.
+export const VERSIONE_THEINTRODB = 'v4'
+const BASE_THEINTRODB = `https://api.theintrodb.org/${VERSIONE_THEINTRODB}/media`
 
 export interface Episodio {
   tmdbId: number

@@ -1,5 +1,5 @@
 import { logFailure } from './logFailure'
-import { normalizzaSigle, urlTheIntroDb, type SigleEpisodio } from './theIntroDb'
+import { normalizzaSigle, urlTheIntroDb, VERSIONE_THEINTRODB, type SigleEpisodio } from './theIntroDb'
 
 // I tempi esatti di sigla e titoli di coda di un episodio, da TheIntroDB. Dove
 // ci sono valgono loro, episodio per episodio; dove mancano resta il punto
@@ -12,7 +12,8 @@ import { normalizzaSigle, urlTheIntroDb, type SigleEpisodio } from './theIntroDb
 
 export type { SigleEpisodio }
 
-const CHIAVE = 'ciak:sigle-online:'
+// I risultati positivi non scadono. Separiamo le versioni per evitare vecchi abbinamenti.
+const CHIAVE = `ciak:sigle-online:${VERSIONE_THEINTRODB}:`
 // Un episodio che TheIntroDB non conosce si richiede dopo una settimana: chi
 // guarda può aggiungerlo nel frattempo. Uno trovato non cambia più.
 const RIPROVA_VUOTO_MS = 7 * 24 * 3600_000
@@ -71,7 +72,8 @@ export async function sigleEpisodio(tmdbId: number, stagione: number, episodio: 
     motivo = e
   }
   try {
-    const res = await fetch(`/api/sigle?tmdb_id=${tmdbId}&season=${stagione}&episode=${episodio}`)
+    // Anche la cache della CDN deve distinguere le risposte delle due API.
+    const res = await fetch(`/api/sigle?tmdb_id=${tmdbId}&season=${stagione}&episode=${episodio}&versione=${VERSIONE_THEINTRODB}`)
     if (!res.ok) throw new Error(`/api/sigle ha risposto ${res.status}`)
     const dati: unknown = await res.json()
     if (!valido(dati)) throw new Error('Risposta di /api/sigle non riconosciuta')
