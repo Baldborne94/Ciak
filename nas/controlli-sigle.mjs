@@ -4,6 +4,7 @@ import { sequenza } from './indice-sigle.mjs'
 import { codaAnimata, codaBreve, confiniAttendibili, ricorrenza } from './ritmo-sigle.mjs'
 import { tempiFile } from '../src/lib/tempiFile.ts'
 import { confermaTitoli } from './titoli-animati.mjs'
+import { ricorrente } from './capitoli-ricorrenti.mjs'
 
 export function mediana(valori) {
   const v = valori.filter(Number.isFinite).sort((a,b) => a-b)
@@ -99,7 +100,8 @@ export function riesamina(file, dati, riferimento, altri) {
     let fonte = 'capitolo'
     if (!candidato && sospetto && !['capitolo','TheIntroDB'].includes(dati.fonti?.[campo])) {
       try {
-        candidato = confronti(file,durata,altri,fine,riferimento[campo])
+        if (!dati[campo]) candidato = ricorrente(file,{durata,capitoli},altri,fine)
+        candidato ??= confronti(file,durata,altri,fine,riferimento[campo])
         if (!candidato && !dati[campo]) {
           candidato = (fine && (codaBreve(file,durata,altri) || codaAnimata(file,durata,altri))) ||
             ricorrenza(file,durata,altri,fine)

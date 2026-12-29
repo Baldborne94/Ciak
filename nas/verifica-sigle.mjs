@@ -3,6 +3,7 @@ import { basename, join, resolve } from 'node:path'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { gruppi } from './indice-sigle.mjs'
+import { vicini } from './capitoli-ricorrenti.mjs'
 import { anomalie, mediana, riesamina } from './controlli-sigle.mjs'
 
 const hash = valore => createHash('sha256').update(valore).digest('hex')
@@ -76,8 +77,7 @@ export function verifica(indice, radici, limite=6) {
       const pronto = presenti.length>=4
       const nuovaRegola = motivi.some(t=>t.startsWith('Coda video molto breve')) && !r.copia?.controlloLoghi
       if (r.copia && !nuovaRegola && (!pronto || r.copia.pronto || !motivi.length)) continue
-      const usato = stagione[r.pos+1] ?? stagione[r.pos-1]
-      r.altri = stagione.filter(f=>f!==r.file && f!==usato)
+      r.altri = vicini(stagione,r.pos)
       r.pronto = pronto
       // Un caso completo per stagione e controlli mirati sulle anomalie.
       if (motivi.length) sospetti.push(r)

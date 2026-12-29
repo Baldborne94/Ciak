@@ -287,6 +287,13 @@ capitolo esplicito o richiede due confronti audio concordi, una durata
 compatibile con la stagione e un riscontro video. Il servizio attende
 90 secondi tra i giri. Non scrive nel database e non avvia il lettore.
 
+Per una sigla o coda assente, il verificatore cerca anche un capitolo
+numerato di 84–96 secondi vicino all'inizio o alla fine. Confronta al
+massimo quattro episodi vicini della stagione, escluso quello già usato
+dall'indice. Due devono confermare la musica in tutti e sei i blocchi
+del capitolo. Resta necessario il controllo video. Le verifiche già
+memorizzate non vengono invalidate automaticamente.
+
 Se FFmpeg si ferma su un pacchetto audio difettoso, il controllo riprova
 una volta con una soglia di errore del 2% e scarta l'audio se la durata
 si discosta di oltre il 2% o di oltre 0,6 secondi. Per i marcatori ancora
