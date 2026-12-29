@@ -296,6 +296,15 @@ la sigla e l'apparizione del testo per la coda. Per code brevi controlla
 anche che il testo sia fitto e variabile fino alla fine. Le verifiche
 già memorizzate restano valide finché non cambia la firma dell'indice.
 
+Per una coda mancante il verificatore può cercare testo chiaro o scuro
+su sfondi variabili negli ultimi 55 secondi. Il modulo `titoli-animati.mjs`
+misura i cambi di impaginazione per 12 secondi ed esclude il testo limitato
+alla fascia inferiore, le immagini fisse e le sequenze troppo vicine alla fine.
+La proposta richiede anche lo stesso ritmo audio in altri due episodi.
+Il controllo è prudente e può perdere titoli con musica diversa per episodio.
+Quando si aggiorna manualmente il verificatore, copiare anche questo modulo
+accanto a `ritmo-sigle.mjs` e `controlli-sigle.mjs`.
+
 In `/indice/verifiche`, `stato.json` contiene il rapporto. Ogni altro JSON
 di episodio contiene la firma del risultato originale, le misure e le
 eventuali modifiche. Il server le usa soltanto se la firma coincide e

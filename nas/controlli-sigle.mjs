@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { allinea, leggiAudio, metadati } from './audio-sigle.mjs'
 import { sequenza } from './indice-sigle.mjs'
-import { codaBreve, confiniAttendibili, ricorrenza } from './ritmo-sigle.mjs'
+import { codaAnimata, codaBreve, confiniAttendibili, ricorrenza } from './ritmo-sigle.mjs'
 import { tempiFile } from '../src/lib/tempiFile.ts'
+import { confermaTitoli } from './titoli-animati.mjs'
 
 export function mediana(valori) {
   const v = valori.filter(Number.isFinite).sort((a,b) => a-b)
@@ -100,7 +101,8 @@ export function riesamina(file, dati, riferimento, altri) {
       try {
         candidato = confronti(file,durata,altri,fine,riferimento[campo])
         if (!candidato && !dati[campo]) {
-          candidato = (fine && codaBreve(file,durata,altri)) || ricorrenza(file,durata,altri,fine)
+          candidato = (fine && (codaBreve(file,durata,altri) || codaAnimata(file,durata,altri))) ||
+            ricorrenza(file,durata,altri,fine)
           ritmo = !!candidato
         }
         fonte = 'audio incrociato'
@@ -114,8 +116,11 @@ export function riesamina(file, dati, riferimento, altri) {
       if (!candidato || JSON.stringify(candidato)===JSON.stringify(originale)) continue
       // Un marcatore audio richiede anche evidenza visiva sul confine.
       const limite = prove[campo].at(-1)
-      if (ritmo && !confiniAttendibili(prove[campo],fine)) continue
-      if (fonte !== 'capitolo' && limite.cambio<15 && !(fine && limite.testo[1]>=8 && limite.testo[0]<4)) continue
+      const testoScuro = fine && limite.testo[1]>=8 && limite.testo[0]<4
+      const animati = fine && !originale && fonte==='audio incrociato' && !testoScuro &&
+        confermaTitoli(file,segmento.da,durata)
+      if (ritmo && !confiniAttendibili(prove[campo],fine) && !animati) continue
+      if (fonte !== 'capitolo' && limite.cambio<15 && !testoScuro && !animati) continue
       if (tempiFile(durata,[],{...dati,[campo]:candidato})[campo]) modifiche[campo]={ valore:candidato, fonte }
     } catch { errori.push(fine?'Campione coda incompleto':'Campione sigla incompleto') }
   }
