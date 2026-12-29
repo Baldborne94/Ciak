@@ -1,6 +1,7 @@
 import { leggiAudio, metadati } from './audio-sigle.mjs'
 import { execFileSync } from 'node:child_process'
 import { statSync } from 'node:fs'
+import { cercaTitoli, musicaTitoli } from './titoli-animati.mjs'
 
 // Variazioni di livello ogni 25 ms. La stessa musica può essere compressa
 // diversamente tra episodi e non superare il confronto spettrale.
@@ -114,6 +115,19 @@ export function codaBreve(file,durata,altri) {
 
 // Solo per marcatori mancanti. Richiede due riscontri indipendenti e
 // lascia al verificatore il controllo visivo prima di pubblicare.
+export function codaAnimata(file,durata,altri) {
+  if (durata<600 || altri.length<2) return null
+  const secondi=cercaTitoli(file,durata)
+  if (!secondi) return null
+  const x=campione(file,true,55)
+  let conferme=0
+  for (const altro of altri.slice(0,10)) {
+    const y=campione(altro,true,55)
+    if (x && y && musicaTitoli(x,y,secondi) && ++conferme===2) return {da:durata-secondi}
+  }
+  return null
+}
+
 export function ricorrenza(file,durata,altri,fine) {
   if (durata<600 || altri.length<2) return null
   const n = fine ? 90 : 240
