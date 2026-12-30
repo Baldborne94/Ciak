@@ -46,6 +46,7 @@ export default function AzioniVideoteca({
     // schiacciava e andavano a capo uno per uno.
     <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
       {conVista && <VistaVideoteca attuale="elenco" />}
+      <Link to="/streaming/corsia" className="btn-ghost">📼 Corsia 1997</Link>
       {collegato && (
         <>
           {cartellaDaRiaprire && <ScegliCartella riapri etichetta={`📂 Riapri la cartella «${cartella}»`} className="btn-primary" onFatto={onCartellaPronta} onErrore={onErrore} />}
