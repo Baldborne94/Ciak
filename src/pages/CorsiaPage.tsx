@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { avvia } from '../lib/corsia/motore'
-import { righe, titoli } from '../lib/corsia/scena'
+import { titoli } from '../lib/corsia/scena'
 import { logFailure } from '../lib/logFailure'
 
 export default function CorsiaPage() {
@@ -28,7 +28,7 @@ export default function CorsiaPage() {
       motore.current = null
     }
   }, [tentativo])
-  const r = scelta === null ? 0 : Math.floor(scelta / 6)
+  const [play, proietta] = useState(false)
   return createPortal(
     <div className="fixed inset-0 z-[100] select-none bg-black text-white">
       <canvas
@@ -37,7 +37,11 @@ export default function CorsiaPage() {
         aria-label="Corsia del videonoleggio"
         className="h-full w-full touch-none cursor-grab active:cursor-grabbing"
       />
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent p-4 pb-10 pointer-events-none">
+      <div
+        hidden={scelta !== null}
+        style={scelta !== null ? { display: 'none' } : undefined}
+        className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent p-4 pb-10 pointer-events-none"
+      >
         <h1 className="font-display text-xl tracking-wider text-projector sm:text-3xl">
           CIAK VIDEO <span className="text-sm text-white"> / DEMO 1997</span>
         </h1>
@@ -48,7 +52,7 @@ export default function CorsiaPage() {
           ← Cineteca classica
         </Link>
       </div>
-      {stato === 'pronta' ? (
+      {scelta !== null ? null : stato === 'pronta' ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
           <div className="text-xs sm:text-sm">
             <p>Trascina per guardarti intorno · Tocca una VHS</p>
@@ -113,32 +117,46 @@ export default function CorsiaPage() {
             if (d && !d.open) d.showModal()
           }}
           aria-label={titoli[scelta]}
-          className="m-auto rounded-xl bg-theatre-900 p-4 text-center text-white backdrop:bg-black/75"
+          className="m-auto h-full max-h-none w-full max-w-none bg-transparent p-0 text-white backdrop:bg-transparent"
           onClose={() => {
             scegli(null)
+            proietta(false)
             motore.current?.riprendi()
           }}
         >
-          <div
-            className="relative mx-auto overflow-hidden rounded border-4 border-zinc-800 shadow-xl"
-            style={{ width: 'min(70vw,42dvh)', aspectRatio: '2/3' }}
-          >
-            <img
-              alt={titoli[scelta]}
-              className="absolute max-w-none"
-              src="/corsia-vhs.png"
-              style={{
-                width: '600%',
-                height: 10000 / (righe[r + 1] - righe[r]) + '%',
-                left: -100 * (scelta % 6) + '%',
-                top: (-100 * righe[r]) / (righe[r + 1] - righe[r]) + '%',
-              }}
-            />
+          <h2 className="absolute top-4 inset-x-0 text-center font-display text-2xl tracking-wider text-projector">
+            {titoli[scelta]} · {play ? 'Proiezione demo' : 'VHS'}
+          </h2>
+          <div className="absolute bottom-0 inset-x-0 flex flex-wrap items-center justify-center gap-3 bg-gradient-to-t from-black/90 to-transparent p-4 pt-8">
+            {!play && (
+              <>
+                <label className="flex items-center gap-2 text-sm">
+                  Ruota
+                  <input
+                    aria-label="Ruota la custodia"
+                    className="accent-projector"
+                    type="range"
+                    min="-180"
+                    max="180"
+                    defaultValue="-20"
+                    onChange={(e) => motore.current?.gira((Number(e.target.value) * Math.PI) / 180)}
+                  />
+                </label>
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    proietta(true)
+                    motore.current?.play()
+                  }}
+                >
+                  Inserisci VHS
+                </button>
+              </>
+            )}
+            <form method="dialog">
+              <button className="btn-ghost">{play ? 'Torna alla corsia' : 'Rimetti sullo scaffale'}</button>
+            </form>
           </div>
-          <h2 className="mt-2 font-display text-2xl">{titoli[scelta]}</h2>
-          <form method="dialog">
-            <button className="btn-primary">Rimetti sullo scaffale</button>
-          </form>
         </dialog>
       )}
     </div>,

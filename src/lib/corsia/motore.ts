@@ -1,9 +1,22 @@
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+import { visione, libera } from './visione'
 import * as T from 'three'
 import { allestisci } from './scena'
 
 export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i: number) => void, errore: () => void) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scena = new T.Scene()
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+  const pmrem = new T.PMREMGenerator(renderer)
+  const stanza = new RoomEnvironment()
+  const ambiente = pmrem.fromScene(stanza, 0.03)
+  stanza.dispose()
+  pmrem.dispose()
+  scena.environment = ambiente.texture
+  scena.environmentIntensity = 0.19
+  let primoPiano: ReturnType<typeof visione> | undefined
   const camera = new T.PerspectiveCamera(67, 1, 0.025, 30)
   const raggi = new T.Raycaster()
   const tasti = new Set<string>()
@@ -21,6 +34,7 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
       foto.colorSpace = T.SRGBColorSpace
       foto.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
       copertine = allestisci(scena, foto)
+      renderer.shadowMap.needsUpdate = true
       disegna()
       pronto()
     },
@@ -30,6 +44,10 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
     },
   )
   function disegna() {
+    if (primoPiano) {
+      primoPiano.aggiorna()
+      return
+    }
     camera.rotation.set(sguardo, angolo, 0, 'YXZ')
     renderer.render(scena, camera)
   }
@@ -131,6 +149,8 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
     if (colpo) {
       fermo = true
       stop()
+      renderer.shadowMap.autoUpdate = true
+      primoPiano = visione(renderer, ambiente.texture, foto, Number(colpo.object.name))
       scegli(Number(colpo.object.name))
     }
   }
@@ -148,7 +168,13 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
     premi,
     lascia: (t: string) => tasti.delete(t),
     inizio,
+    gira: (v: number) => primoPiano?.gira(v),
+    play: () => primoPiano?.play(),
     riprendi: () => {
+      primoPiano?.fine()
+      primoPiano = undefined
+      renderer.shadowMap.autoUpdate = false
+      disegna()
       fermo = false
     },
     chiudi() {
@@ -161,14 +187,9 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
       document.removeEventListener('visibilitychange', stop)
       canvas.removeEventListener('webglcontextlost', perso)
       canvas.onpointerdown = canvas.onpointerup = canvas.onpointermove = canvas.onpointercancel = null
-      scena.traverse((o) => {
-        if (o instanceof T.InstancedMesh) {
-          o.geometry.dispose()
-          o.material.map?.dispose()
-          o.material.dispose()
-          o.dispose()
-        }
-      })
+      primoPiano?.fine()
+      libera(scena)
+      ambiente.dispose()
       foto.dispose()
       renderer.dispose()
     },

@@ -32,11 +32,12 @@ export const righe = [0, 26.5, 53, 78.2, 100]
 export function allestisci(scena: T.Scene, foto: T.Texture) {
   scena.background = new T.Color(0x181329)
   scena.fog = new T.FogExp2(0x23152d, 0.043)
-  const legno = new T.MeshPhongMaterial({ map: superficie('legno'), shininess: 16 })
+  const venatura = superficie('legno')
+  const legno = new T.MeshStandardMaterial({ map: venatura, roughness: 0.49, bumpMap: venatura, bumpScale: 0.004 })
   const opaco = new T.MeshLambertMaterial()
-  const plastica = new T.MeshPhongMaterial({ shininess: 70, specular: 0x555566 })
+  const plastica = new T.MeshStandardMaterial({ roughness: 0.29, metalness: 0.09 })
   const luce = new T.MeshBasicMaterial()
-  const stampa = new T.MeshPhongMaterial({ map: foto, shininess: 38, specular: 0x444455 })
+  const stampa = new T.MeshPhysicalMaterial({ map: foto, roughness: 0.52, clearcoat: 0.65, clearcoatRoughness: 0.22 })
   const piano = new T.PlaneGeometry()
   const cubo = new T.BoxGeometry()
   const veli = new T.MeshBasicMaterial({
@@ -102,7 +103,20 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
       piano,
     )
   }
-  pezzo(new T.MeshLambertMaterial({ map: superficie('moquette') }), bianco, 0, 0, -2, 7, 14, 1, 0, piano, -Math.PI / 2)
+  const tessuto = superficie('moquette')
+  pezzo(
+    new T.MeshStandardMaterial({ map: tessuto, bumpMap: tessuto, bumpScale: 0.013, roughness: 1 }),
+    bianco,
+    0,
+    0,
+    -2,
+    7,
+    14,
+    1,
+    0,
+    piano,
+    -Math.PI / 2,
+  )
   pezzo(
     new T.MeshLambertMaterial({ map: superficie('soffitto') }),
     bianco,
@@ -116,11 +130,20 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
     piano,
     Math.PI / 2,
   )
-  scena.add(new T.HemisphereLight(0xffefd7, 0x9994ce, 1.13))
+  scena.add(new T.HemisphereLight(0xffefd7, 0x9696d0, 0.69))
   for (const z of [3, 0, -3, -6]) {
-    const lampada = new T.PointLight(0xffebc6, 5.5, 5.4, 1.7)
-    lampada.position.set(0, 2.85, z)
-    scena.add(lampada)
+    const lampada = new T.SpotLight(z === 0 || z === -6 ? 0xffe6c6 : 0xfff9ee, 10, 5.8, 1.29, 0.43, 1.85)
+    lampada.position.set(0, 3.01, z)
+    lampada.target.position.set(0, 0, z)
+    lampada.castShadow = true
+    lampada.shadow.mapSize.set(1024, 1024)
+    lampada.shadow.camera.near = 0.25
+    lampada.shadow.normalBias = 0.003
+    lampada.shadow.bias = -0.00015
+    scena.add(lampada, lampada.target)
+    const rimbalzo = new T.PointLight(0xffedcd, 0.59, 2.1)
+    rimbalzo.position.set(0, 2.5, z)
+    scena.add(rimbalzo)
     pezzo(opaco, '#706c68', 0, 3.12, z, 0.68, 0.11, 1.86)
     pezzo(luce, '#fff6de', 0, 3.054, z, 0.62, 0.03, 1.8)
     for (let k = -8; k <= 8; k++) pezzo(opaco, '#ece8de', 0, 3.033, z + k * 0.1, 0.62, 0.016, 0.009)
@@ -210,6 +233,19 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
   targa('L. 5.000', 0.12, 1.25, -6.84, 0.32, 0.07)
   for (let i = 0; i < 9; i++)
     pezzo(plastica, i === 8 ? rosso : nero, -0.08 + i * 0.05, 1.216, -6.78, 0.036, 0.024, 0.08)
+  for (const lato of [-1, 1]) {
+    const riflesso = new T.PointLight(lato === 1 ? 0x438fff : 0xff522d, 1.6, 3)
+    riflesso.position.set(lato * 1.04, 2.55, 1.4)
+    scena.add(riflesso)
+    for (let b = 0; b < 6; b++) {
+      const z = 2.9 - b * 1.7
+      pezzo(luce, '#ffe7ba', lato * 1.287, 2.016, z, 0.026, 0.014, 1.65)
+      for (let j = 0; j < 6; j++) {
+        const y = 0.23 + j * 0.306
+        pezzo(plastica, '#786355', lato * 1.259, y + 0.028, z, 0.008, 0.009, 1.68)
+      }
+    }
+  }
   const neon = new T.PointLight(0xff2856, 3, 3)
   neon.position.set(0, 2.42, -7.95)
   scena.add(neon)
@@ -225,6 +261,8 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
         mesh.name = String(locandine.indexOf(g))
         copertine.push(mesh)
       }
+      mesh.castShadow = m === legno || m === plastica || m === opaco
+      mesh.receiveShadow = !m.transparent && !(m instanceof T.MeshBasicMaterial)
       scena.add(mesh)
     }
   return copertine

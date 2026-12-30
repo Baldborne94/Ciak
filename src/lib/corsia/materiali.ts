@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-function tela(w: number, h: number, dipingi: (c: CanvasRenderingContext2D) => void) {
+export function tela(w: number, h: number, dipingi: (c: CanvasRenderingContext2D) => void) {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
