@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import Ambilight from './Ambilight'
 
@@ -41,4 +41,18 @@ describe('Ambilight', () => {
     )
     expect(screen.queryByTestId('ambilight')).toBeNull()
   })
+})
+
+it('sospende il disegno in 4K e lo riprende a 1080p sullo stesso elemento', () => {
+  const ref = createRef<HTMLVideoElement>()
+  render(<Ambilight videoRef={ref} spento={false} limita4k><video ref={ref} /></Ambilight>)
+  const video = ref.current!
+  let larghezza = 3840
+  Object.defineProperty(video, 'videoWidth', { get: () => larghezza })
+  fireEvent.loadedMetadata(video)
+  expect(screen.queryByTestId('ambilight')).toBeNull()
+  larghezza = 1920
+  fireEvent.resize(video)
+  expect(screen.getByTestId('ambilight')).toBeInTheDocument()
+  expect(ref.current).toBe(video)
 })

@@ -1,3 +1,4 @@
+import { datiHls } from './prestazioniVideo'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { logFailure } from './logFailure'
 import { esitoErroreHls } from './erroriHls'
@@ -158,13 +159,16 @@ export function useSottotitoliCasa(fileId: string, info: InfoJellyfin | null) {
 // hls.js si carica solo qui, quando serve: pesa, e quasi tutti i film partono
 // diretti. La versione «light» (un terzo in meno): Jellyfin manda una lingua
 // per flusso e niente sottotitoli dentro, che è ciò che la light non fa.
-export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null, chiave: unknown, suErrore: (messaggio: string) => void) {
+export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null, ripresa: RefObject<number> | undefined, suErrore: (messaggio: string) => void) {
   const errore = useRef(suErrore)
   errore.current = suErrore
   useEffect(() => {
     const video = videoRef.current
     if (!url || !video) return
     let chiuso = false
+    // Chiedere prima il segmento iniziale e poi quello della ripresa
+    // costringerebbe il NAS ad avviare due volte la conversione.
+    const da = ripresa?.current ?? 0
     let distruggi: (() => void) | null = null
     void import('hls.js/light')
       .then(({ default: Hls }) => {
@@ -179,7 +183,7 @@ export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null
         // della rete o della CPU non ferma il film. Il tetto di hls.js in byte
         // (60 MB) a 20 Mbps erano 24 secondi; 150 MB è circa quanto Chrome
         // concede a un video. Dietro se ne tiene un minuto, per i salti indietro.
-        const hls = new Hls({ maxBufferLength: 120, maxMaxBufferLength: 300, maxBufferSize: 150 * 1000 * 1000, backBufferLength: 60 })
+        const hls = new Hls({ startPosition: da > 0 ? da : -1, maxBufferLength: 120, maxMaxBufferLength: 300, maxBufferSize: 150 * 1000 * 1000, backBufferLength: 60 })
         // Cosa fare a ogni errore lo decide esitoErroreHls (logica pura).
         let riprese = 0
         hls.on(Hls.Events.ERROR, (_e, dati) => {
@@ -201,8 +205,17 @@ export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null
             errore.current(esito.messaggio)
           }
         })
-        hls.on(Hls.Events.FRAG_LOADED, () => {
+        hls.on(Hls.Events.FRAG_LOADED, (_e, { frag, payload }) => {
           riprese = 0
+          // Il peso del segmento diviso per la sua durata misura il flusso,
+          // non la velocità di download. Escludiamo le intestazioni iniziali.
+          if (frag.type === 'main' && frag.duration > 0 && frag.sn !== 'initSegment') {
+            const livello = hls.levels[frag.level]
+            datiHls.set(video, {
+              codec: livello?.videoCodec?.split('.')[0],
+              bitrate: (payload.byteLength * 8) / frag.duration,
+            })
+          }
         })
         hls.loadSource(url)
         hls.attachMedia(video)
@@ -214,7 +227,8 @@ export function useHls(videoRef: RefObject<HTMLVideoElement>, url: string | null
       })
     return () => {
       chiuso = true
+      datiHls.delete(video)
       distruggi?.()
     }
-  }, [videoRef, url, chiave])
+  }, [videoRef, url, ripresa])
 }

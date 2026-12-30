@@ -74,6 +74,9 @@ describe('QualitaCasa', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/qualità ridotta/)
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole('button', { name: 'Torna alla qualità piena' }))
     expect(onCambia).toHaveBeenCalledWith(false)
+    const riattiva = screen.getByRole('button', { name: 'Riattiva qualità automatica' })
+    await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(riattiva)
+    expect(riattiva).not.toBeInTheDocument()
   })
 
   it('per i file del disco non fa niente', () => {

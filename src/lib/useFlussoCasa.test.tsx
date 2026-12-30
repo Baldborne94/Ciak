@@ -101,3 +101,22 @@ describe('useFlussoCasa', () => {
     expect(result.current.arrivo).toBeNull()
   })
 })
+
+it('riduce un 4K copiabile a Full HD senza perdere audio e preferenza del dispositivo', () => {
+  localStorage.setItem(CHIAVE_CONVERSIONE_4K, 'true')
+  const dati = { ...dovi, video: { ...dovi.video!, gamma: 'HDR10' } }
+  const { result, primaDiCambiare, parametro } = monta(dati)
+  const sessione = parametro('PlaySessionId')
+  expect(parametro('allowVideoStreamCopy')).toBe('true')
+  act(() => result.current.passaFullHd())
+  expect(parametro('PlaySessionId')).not.toBe(sessione)
+  expect(parametro('MaxWidth')).toBe('1920')
+  expect(parametro('MaxHeight')).toBe('1080')
+  expect(parametro('AudioStreamIndex')).toBe('1')
+  expect(parametro('allowVideoStreamCopy')).toBe('false')
+  expect(result.current.arrivo?.motivo).toContain('fotogrammi')
+  expect(primaDiCambiare).toHaveBeenCalledOnce()
+  act(() => result.current.qualitaPiena())
+  expect(parametro('allowVideoStreamCopy')).toBe('true')
+  expect(localStorage.getItem(CHIAVE_CONVERSIONE_4K)).toBe('true')
+})

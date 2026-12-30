@@ -209,7 +209,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
   // conversione (vedi suErrore e segnala).
   // Un errore già spiegato non lo copre, dopo, il «PC acceso?» del guardiano dell'avvio.
   const erroreFlusso = (m: string) => (vigilanzaAvvio.current.fine(), setErrore(m))
-  const flusso = useFlussoCasa({ videoRef, fileId, casa, info: infoCasa, sceltaAudio: audio.scelta, pgs: cc.pgs, onErrore: erroreFlusso, primaDiCambiare: ricordaPosizione })
+  const flusso = useFlussoCasa({ videoRef, ripresa: daRiprendere, fileId, casa, info: infoCasa, sceltaAudio: audio.scelta, pgs: cc.pgs, onErrore: erroreFlusso, primaDiCambiare: ricordaPosizione })
   const hlsCasa = flusso.hls
   const direttoCasaRef = flusso.direttoRef
   const srcVideo = casa ? flusso.src : (disco.src ?? undefined)
@@ -352,7 +352,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
         {nomeFile && nomeFile !== titolo && <p className="mt-1 truncate text-xs text-zinc-500">{nomeFile}</p>}
       </div>
 
-      <Ambilight videoRef={videoRef} spento={cinema}>
+      <Ambilight videoRef={videoRef} spento={cinema} limita4k={casa}>
       <div
         ref={riquadroVideo}
         className={
@@ -557,7 +557,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
           onErrore={setErrore}
         />
       )}
-      <QualitaCasa videoRef={videoRef} attivo={casa} ridotta={flusso.ridotta} onCambia={(r) => (r ? flusso.riduciQualita() : flusso.qualitaPiena())} />
+      <QualitaCasa videoRef={videoRef} prova={prova} info={infoCasa} flusso={flusso} attivo={casa} ridotta={flusso.ridotta} onCambia={(r) => (r ? flusso.riduciQualita() : flusso.qualitaPiena())} />
       {suCasa && (
         <CopiaDaCasa
           fileId={fileId}
