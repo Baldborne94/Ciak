@@ -186,6 +186,12 @@ export function avvia(
   const perso = (e: Event) => {
     e.preventDefault()
     stop()
+    // Interrompi anche il passaggio automatico al lettore e i suoni della VHS.
+    attivo = false
+    fermo = true
+    cancelAnimationFrame(frame)
+    primoPiano?.fine()
+    primoPiano = undefined
     errore()
   }
   canvas.addEventListener('webglcontextlost', perso)

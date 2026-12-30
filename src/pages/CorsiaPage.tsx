@@ -15,13 +15,15 @@ export default function CorsiaPage({
 }: {
   inMano?: (aperta: boolean) => void
   film?: FilmCorsia[]
-  avviaFilm?: (f: FilmCorsia, posa: number[]) => void
+  avviaFilm?: (f: FilmCorsia, posa: number[], prova: boolean) => void
   posa?: number[]
   extra?: React.ReactNode
 } = {}) {
   const [suono, abilita] = useState(true)
+  const [prova, diagnostica] = useState(false)
+  const [play, proietta] = useState(false)
   function guarda(i: number) {
-    if (film?.[i]) avviaFilm?.(film[i], motore.current?.posizione() ?? [])
+    if (film?.[i]) avviaFilm?.(film[i], motore.current?.posizione() ?? [], prova)
   }
   const nomi = film?.map((f) => f.titolo) ?? titoli
   const tela = useRef<HTMLCanvasElement>(null)
@@ -37,10 +39,16 @@ export default function CorsiaPage({
         tela.current!,
         () => setStato('pronta'),
         (i) => {
+          diagnostica(false)
           inMano?.(true)
           scegli(i)
         },
-        () => setStato('errore'),
+        () => {
+          scegli(null)
+          proietta(false)
+          inMano?.(false)
+          setStato('errore')
+        },
         film,
         posizione.current,
       )
@@ -54,7 +62,6 @@ export default function CorsiaPage({
       motore.current = null
     }
   }, [tentativo, film, inMano])
-  const [play, proietta] = useState(false)
   return createPortal(
     <div className="fixed inset-0 z-[100] select-none bg-black text-white">
       <canvas
@@ -205,9 +212,15 @@ export default function CorsiaPage({
                 <input type="checkbox" checked={suono} onChange={(e) => abilita(e.target.checked)} /> Suoni
               </label>
             )}
+            {film && !play && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={prova} onChange={(e) => diagnostica(e.target.checked)} />
+                Prova dall’inizio senza salvare i progressi
+              </label>
+            )}
             {film && (
               <button className="btn-ghost" onClick={() => guarda(scelta)}>
-                Guarda subito
+                {prova ? 'Prova subito' : 'Guarda subito'}
               </button>
             )}
             <form method="dialog">

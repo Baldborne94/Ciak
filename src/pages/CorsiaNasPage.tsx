@@ -57,8 +57,10 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
   const indice = Math.max(0, Math.min(pagina, pagine - 1))
   const gruppo = useMemo(() => film.slice(indice * capienza, (indice + 1) * capienza), [film, indice])
   const collegato = elenco.casaCollegata || elenco.cartella !== null
-  function avvia(f: FilmCorsia, posa: number[]) {
-    navigate('/streaming/' + f.id, { state: { ...statoPerLettore(f, undefined), corsia: { pagina: indice, posa } } })
+  function avvia(f: FilmCorsia, posa: number[], prova: boolean) {
+    navigate('/streaming/' + f.id + (prova ? '?prova=1' : ''), {
+      state: { ...statoPerLettore(f, undefined), corsia: { pagina: indice, posa } },
+    })
   }
   if (!collegato || demo)
     return (

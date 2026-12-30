@@ -45,7 +45,9 @@ function oggi(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-export function useArchivioStreaming(fileId: string, attivo: boolean) {
+const ignora = () => undefined
+
+export function useArchivioStreaming(fileId: string, attivo: boolean, prova = false) {
   const { user } = useAuth()
   const [voce, setVoce] = useState<VoceStreaming | null>(null)
   const [tutte, setTutte] = useState<VoceStreaming[]>([])
@@ -147,7 +149,7 @@ export function useArchivioStreaming(fileId: string, attivo: boolean) {
 
   // Salva uscendo dalla pagina o chiudendo la scheda.
   useEffect(() => {
-    if (!attivo) return
+    if (!attivo || prova) return
     const suUscita = () => {
       if (stato.current.posizione > 0) salvaPosizione()
     }
@@ -156,7 +158,7 @@ export function useArchivioStreaming(fileId: string, attivo: boolean) {
       window.removeEventListener('pagehide', suUscita)
       suUscita()
     }
-  }, [attivo, salvaPosizione])
+  }, [attivo, prova, salvaPosizione])
 
   const mettiInCorso = useCallback(async () => {
     if (!user || !voce?.tmdb_id || voce.media_type !== 'movie' || !voce.titolo) return
@@ -286,11 +288,13 @@ export function useArchivioStreaming(fileId: string, attivo: boolean) {
     // Solo fra i file che ci sono ancora, come i pulsanti «Guarda»: un
     // episodio ricodificato ha un id nuovo, e il vecchio portava a un 404 con
     // il lettore fermo su 0:00.
-    prossimo: voce ? prossimoEpisodio(voce, presenti) : null,
-    precedente: voce ? episodioPrecedente(voce, presenti) : null,
-    suTempo,
-    suPausa: salvaPosizione,
-    applicaRipresa,
+    prossimo: !prova && voce ? prossimoEpisodio(voce, presenti) : null,
+    precedente: !prova && voce ? episodioPrecedente(voce, presenti) : null,
+    // In prova leggiamo i metadati, ma non avviamo il conteggio, il diario
+    // o la ripresa. Anche pausa e uscita devono lasciare intatta la copia locale.
+    suTempo: prova ? ignora : suTempo,
+    suPausa: prova ? ignora : salvaPosizione,
+    applicaRipresa: prova ? ignora : applicaRipresa,
     vota,
     cambiaAbbinamento,
   }

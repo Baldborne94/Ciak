@@ -940,3 +940,48 @@ test('Corsia 1997 apre la copia mentre Jellyfin e archivio sono in attesa, senza
   await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
   await expect(page.getByRole('button', { name: 'Avanti' })).toBeVisible()
 })
+
+test('diagnostica VHS parte da zero e non scrive progressi o diario anche dopo ricarica e uscita', async ({ page }) => {
+  test.setTimeout(90000)
+  const voce = { ...riconosciuto(FILM, 110416, 'Song of the Sea'), posizione: 420, durata: 5400, secondi_visti: 420 }
+  const db = await mockSupabase(page, { user_streaming: [voce] })
+  await mockJellyfin(page)
+  await collega(page)
+  await expect(page.getByText('Titolo 110416')).toBeVisible()
+  const chiave = 'ciak:posizione:jf-' + FILM
+  const originale = JSON.stringify({ posizione: 420, quando: Date.now() })
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [chiave, originale])
+  await page.getByRole('link', { name: /Corsia 1997/ }).first().click()
+  const lista = page.getByRole('combobox', { name: 'Scegli un film' })
+  await lista.selectOption('0', { timeout: 25000 })
+  const prova = page.getByRole('checkbox', { name: /senza salvare i progressi/ })
+  await expect(prova).not.toBeChecked()
+  await prova.check()
+  const prima = db.writes.length
+  await page.getByRole('button', { name: 'Prova subito' }).click()
+  const avviso = page.getByText(/Diagnostica · Progressi e diario disattivati/)
+  await expect(avviso).toBeVisible()
+  await page.reload()
+  await expect(avviso).toBeVisible()
+  const video = page.locator('video')
+  await expect(video).toHaveAttribute('src', /stream\?static=true/)
+  expect(await video.evaluate((v: HTMLVideoElement) => {
+    let tempo = 0
+    Object.defineProperties(v, {
+      duration: { value: 5400 }, paused: { value: false },
+      currentTime: { get: () => tempo, set: (t: number) => { tempo = t } },
+    })
+    v.dispatchEvent(new Event('loadedmetadata'))
+    const iniziale = tempo
+    for (tempo = 0; tempo <= 5400; tempo++) v.dispatchEvent(new Event('timeupdate'))
+    v.dispatchEvent(new Event('pause'))
+    v.dispatchEvent(new Event('ended'))
+    window.dispatchEvent(new Event('pagehide'))
+    return iniziale
+  })).toBe(0)
+  await page.getByRole('link', { name: /Torna alla corsia/ }).click()
+  await lista.selectOption('0', { timeout: 25000 })
+  await expect(prova).not.toBeChecked()
+  expect(await page.evaluate(k => localStorage.getItem(k), chiave)).toBe(originale)
+  expect(db.writes.slice(prima).filter(w => ['user_streaming', 'user_diary', 'user_titles'].includes(w.table))).toEqual([])
+})
