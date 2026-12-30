@@ -752,8 +752,8 @@ export function convertitoIn4k(info: InfoJellyfin, in4k: boolean): boolean {
 // converte nel primo, copia se il file è in uno qualunque) o convertirlo,
 // al più in Full HD; con `in4k` (la scelta del dispositivo: la legge chi
 // chiama, qui non si tocca localStorage) alla misura del file, al più 4K.
-export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false, incorpora = false): Record<string, string> {
-  const copia = !incorpora && copiabile(info.video, dec)
+export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false, forzaConversione = false): Record<string, string> {
+  const copia = !forzaConversione && copiabile(info.video, dec)
   const codec = ['h264', ...(dec.hevc ? ['hevc'] : []), ...(dec.av1 ? ['av1'] : [])]
   const p: Record<string, string> = {
     VideoCodec: copia ? codec.join(',') : 'h264',
@@ -772,20 +772,20 @@ export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false
   return p
 }
 
-export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264, in4k = false, pgs: number | null = null): string {
+export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264, in4k = false, pgs: number | null = null, fullHd = false): string {
   const id = idJellyfin(fileId)
   if (!config || !id) return ''
   const p = new URLSearchParams({
     MediaSourceId: info.sorgente,
     ...chiaveJellyfin(config.token),
     PlaySessionId: sessione,
-    ...parametriVideo(info, dec, in4k, pgs !== null),
+    ...parametriVideo(info, dec, in4k && !fullHd, pgs !== null || fullHd),
     AudioCodec: 'aac',
     TranscodingMaxAudioChannels: '2',
     SegmentContainer: 'mp4',
     MinSegments: '1',
     BreakOnNonKeyFrames: 'true',
-    allowVideoStreamCopy: String(pgs === null),
+    allowVideoStreamCopy: String(pgs === null && !fullHd),
     ...(pgs === null ? {} : { SubtitleStreamIndex: String(pgs), SubtitleMethod: 'Encode' }),
     allowAudioStreamCopy: 'true',
   })

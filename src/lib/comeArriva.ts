@@ -45,6 +45,7 @@ export interface StatoFlusso {
   // Il browser diceva di leggere il formato e poi non c'è riuscito.
   soloH264: boolean
   pgs?: boolean
+  fullHd?: boolean
   // «Converti in 4K» accesa su questo dispositivo (vedi conversione4k.ts).
   in4k: boolean
 }
@@ -120,6 +121,11 @@ const SCRITTA: Record<Misura, string> = {
 // `dec` è la decodifica del browser (`decodificaBrowser`), non quella ridotta
 // dopo un ripiego: il ripiego lo dice `stato.soloH264`.
 export function comeArriva(info: Pick<InfoJellyfin, 'video'>, dec: Decodifica, stato: StatoFlusso): Arrivo {
+  if (stato.fullHd) return {
+    etichetta: 'convertito a 1080p',
+    motivo: 'Il dispositivo scartava troppi fotogrammi in 4K. Jellyfin converte il video in Full HD.',
+    convertito: true,
+  }
   const video = info.video
   const misura = misuraDi(video?.larghezza, video?.altezza)
   // Le regole di parametriVideo: fuori dalla qualità ridotta (che ricomprime
