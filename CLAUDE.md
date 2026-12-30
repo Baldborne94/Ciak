@@ -558,7 +558,15 @@ Due guardie automatiche, oltre ai test veri e propri:
   server di casa, che il peso non lo dice, conta la durata) e **spazio da liberare** (`fareSpazio.ts`: ciò che si è
   finito da più di 3/6/12/24 mesi, mai i preferiti, i voti da 4 in su, i «da
   rivedere», ciò che è a metà; una serie solo finita, e intera; dal più
-  pesante, cancellabile uno per uno con la conferma). In cima un riepilogo
+  pesante, cancellabile uno per uno con la conferma) e le **righe di file
+  spariti** (`righeOrfane.ts`, `useRigheOrfane`, `RigheDimenticabili`): le
+  righe di `user_streaming` di file spostati, rinominati, cancellati o del
+  Drive di una volta, che la videoteca scaricava a ogni apertura (a dicembre
+  12.207 righe per 6.750 file). Si giudica solo una fonte letta per intero in
+  quest'ultima lettura (`useElencoVideoteca().lettura`: il server di casa che
+  ha risposto, la cartella senza categorie saltate), e restano sempre i
+  visti, i punti di ripresa, i titoli scelti a mano e i video salvati in
+  Ciak; si dimenticano tutte insieme, con la conferma (`dimenticaRighe`). In cima un riepilogo
   (`RiepilogoSalute`) con un riquadro per controllo, che scorre alla sezione
   (l'àncora sola no: `ScrollManager` riporta in cima); il colore dice il peso
   (`Tono`: rotto in rosso, spazio in azzurro). Le regole sono pure in
@@ -909,6 +917,12 @@ login, tabelle, pannello, backup notturno, migrazione una tantum). GitHub
 costruisce l'immagine a ogni merge (`.github/workflows/immagine.yml`) e il NAS
 la scarica da solo.
 
+- PostgREST non comprime: il server comprime lui le risposte di `/rest/v1` e
+  `/auth/v1` a chi le accetta (`daComprimere` in `server/ciak.ts`). La
+  videoteca erano 6 MB a ogni apertura. Per lo stesso motivo `user_streaming`
+  si legge con le sue colonne (`COLONNE_VOCE`, mai `*`), e i pulsanti
+  «Guarda» di Sala, schede e liste (`useVideoteca`) leggono solo le righe con
+  un titolo o a metà (`elencaStreamingConTitolo`).
 - Una funzione nuova in `api/` va aggiunta anche a `server/funzioni.ts`, o sul
   NAS risponde 404: `server/funzioni.test.ts` lo controlla.
 - I valori pubblici che il browser legge (Supabase, VAPID, tetto AI) passano da
