@@ -15,7 +15,7 @@
 // teschio col basco), perché ciak.svg e le PNG non hanno l'impronta nel nome e,
 // servite cache-first, sarebbero rimaste il ciak vecchio per sempre; v6 per
 // le risposte di /api rimaste lì (vedi sotto).
-const CACHE = 'ciak-v6'
+const CACHE = 'ciak-v7'
 // I film salvati in Ciak per vederli offline. Una cache a parte, che
 // sopravvive ai deploy come quella delle immagini: ributtarla vorrebbe dire
 // perdere gigabyte a ogni aggiornamento dell'app. La legge la pagina.

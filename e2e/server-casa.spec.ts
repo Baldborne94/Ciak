@@ -282,11 +282,13 @@ conVideoteca('collegato il server di casa, la videoteca mostra i suoi film, MKV 
 // cinque milioni di caratteri, quanto tutto il suo spazio. La copia dei titoli
 // non si salvava più, e riaprendo l'elenco diceva «non riconosciuto» a quasi
 // tutto finché il NAS non rispondeva. Ora stanno in IndexedDB.
+const riconosciuto = (id: string, tmdb: number, titolo: string) => ({
+  id: `s-${id}`, user_id: E2E_USER.id, drive_file_id: `jf-${id}`, nome_file: null, tmdb_id: tmdb, media_type: 'movie', titolo,
+  poster_path: null, stagione: null, episodio: null, abbinato_a_mano: false, posizione: 0, durata: null, secondi_visti: 0, visto_il: null,
+})
+
 test('riaprendo la videoteca i titoli riconosciuti ci sono subito, anche se database e server di casa tardano', async ({ page }) => {
-  const riconosciuto = (id: string, tmdb: number, titolo: string) => ({
-    id: `s-${id}`, user_id: E2E_USER.id, drive_file_id: `jf-${id}`, nome_file: null, tmdb_id: tmdb, media_type: 'movie', titolo,
-    poster_path: null, stagione: null, episodio: null, abbinato_a_mano: false, posizione: 0, durata: null, secondi_visti: 0, visto_il: null,
-  })
+
   // Il titolo dal catalogo («Titolo 110416» nel finto TMDB) lo dà solo la riga
   // in archivio: senza, la riga si chiama come la cartella.
   await mockSupabase(page, { user_streaming: [riconosciuto(FILM, 110416, 'Song of the Sea'), riconosciuto(MKV, 26963, 'The Secret of Kells')] })
@@ -908,4 +910,33 @@ test('Corsia 1997 apre il file Jellyfin dopo il videoregistratore e torna alla c
   await expect(page.locator('video')).toHaveAttribute('src',new RegExp('/Videos/'+FILM+'/stream'))
   await page.getByRole('link',{name:/Torna alla corsia/}).click()
   await expect(elenco).toBeVisible({timeout:20000})
+})
+
+test('Corsia 1997 apre la copia mentre Jellyfin e archivio sono in attesa, senza perdere la VHS al rientro dei dati', async ({ page }) => {
+  test.setTimeout(90000)
+  await mockSupabase(page, { user_streaming: [riconosciuto(FILM, 110416, 'Song of the Sea'), riconosciuto(MKV, 26963, 'The Secret of Kells')] })
+  await mockJellyfin(page)
+  await collega(page)
+  await expect(page.getByText('Titolo 110416')).toBeVisible()
+  let sblocca!: () => void
+  const attesa = new Promise<void>((resolve) => { sblocca = resolve })
+  for (const url of ['**/rest/v1/user_streaming**', `${SERVER}/Items**`]) {
+    await page.route(url, async (route) => {
+      await attesa
+      await route.fallback()
+    })
+  }
+  try {
+    await page.goto('/streaming/corsia')
+    await expect(page.getByText('Copia salvata', { exact: true })).toBeVisible()
+    const film = page.getByRole('combobox', { name: 'Scegli un film' })
+    await film.selectOption('0', { timeout: 25000 })
+    await expect(page.getByRole('dialog')).toBeVisible()
+  } finally {
+    sblocca()
+  }
+  await expect(page.getByText('Copia salvata', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+  await expect(page.getByRole('button', { name: 'Avanti' })).toBeVisible()
 })

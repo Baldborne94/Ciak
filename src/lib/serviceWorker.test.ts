@@ -130,6 +130,15 @@ describe('service worker: le funzioni del server (/api)', () => {
     await Promise.all(attese)
     expect(await caches.keys()).not.toContain('ciak-v5')
   })
+
+  it('elimina la cache con le vecchie texture PNG della corsia', async () => {
+    const { gestori, caches } = avviaWorker()
+    await (await caches.open('ciak-v6')).put('/corsia-vhs.png', new Response('png'))
+    const attese: Promise<unknown>[] = []
+    gestori.activate({ waitUntil: (p: Promise<unknown>) => attese.push(p) })
+    await Promise.all(attese)
+    expect(await caches.keys()).not.toContain('ciak-v6')
+  })
 })
 
 describe('service worker: la pagina per quando la rete non c’è', () => {
@@ -146,7 +155,7 @@ describe('service worker: la pagina per quando la rete non c’è', () => {
     gestori.fetch({ request: { method: 'GET', url: 'https://ciak.test/streaming', mode: 'navigate' }, respondWith: (p: Promise<Response>) => (risposta = p) })
     expect(await (await risposta!).text()).toBe('rete')
     await new Promise((r) => setTimeout(r, 20))
-    const salvata = await (await apri('ciak-v6')).match('/index.html')
+    const salvata = await (await apri('ciak-v7')).match('/index.html')
     expect(await salvata?.text()).toBe('rete')
   })
 })

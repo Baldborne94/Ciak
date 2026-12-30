@@ -38,7 +38,7 @@ let finiture: HTMLImageElement | undefined
 export async function caricaFiniture() {
   if (finiture) return
   const img = new Image()
-  img.src = '/corsia-materiali.png'
+  img.src = '/corsia-materiali.webp'
   try {
     await img.decode()
     finiture = img
