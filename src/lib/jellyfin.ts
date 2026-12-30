@@ -446,6 +446,7 @@ export interface InfoJellyfin {
   video: { codec: string; profondita: number | null; bitrate: number | null; larghezza?: number | null; altezza?: number | null; gamma?: string | null; fotogrammi?: number | null } | null
   audio: TracciaAudioJellyfin[]
   sottotitoli: SottotitoloJellyfin[]
+  pgs?: { indice: number; lingua: string | null; forzato: boolean }[]
   // Le miniature per la barra del tempo, se Jellyfin le ha preparate.
   anteprime?: Trickplay | null
   // I capitoli del file, quelli veri (vedi capitoli.ts).
@@ -505,8 +506,10 @@ export function infoDaSorgente(s: SorgenteGrezza): InfoJellyfin {
       ? { codec: (v.Codec ?? '').toLowerCase(), profondita: v.BitDepth ?? null, bitrate: v.BitRate ?? null, larghezza: v.Width ?? null, altezza: v.Height ?? null, gamma: v.VideoRangeType ?? null, fotogrammi: v.RealFrameRate ?? v.AverageFrameRate ?? null }
       : null,
     audio,
-    // Solo quelli di testo: quelli a immagini (PGS dei Blu-ray) il browser
-    // non li disegna, e Ciak nemmeno.
+    // Le immagini Blu-ray restano separate dalle tracce da scaricare in WebVTT.
+    pgs: flussi
+      .filter((f) => f.Type === 'Subtitle' && !f.IsTextSubtitleStream && /^(hdmv_pgs_subtitle|pgssub|pgs)$/i.test(f.Codec ?? ''))
+      .map((f) => ({ indice: f.Index, lingua: lingua(f.Language), forzato: !!f.IsForced })),
     sottotitoli: flussi
       .filter((f) => f.Type === 'Subtitle' && f.IsTextSubtitleStream)
       .map((f) => ({
@@ -749,8 +752,8 @@ export function convertitoIn4k(info: InfoJellyfin, in4k: boolean): boolean {
 // converte nel primo, copia se il file è in uno qualunque) o convertirlo,
 // al più in Full HD; con `in4k` (la scelta del dispositivo: la legge chi
 // chiama, qui non si tocca localStorage) alla misura del file, al più 4K.
-export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false): Record<string, string> {
-  const copia = copiabile(info.video, dec)
+export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false, incorpora = false): Record<string, string> {
+  const copia = !incorpora && copiabile(info.video, dec)
   const codec = ['h264', ...(dec.hevc ? ['hevc'] : []), ...(dec.av1 ? ['av1'] : [])]
   const p: Record<string, string> = {
     VideoCodec: copia ? codec.join(',') : 'h264',
@@ -769,20 +772,21 @@ export function parametriVideo(info: InfoJellyfin, dec: Decodifica, in4k = false
   return p
 }
 
-export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264, in4k = false): string {
+export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), dec: Decodifica = SOLO_H264, in4k = false, pgs: number | null = null): string {
   const id = idJellyfin(fileId)
   if (!config || !id) return ''
   const p = new URLSearchParams({
     MediaSourceId: info.sorgente,
     ...chiaveJellyfin(config.token),
     PlaySessionId: sessione,
-    ...parametriVideo(info, dec, in4k),
+    ...parametriVideo(info, dec, in4k, pgs !== null),
     AudioCodec: 'aac',
     TranscodingMaxAudioChannels: '2',
     SegmentContainer: 'mp4',
     MinSegments: '1',
     BreakOnNonKeyFrames: 'true',
-    allowVideoStreamCopy: 'true',
+    allowVideoStreamCopy: String(pgs === null),
+    ...(pgs === null ? {} : { SubtitleStreamIndex: String(pgs), SubtitleMethod: 'Encode' }),
     allowAudioStreamCopy: 'true',
   })
   if (audio !== null) p.set('AudioStreamIndex', String(audio))
@@ -794,8 +798,8 @@ export function flussoHls(fileId: string, info: InfoJellyfin, audio: number | nu
 // anche quando è già H.264 (copiarlo vorrebbe dire lo stesso peso di prima).
 export const BITRATE_RIDOTTO = 3_000_000
 
-export function flussoHlsRidotto(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin()): string {
-  const pieno = flussoHls(fileId, info, audio, sessione, config)
+export function flussoHlsRidotto(fileId: string, info: InfoJellyfin, audio: number | null, sessione: string, config = leggiJellyfin(), pgs: number | null = null): string {
+  const pieno = flussoHls(fileId, info, audio, sessione, config, SOLO_H264, false, pgs)
   if (!pieno) return ''
   const url = new URL(pieno)
   url.searchParams.set('VideoBitrate', String(Math.min(bitrateConversione(info), BITRATE_RIDOTTO)))

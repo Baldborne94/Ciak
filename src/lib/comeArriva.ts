@@ -44,6 +44,7 @@ export interface StatoFlusso {
   ridotta: boolean
   // Il browser diceva di leggere il formato e poi non c'è riuscito.
   soloH264: boolean
+  pgs?: boolean
   // «Converti in 4K» accesa su questo dispositivo (vedi conversione4k.ts).
   in4k: boolean
 }
@@ -123,7 +124,7 @@ export function comeArriva(info: Pick<InfoJellyfin, 'video'>, dec: Decodifica, s
   const misura = misuraDi(video?.larghezza, video?.altezza)
   // Le regole di parametriVideo: fuori dalla qualità ridotta (che ricomprime
   // sempre), ciò che il browser decodifica Jellyfin lo copia.
-  const copiato = !stato.ridotta && copiabile(video, stato.soloH264 ? SOLO_H264 : dec)
+  const copiato = !stato.pgs && !stato.ridotta && copiabile(video, stato.soloH264 ? SOLO_H264 : dec)
   if (stato.diretto || copiato) {
     const qualita = [misura, eHdr(video?.gamma) ? 'HDR' : null].filter(Boolean).join(' ')
     return {
@@ -144,6 +145,7 @@ export function comeArriva(info: Pick<InfoJellyfin, 'video'>, dec: Decodifica, s
       convertito: true,
     }
   }
+  if (stato.pgs) return { etichetta, motivo: 'Jellyfin incorpora i sottotitoli PGS nel video durante la conversione.', convertito: true }
   // Il file ha più del Full HD e lo si perde convertendo: si dice come tenerlo.
   const scende = !stato.in4k && !!misura && piuBassa(misura, tetto) !== misura
   const consiglio = scende

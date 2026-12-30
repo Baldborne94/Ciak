@@ -18,6 +18,7 @@ export function useFlussoCasa(p: {
   casa: boolean
   info: InfoJellyfin | null
   sceltaAudio: number
+  pgs?: number | null
   onErrore: (messaggio: string) => void
   // Prima di cambiare qualità: il lettore ricorda dove si era, per riprendere da lì.
   primaDiCambiare?: () => void
@@ -34,11 +35,12 @@ export function useFlussoCasa(p: {
   const [in4k] = useState(leggiConversione4k)
   const idSessione = useMemo(() => Math.random().toString(36).slice(2), [])
   const audio = casa && info ? info.audio[sceltaAudio] : undefined
-  const diretto = !!info && !hlsForzato && !ridotta && riproducibileDirettamente(info) && (!audio || audio === tracciaPredefinita(info))
+  const pgs = p.pgs ?? null
+  const diretto = pgs === null && !!info && !hlsForzato && !ridotta && riproducibileDirettamente(info) && (!audio || audio === tracciaPredefinita(info))
   // Una sessione per lingua e per qualità: Jellyfin ne converte una sola per sessione.
-  const sessione = `ciak-${idSessione}-${audio?.indice ?? 'p'}${ridotta ? '-r' : ''}${soloH264 ? '-h' : ''}`
-  const hls = !casa || !info || diretto ? null : ridotta ? flussoHlsRidotto(fileId, info, audio?.indice ?? null, sessione) : flussoHls(fileId, info, audio?.indice ?? null, sessione, undefined, dec, in4k)
-  const copiaRischiosa = !!hls && !ridotta && !soloH264 && info?.video?.codec !== 'h264' && copiabile(info?.video ?? null, dec)
+  const sessione = `ciak-${idSessione}-${audio?.indice ?? 'p'}${ridotta ? '-r' : ''}${soloH264 ? '-h' : ''}${pgs === null ? '' : '-pgs' + pgs}`
+  const hls = !casa || !info || diretto ? null : ridotta ? flussoHlsRidotto(fileId, info, audio?.indice ?? null, sessione, undefined, pgs) : flussoHls(fileId, info, audio?.indice ?? null, sessione, undefined, dec, in4k, pgs)
+  const copiaRischiosa = pgs === null && !!hls && !ridotta && !soloH264 && info?.video?.codec !== 'h264' && copiabile(info?.video ?? null, dec)
   // Letto dagli avvisi, che possono essere stati creati a un disegno di prima.
   const direttoRef = useRef(diretto)
   direttoRef.current = diretto
@@ -60,7 +62,7 @@ export function useFlussoCasa(p: {
     src: casa && diretto ? flussoDiretto(fileId) : undefined,
     forzaConversione: () => setHlsForzato(true),
     ridotta,
-    arrivo: casa && info ? comeArriva(info, decodificaBrowser(), { diretto, ridotta, soloH264, in4k }) : null,
+    arrivo: casa && info ? comeArriva(info, decodificaBrowser(), { diretto, ridotta, soloH264, in4k, pgs: pgs !== null }) : null,
     riduciQualita: () => {
       primaDiCambiare?.()
       setRidotta(true)
