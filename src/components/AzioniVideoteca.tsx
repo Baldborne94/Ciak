@@ -49,6 +49,7 @@ export default function AzioniVideoteca({
       {collegato && (
         <>
           {cartellaDaRiaprire && <ScegliCartella riapri etichetta={`📂 Riapri la cartella «${cartella}»`} className="btn-primary" onFatto={onCartellaPronta} onErrore={onErrore} />}
+          <Link to="/streaming/ideale" className="btn-ghost">Videoteca ideale</Link>
           <button onClick={onAggiorna} disabled={aggiornando} className="btn-ghost">
             🔄 Aggiorna
           </button>
