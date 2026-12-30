@@ -40,7 +40,7 @@ export function avvia(
   const finiture = caricaFiniture()
   let raccolta: ReturnType<typeof atlante> | undefined
   const foto = new T.TextureLoader().load(
-    '/corsia-vhs.png',
+    '/corsia-vhs.webp',
     async () => {
       await finiture
       if (!attivo) return

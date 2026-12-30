@@ -9,9 +9,11 @@ import type { FilmCorsia } from '../lib/corsia/catalogo'
 export default function CorsiaPage({
   film,
   avviaFilm,
+  inMano,
   posa,
   extra,
 }: {
+  inMano?: (aperta: boolean) => void
   film?: FilmCorsia[]
   avviaFilm?: (f: FilmCorsia, posa: number[]) => void
   posa?: number[]
@@ -26,26 +28,32 @@ export default function CorsiaPage({
   const motore = useRef<ReturnType<typeof avvia> | null>(null)
   const [stato, setStato] = useState('caricamento')
   const [scelta, scegli] = useState<number | null>(null)
+  const posizione = useRef(posa)
   const [tentativo, riprova] = useState(0)
   useEffect(() => {
     try {
+      setStato('caricamento')
       motore.current = avvia(
         tela.current!,
         () => setStato('pronta'),
-        scegli,
+        (i) => {
+          inMano?.(true)
+          scegli(i)
+        },
         () => setStato('errore'),
         film,
-        posa,
+        posizione.current,
       )
     } catch (e) {
       logFailure('Avvio della corsia WebGL')(e)
       setStato('errore')
     }
     return () => {
+      posizione.current = motore.current?.posizione() ?? posizione.current
       motore.current?.chiudi()
       motore.current = null
     }
-  }, [tentativo, film, posa])
+  }, [tentativo, film, inMano])
   const [play, proietta] = useState(false)
   return createPortal(
     <div className="fixed inset-0 z-[100] select-none bg-black text-white">
@@ -157,6 +165,7 @@ export default function CorsiaPage({
           aria-label={nomi[scelta]}
           className="m-auto h-full max-h-none w-full max-w-none bg-transparent p-0 text-white backdrop:bg-transparent"
           onClose={() => {
+            inMano?.(false)
             scegli(null)
             proietta(false)
             motore.current?.riprendi()
