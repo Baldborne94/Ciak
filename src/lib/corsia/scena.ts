@@ -29,7 +29,7 @@ export const titoli = [
 ]
 export const righe = [0, 26.5, 53, 78.2, 100]
 
-export function allestisci(scena: T.Scene, foto: T.Texture) {
+export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T.Texture; totale: number }) {
   scena.background = new T.Color(0x181329)
   scena.fog = new T.FogExp2(0x23152d, 0.043)
   const venatura = superficie('legno')
@@ -62,6 +62,21 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
       )
     return g
   })
+  const vhs = stampa.clone()
+  const faccia = piano.clone()
+  const posti: number[] = []
+  if (reali) {
+    vhs.map = reali.texture
+    // L'indice della casella è per istanza, senza un materiale per ogni film.
+    vhs.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        'attribute vec2 casella;\n' +
+        shader.vertexShader.replace(
+          '#include <uv_vertex>',
+          '#include <uv_vertex>\nvMapUv=(casella+vec2(.02)+uv*.96)/vec2(30.,' + Math.ceil(reali.totale / 30) + '.);',
+        )
+    }
+  }
   const tmp = new T.Object3D()
   function pezzo(
     m: T.Material,
@@ -139,6 +154,7 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
     lampada.shadow.mapSize.set(1024, 1024)
     lampada.shadow.camera.near = 0.25
     lampada.shadow.normalBias = 0.003
+    lampada.shadow.radius = 2
     lampada.shadow.bias = -0.00015
     scena.add(lampada, lampada.target)
     const rimbalzo = new T.PointLight(0xffedcd, 0.59, 2.1)
@@ -169,9 +185,11 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
       pezzo(legno, bianco, lato * 1.5, 1.08, z - 0.84, 0.41, 2.15, 0.036)
       pezzo(legno, bianco, lato * 1.5, 2.12, z, 0.42, 0.18, 1.7)
       targa(
-        (lato < 0
-          ? ['AZIONE', 'AVVENTURA', 'THRILLER', 'HORROR', 'WESTERN', 'SPORT']
-          : ['COMMEDIA', 'NOVITÀ', 'FANTASCIENZA', 'DRAMMATICO', 'FAMIGLIA', 'CULT'])[b],
+        reali
+          ? 'CIAK   /   ' + String(b * 2 + (lato === 1 ? 2 : 1)).padStart(2, '0')
+          : (lato < 0
+              ? ['AZIONE', 'AVVENTURA', 'THRILLER', 'HORROR', 'WESTERN', 'SPORT']
+              : ['COMMEDIA', 'NOVITÀ', 'FANTASCIENZA', 'DRAMMATICO', 'FAMIGLIA', 'CULT'])[b],
         lato * 1.284,
         2.12,
         z,
@@ -187,10 +205,27 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
         for (let i = 0; i < 10; i++) {
           const q = z + (i - 4.5) * 0.164
           const n = (b * 37 + j * 11 + i * 7 + (lato + 1) * 5) % 24
+          // Prima le due file ad altezza d'occhio, partendo dal centro dell'ingresso.
+          const posto =
+            b * 120 + [5, 4, 3, 2, 0, 1][j] * 20 + [9, 7, 5, 3, 1, 0, 2, 4, 6, 8][i] * 2 + (lato === 1 ? 1 : 0)
+          if (reali && posto >= reali.totale) continue
           const a = 1.36 + (n % 5) * 0.006
           const h = y + 0.147
           pezzo(plastica, n % 9 === 0 ? '#384f87' : nero, lato * a, h, q, 0.158, 0.252, 0.044, ang, cubo, -0.135)
-          pezzo(stampa, bianco, lato * (a - 0.023), h + 0.003, q, 0.15, 0.235, 1, ang, locandine[n], -0.135)
+          if (reali) posti.push(posto)
+          pezzo(
+            reali ? vhs : stampa,
+            bianco,
+            lato * (a - 0.023),
+            h + 0.003,
+            q,
+            0.15,
+            0.235,
+            1,
+            ang,
+            reali ? faccia : locandine[n],
+            -0.135,
+          )
           if (i % 3 === 0) pezzo(etichetta, bianco, lato * 1.247, y - 0.004, q, 0.091, 0.019, 1, ang, piano)
           if (n % 7 === 0)
             pezzo(plastica, '#e8241b', lato * (a - 0.039), h - 0.09, q + 0.041, 0.055, 0.018, 0.002, ang, cubo, -0.135)
@@ -257,6 +292,17 @@ export function allestisci(scena: T.Scene, foto: T.Texture) {
         mesh.setMatrixAt(i, matrice)
         mesh.setColorAt(i, colore)
       })
+      if (m === vhs && reali) {
+        g.setAttribute(
+          'casella',
+          new T.InstancedBufferAttribute(
+            new Float32Array(posti.flatMap((n) => [n % 30, Math.ceil(reali.totale / 30) - 1 - Math.floor(n / 30)])),
+            2,
+          ),
+        )
+        mesh.userData.posti = posti
+        copertine.push(mesh)
+      }
       if (m === stampa) {
         mesh.name = String(locandine.indexOf(g))
         copertine.push(mesh)

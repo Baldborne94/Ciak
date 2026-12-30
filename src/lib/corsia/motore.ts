@@ -1,13 +1,23 @@
+import type { FilmCorsia } from './catalogo'
+import { atlante } from './atlante'
+import { caricaFiniture } from './materiali'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { visione, libera } from './visione'
 import * as T from 'three'
 import { allestisci } from './scena'
 
-export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i: number) => void, errore: () => void) {
+export function avvia(
+  canvas: HTMLCanvasElement,
+  pronto: () => void,
+  scegli: (i: number) => void,
+  errore: () => void,
+  film?: FilmCorsia[],
+  posa?: number[],
+) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scena = new T.Scene()
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
   const pmrem = new T.PMREMGenerator(renderer)
   const stanza = new RoomEnvironment()
@@ -27,13 +37,24 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
     sguardo = 0,
     fermo = false
   let copertine: T.InstancedMesh[] = []
+  const finiture = caricaFiniture()
+  let raccolta: ReturnType<typeof atlante> | undefined
   const foto = new T.TextureLoader().load(
     '/corsia-vhs.png',
-    () => {
+    async () => {
+      await finiture
       if (!attivo) return
       foto.colorSpace = T.SRGBColorSpace
       foto.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-      copertine = allestisci(scena, foto)
+      if (film)
+        raccolta = atlante(film, renderer.capabilities.maxTextureSize, () => {
+          if (attivo && !fermo) disegna()
+        })
+      copertine = allestisci(
+        scena,
+        foto,
+        raccolta && film ? { texture: raccolta.texture, totale: film.length } : undefined,
+      )
       renderer.shadowMap.needsUpdate = true
       disegna()
       pronto()
@@ -72,6 +93,11 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
   osserva.observe(canvas)
   ridimensiona()
   inizio()
+  if (posa?.length === 4 && posa.every(Number.isFinite)) {
+    camera.position.set(posa[0], 1.51, posa[1])
+    angolo = posa[2]
+    sguardo = posa[3]
+  }
   const asse = (a: string, b: string) => Number(tasti.has(a)) - Number(tasti.has(b))
   function passo(ora: number) {
     frame = 0
@@ -108,6 +134,7 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
     tasti.clear()
   }
   function giu(e: KeyboardEvent) {
+    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.altKey || e.metaKey || fermo) return
     const k = e.key.toLowerCase()
     premi(k)
@@ -146,13 +173,15 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
       camera,
     )
     const colpo = raggi.intersectObjects(copertine, false)[0]
-    if (colpo) {
-      fermo = true
-      stop()
-      renderer.shadowMap.autoUpdate = true
-      primoPiano = visione(renderer, ambiente.texture, foto, Number(colpo.object.name))
-      scegli(Number(colpo.object.name))
-    }
+    if (colpo) prendi(colpo.object.userData.posti?.[colpo.instanceId ?? 0] ?? Number(colpo.object.name))
+  }
+  function prendi(n: number) {
+    if (fermo || !copertine.length) return
+    fermo = true
+    stop()
+    renderer.shadowMap.autoUpdate = true
+    primoPiano = visione(renderer, ambiente.texture, raccolta?.texture ?? foto, n, film?.[n])
+    scegli(n)
   }
   const perso = (e: Event) => {
     e.preventDefault()
@@ -169,7 +198,9 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
     lascia: (t: string) => tasti.delete(t),
     inizio,
     gira: (v: number) => primoPiano?.gira(v),
-    play: () => primoPiano?.play(),
+    prendi,
+    posizione: () => [camera.position.x, camera.position.z, angolo, sguardo],
+    play: (fine?: () => void, suono = true) => primoPiano?.play(fine, suono),
     riprendi: () => {
       primoPiano?.fine()
       primoPiano = undefined
@@ -188,6 +219,7 @@ export function avvia(canvas: HTMLCanvasElement, pronto: () => void, scegli: (i:
       canvas.removeEventListener('webglcontextlost', perso)
       canvas.onpointerdown = canvas.onpointerup = canvas.onpointermove = canvas.onpointercancel = null
       primoPiano?.fine()
+      raccolta?.chiudi()
       libera(scena)
       ambiente.dispose()
       foto.dispose()

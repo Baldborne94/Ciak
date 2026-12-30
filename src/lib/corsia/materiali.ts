@@ -1,3 +1,4 @@
+import { logFailure } from '../logFailure'
 import * as T from 'three'
 
 export function tela(w: number, h: number, dipingi: (c: CanvasRenderingContext2D) => void) {
@@ -33,10 +34,27 @@ export function insegna(testo: string, fondo: string, colore: string, neon = fal
   })
 }
 
+let finiture: HTMLImageElement | undefined
+export async function caricaFiniture() {
+  if (finiture) return
+  const img = new Image()
+  img.src = '/corsia-materiali.png'
+  try {
+    await img.decode()
+    finiture = img
+  } catch (e) {
+    logFailure('Materiali corsia, uso le superfici procedurali')(e)
+  }
+}
 export function superficie(tipo: 'moquette' | 'legno' | 'soffitto') {
   let seme = 1997
   const rnd = () => (seme = (seme * 16807) % 2147483647) / 2147483647
   const m = tela(512, 512, (c) => {
+    if (finiture && tipo !== 'soffitto') {
+      const h = finiture.height / 2
+      c.drawImage(finiture, 0, (tipo === 'legno' ? 0 : h) + 3, finiture.width, h - 6, 0, 0, 512, 512)
+      return
+    }
     c.fillStyle = { moquette: '#282348', legno: '#a06841', soffitto: '#b3afa1' }[tipo]
     c.fillRect(0, 0, 512, 512)
     if (tipo === 'legno') {
@@ -76,7 +94,7 @@ export function superficie(tipo: 'moquette' | 'legno' | 'soffitto') {
     }
     c.putImageData(img, 0, 0)
   })
-  m.wrapS = m.wrapT = T.RepeatWrapping
+  m.wrapS = m.wrapT = T.MirroredRepeatWrapping
   if (tipo === 'moquette') m.repeat.set(5, 9)
   if (tipo === 'soffitto') m.repeat.set(9, 18)
   return m

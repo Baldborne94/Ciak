@@ -22,3 +22,15 @@ it('raggruppa le VHS per copertina e tiene manifesti e televisore fuori dalla se
     expect(titoli[Number(colpo.object.name)]).toBeTruthy()
   }
 })
+
+it.each([1, 31, 720])('associa le %i VHS reali alle celle corrette anche con una fila incompleta', (totale) => {
+  const [vhs] = allestisci(new T.Scene(), new T.Texture(), { texture: new T.Texture(), totale })
+  const posti: number[] = vhs.userData.posti
+  expect(vhs.count).toBe(totale)
+  expect([...posti].sort((a, b) => a - b)).toEqual(Array.from({ length: totale }, (_, i) => i))
+  const uv = vhs.geometry.getAttribute('casella')
+  posti.forEach((n, i) => {
+    expect(uv.getX(i)).toBe(n % 30)
+    expect(uv.getY(i)).toBe(Math.ceil(totale / 30) - 1 - Math.floor(n / 30))
+  })
+})

@@ -1,3 +1,5 @@
+import { meccanica } from './meccanica'
+import type { FilmCorsia } from './catalogo'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { tela, superficie } from './materiali'
@@ -31,7 +33,16 @@ export function libera(scena: T.Scene) {
   }
 }
 
-export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.Texture, n: number) {
+export function visione(
+  renderer: T.WebGLRenderer,
+  ambiente: T.Texture,
+  foto: T.Texture,
+  n: number,
+  reale?: FilmCorsia,
+) {
+  const titolo = reale?.titolo ?? titoli[n]
+  let fine: (() => void) | undefined
+  let silenzio: (() => void) | undefined
   const set = new T.Scene()
   set.environment = ambiente
   set.environmentIntensity = 0.55
@@ -90,38 +101,82 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
     return oggetto(gr, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z)
   }
   const copertina = foto.clone()
-  const r = Math.floor(n / 6)
-  copertina.offset.set(((n % 6) + 0.016) / 6, 1 - righe[r + 1] / 100 + 0.003)
-  copertina.repeat.set(0.968 / 6, (righe[r + 1] - righe[r]) / 100 - 0.006)
+  const r = Math.floor(n / (reale ? 30 : 6))
+  const colonne = reale ? 30 : 6
+  const altezze = reale
+    ? Array.from(
+        { length: foto.image.height / Math.floor((foto.image.width / 30) * 1.48) + 1 },
+        (_, i) => (i * 100 * Math.floor((foto.image.width / 30) * 1.48)) / foto.image.height,
+      )
+    : righe
+  copertina.offset.set(((n % colonne) + 0.016) / colonne, 1 - altezze[r + 1] / 100 + 0.003)
+  copertina.repeat.set(0.968 / colonne, (altezze[r + 1] - altezze[r]) / 100 - 0.006)
   copertina.needsUpdate = true
-  box(custodia, nero, 0, 0, 0, 1.39, 2.25, 0.31, 0.05)
-  for (const z of [-0.156, 0.156]) box(custodia, grigio, 0, 0, z, 1.4, 2.26, 0.037, 0.018)
+  const graffi = tela(512, 832, (c) => {
+    c.fillStyle = '#444'
+    c.fillRect(0, 0, 512, 832)
+    for (let i = 0; i < 200; i++) {
+      const x = (i * 787) % 512,
+        y = (i * 269) % 832
+      c.strokeStyle = i % 4 ? '#888' : '#bbb'
+      c.lineWidth = 0.55
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(x + Math.sin(i) * 17, y + Math.cos(i) * 48)
+      c.stroke()
+    }
+  })
+  graffi.colorSpace = T.NoColorSpace
+  const anta = new T.Group()
+  anta.position.set(-0.67, 0, 0.15)
+  custodia.add(anta)
+  for (const x of [-0.67, 0.67]) box(custodia, nero, x, 0, -0.013, 0.044, 2.24, 0.31)
+  for (const y of [-1.1, 1.1]) box(custodia, nero, 0, y, 0, 1.39, 0.05, 0.31)
+  for (const y of [-0.87, 0.87])
+    oggetto(custodia, new T.CylinderGeometry(0.036, 0.036, 0.32, 16), grigio, -0.69, y, 0.151)
+  box(custodia, grigio, 0, 0, -0.156, 1.4, 2.26, 0.037)
   box(
-    custodia,
-    new T.MeshPhysicalMaterial({ map: copertina, roughness: 0.46, clearcoat: 1, clearcoatRoughness: 0.16 }),
+    anta,
+    new T.MeshPhysicalMaterial({ color: '#adb6cb', transparent: true, opacity: 0.36, roughness: 0.17 }),
+    0.67,
     0,
+    0.006,
+    1.4,
+    2.26,
+    0.037,
+  )
+  box(
+    anta,
+    new T.MeshPhysicalMaterial({
+      map: copertina,
+      roughness: 0.47,
+      clearcoat: 1,
+      clearcoatRoughness: 0.2,
+      clearcoatRoughnessMap: graffi,
+    }),
+    0.67,
     0,
-    0.175,
+    0.025,
     1.34,
     2.19,
     0.018,
     0.009,
   )
   box(custodia, nero, -0.67, 0, 0, 0.085, 2.2, 0.35, 0.038)
-  const dorso = scritta(custodia, titoli[n].toUpperCase(), -0.715, 0, 0, 1.79, 0.255, '#172547', '#fff0ad')
+  const dorso = scritta(custodia, titolo.toUpperCase(), -0.715, 0, 0, 1.79, 0.255, '#172547', '#fff0ad')
   dorso.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'YXZ')
   const retro = tela(512, 832, (c) => {
     c.fillStyle = '#13243b'
     c.fillRect(0, 0, 512, 832)
     c.fillStyle = '#ffd064'
     c.font = 'italic bold 60px Arial'
-    c.fillText(titoli[n].toUpperCase(), 24, 81, 462)
+    c.fillText(titolo.toUpperCase(), 24, 81, 462)
     c.drawImage(
       foto.image,
-      ((n % 6) * foto.image.width) / 6,
-      (righe[r] * foto.image.height) / 100,
-      foto.image.width / 6,
-      ((righe[r + 1] - righe[r]) * foto.image.height) / 100,
+      ((n % colonne) * foto.image.width) / colonne,
+      (altezze[r] * foto.image.height) / 100,
+      foto.image.width / colonne,
+      ((altezze[r + 1] - altezze[r]) * foto.image.height) / 100,
       27,
       118,
       202,
@@ -185,8 +240,23 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
   // La cassetta entra con lo sportellino verso le testine e le bobine in alto.
   box(nastro, nero, 0, 0, 0, 1.88, 0.245, 1.04, 0.032)
   box(nastro, grigio, 0, 0, -0.47, 1.89, 0.23, 0.14)
+  const bobine: T.Group[] = []
   for (const lato of [-1, 1]) {
     const x = lato * 0.52
+    const bobina = new T.Group()
+    bobina.position.set(x, 0, 0.03)
+    bobine.push(bobina)
+    nastro.add(bobina)
+    box(
+      nastro,
+      new T.MeshPhysicalMaterial({ color: '#ccddea', transparent: true, opacity: 0.22, clearcoat: 1, roughness: 0.12 }),
+      x,
+      0.182,
+      0.03,
+      0.59,
+      0.009,
+      0.575,
+    )
     box(nastro, grigio, x, 0.124, 0.03, 0.61, 0.015, 0.59)
     for (const [rad, y, m] of [
       [0.28, 0.14, nero],
@@ -197,11 +267,11 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
       oggetto(nastro, new T.CylinderGeometry(rad, rad, 0.012, 48), m, x, y, 0.03)
     for (let i = 0; i < 6; i++)
       box(
-        nastro,
+        bobina,
         nero,
-        x + 0.154 * Math.cos((i * Math.PI) / 3),
+        0.154 * Math.cos((i * Math.PI) / 3),
         0.158,
-        0.03 + 0.154 * Math.sin((i * Math.PI) / 3),
+        0.154 * Math.sin((i * Math.PI) / 3),
         0.039,
         0.014,
         0.039,
@@ -209,7 +279,7 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
     for (let i = 0; i < 10; i++) box(nastro, grigio, lato * 0.91, 0.12, i * 0.068 - 0.31, 0.05, 0.009, 0.009)
   }
   scritta(nastro, 'VHS', 0, 0.128, 0, 0.39, 0.12).rotation.x = -Math.PI / 2
-  scritta(nastro, titoli[n].toUpperCase(), 0, 0, 0.525, 1.38, 0.174, '#e6dbc4', '#161821')
+  scritta(nastro, titolo.toUpperCase(), 0, 0, 0.525, 1.38, 0.174, '#e6dbc4', '#161821')
   box(vcr, new T.MeshStandardMaterial({ map: superficie('legno') }), 0, -0.57, 0.1, 9, 0.14, 6)
   box(vcr, grigio, 0, 0, -1.34, 4.2, 0.83, 2.6, 0.04)
   box(vcr, nero, 0, 0.267, 0.02, 4.2, 0.27, 0.12)
@@ -231,6 +301,7 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
   key.position.set(-2.6, 4.4, 3.5)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
+  key.shadow.radius = 2
   key.shadow.normalBias = 0.006
   const contro = new T.PointLight(0x4984ff, 16, 8)
   contro.position.set(2, 2, -1)
@@ -262,7 +333,21 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
   }
   const parete = resina('#120b1d')
   box(sala, parete, 0, 0, -0.25, 18, 10, 0.3)
-  const proiettore = new T.MeshBasicMaterial({ map: schermo.texture })
+  const proiettore = new T.MeshBasicMaterial({
+    map: reale
+      ? tela(1024, 512, (c) => {
+          c.fillStyle = '#080916'
+          c.fillRect(0, 0, 1024, 512)
+          c.textAlign = 'center'
+          c.font = '32px sans-serif'
+          c.fillStyle = '#ffcb74'
+          c.fillText('CIAK   /   IN PROIEZIONE', 512, 192)
+          c.fillStyle = 'white'
+          c.font = 'bold 64px sans-serif'
+          c.fillText(titolo, 512, 300, 920)
+        })
+      : schermo.texture,
+  })
   box(sala, proiettore, 0, 0.35, 0, 6, 3, 0.04)
   for (const lato of [-1, 1]) {
     for (let i = 0; i < 12; i++) {
@@ -280,6 +365,68 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
     l.position.set(lato * 3.4, 1.7, 1.5)
     sala.add(l)
   }
+  const sipario = sala.children.filter((o) => o instanceof T.Mesh && o.geometry instanceof T.CylinderGeometry)
+  const polvere = new T.BufferGeometry()
+  const granelli = []
+  for (let i = 0; i < 500; i++)
+    granelli.push(Math.sin(i * 37) * 2.8, Math.cos(i * 13) * 1.3 + 0.6, 0.3 + (i % 45) * 0.08)
+  polvere.setAttribute('position', new T.Float32BufferAttribute(granelli, 3))
+  const pulviscolo = new T.Points(
+    polvere,
+    new T.PointsMaterial({ color: 0xffe6c2, size: 0.009, transparent: true, opacity: 0.3, depthWrite: false }),
+  )
+  sala.add(pulviscolo)
+  const fascio = oggetto(
+    sala,
+    new T.ConeGeometry(2.9, 6.6, 48, 1, true),
+    new T.MeshBasicMaterial({
+      color: 0x9ec5ff,
+      transparent: true,
+      opacity: 0.048,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+    }),
+    0,
+    0.93,
+    3.4,
+  )
+  fascio.rotation.x = 1.36
+  const tracking = oggetto(
+    sala,
+    new T.PlaneGeometry(6, 0.22),
+    new T.MeshBasicMaterial({
+      map: tela(512, 48, (c) => {
+        for (let y = 0; y < 48; y++)
+          for (let x = 0; x < 512; x += 3) {
+            c.fillStyle = 'rgba(230,242,255,' + Math.random() * 0.75 + ')'
+            c.fillRect(x, y, 3, 1)
+          }
+      }),
+      transparent: true,
+      depthWrite: false,
+    }),
+    0,
+    0,
+    0.03,
+  )
+  const velo = box(
+    sala,
+    new T.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.1,
+      map: tela(512, 256, (c) => {
+        c.fillStyle = 'black'
+        for (let i = 0; i < 256; i += 2) c.fillRect(0, i, 512, 1)
+      }),
+    }),
+    0,
+    0.35,
+    0.024,
+    6,
+    3,
+    0.002,
+  )
   const velluto = resina('#74122a', 0.95)
   for (let i = 0; i < 3; i++)
     for (let j = -6; j <= 6; j++)
@@ -288,7 +435,17 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
     frame = 0,
     rotazione = -0.34
   function disegna() {
-    const t = via === null ? -1 : (performance.now() - via) / 1000
+    const tempo = via === null ? -1 : (performance.now() - via) / 1000
+    const t = tempo - 1.24
+    const apri = T.MathUtils.smoothstep(tempo, 0.04, 1.15)
+    anta.rotation.y = -apri * 2.85
+    for (const bobina of bobine) bobina.rotation.y = 12 * T.MathUtils.smoothstep(t, 1.25, 3.7)
+    if (fine && t > 6.48 && !document.hidden) {
+      const vai = fine
+      fine = undefined
+      vai()
+      return
+    }
     const f = sequenza(t)
     const rapporto = renderer.domElement.clientWidth / renderer.domElement.clientHeight
     camera.aspect = rapporto
@@ -296,14 +453,21 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
     custodia.visible = t < 0.88
     banco.visible = t < 0.88
     vcr.visible = t >= 0.88 && !f.sala
-    nastro.visible = t >= 0 && !f.sala
+    nastro.visible = !f.sala
     sala.visible = f.sala
     if (!f.sala) {
-      custodia.rotation.set(0, rotazione * (1 - f.estrazione), 0)
-      custodia.position.set(-3.6 * f.estrazione, 0, 0)
+      custodia.rotation.set(0, rotazione * (1 - apri), 0)
+      custodia.position.set(0.56 * apri - 3.6 * f.estrazione, 0, 0)
       const decollo = T.MathUtils.smoothstep(t, 0, 0.88)
-      nastro.position.set(0, 0.4 * (1 - f.avvicina), -0.36 + 2.18 * decollo - 0.57 * f.avvicina - 1.84 * f.inserisci)
-      nastro.rotation.set((Math.PI / 2 - 0.75 * decollo) * (1 - f.avvicina), 0, ((1 - decollo) * Math.PI) / 2, 'ZXY')
+      nastro.position.set(
+        0.56 * apri * (1 - decollo),
+        0.4 * decollo * (1 - f.avvicina),
+        -0.025 + 1.845 * decollo - 0.57 * f.avvicina - 1.84 * f.inserisci,
+      )
+      nastro.quaternion
+        .copy(custodia.quaternion)
+        .multiply(new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, Math.PI / 2, 'ZXY')))
+        .slerp(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.82 * (1 - f.avvicina)), decollo)
       const apertura = T.MathUtils.smoothstep(t, 1.66, 1.98) - T.MathUtils.smoothstep(t, 3.43, 3.61)
       sportello.scale.y = 1 - 0.99 * apertura
       sportello.position.y = 0.158 * apertura
@@ -325,15 +489,25 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
       contro.intensity = 0
       set.environmentIntensity = 0.12
       const a = t - 4.25
+      const e = T.MathUtils.smoothstep(a, 0.1, 1.6)
+      sipario.forEach((piega, i) => {
+        piega.position.x = (i < 12 ? -1 : 1) * (0.13 + (i % 12) * 0.268 + 3.12 * e)
+      })
+      pulviscolo.rotation.z = a * 0.028
+      tracking.position.y = 1.7 - ((a * 3.6) % 2.8)
+      tracking.visible = a < 1.6
+      velo.visible = a < 2.2
       const x = 2.4 * Math.cos(a * 0.26)
       pianeta.position.set(x, 0.22, -9 + 2 * Math.sin(a * 0.34))
       anelli.position.copy(pianeta.position)
       anelli.rotation.z = 0.26 + 0.23 * Math.sin(a * 0.28)
       cielo.rotation.z = a * 0.012
       cielo.position.z = 3 * Math.sin(a * 0.35)
-      renderer.setRenderTarget(schermo)
-      renderer.render(film, obiettivo)
-      renderer.setRenderTarget(null)
+      if (!reale) {
+        renderer.setRenderTarget(schermo)
+        renderer.render(film, obiettivo)
+        renderer.setRenderTarget(null)
+      }
       proiettore.color.setScalar(f.proiezione)
       camera.position.set(0, 0.22, 6.1 + Math.max(0, 1 / rapporto - 0.64) * 7.4)
       camera.lookAt(0, 0, 0)
@@ -353,13 +527,17 @@ export function visione(renderer: T.WebGLRenderer, ambiente: T.Texture, foto: T.
       rotazione = v
       aggiorna()
     },
-    play: () => {
+    play: (vai?: () => void, suono = true) => {
+      if (via !== null) return
+      fine = vai
+      if (suono) silenzio = meccanica()
       via = performance.now()
       aggiorna()
     },
     fine: () => {
       cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange', aggiorna)
+      silenzio?.()
       renderer.domElement.style.opacity = ''
       libera(set)
       libera(film)
