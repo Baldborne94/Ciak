@@ -3052,3 +3052,40 @@ test('la valigia senza una videoteca collegata dice da dove cominciare', async (
   await page.goto('/streaming/valigia')
   await expect(page.getByText('Nessuna videoteca collegata')).toBeVisible()
 })
+
+test('Videoteca ideale aggiorna i mancanti quando arriva un film', async ({ page }) => {
+  await mockCartella(page, { vuota: true })
+  const file = nome(VIDEO['video-song-0001'])
+  await cercaTmdb(page, [SONG])
+  await page.clock.install()
+  await mockSupabase(page, {
+    user_titles: [
+      { id: 'a', user_id: E2E_USER.id, media_type: 'movie', tmdb_id: 110416, title: 'La canzone del mare', personal_rating: 4, is_favorite: false },
+      { id: 'b', user_id: E2E_USER.id, media_type: 'movie', tmdb_id: 42, title: 'Un preferito', personal_rating: null, is_favorite: true },
+    ],
+    user_streaming: [{ user_id: E2E_USER.id, drive_file_id: 'loc-vecchia-copia', nome_file: 'Vecchio.mp4',
+      titolo: 'La canzone del mare', media_type: 'movie', tmdb_id: 110416, abbinato_a_mano: true }],
+  })
+  await page.goto('/streaming/ideale')
+  await page.getByRole('link', { name: 'Collega Jellyfin o una cartella' }).click()
+  await collega(page)
+  await page.getByRole('link', { name: 'Videoteca ideale', exact: true }).first().click()
+  await expect(page.getByText('0 film presenti su 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Da verificare · 1' })).toBeVisible()
+  await page.getByLabel('Filtra per voto').selectOption('Preferiti')
+  await expect(page.getByRole('link', { name: /Un preferito/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /La canzone del mare/ })).toHaveCount(0)
+  await page.getByLabel('Filtra per voto').selectOption('Tutti')
+  await page.evaluate(async ({ file, size }) => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Ciak')
+    const film = await dir.getDirectoryHandle('FILM')
+    const w = await (await film.getFileHandle(file, { create: true })).createWritable()
+    await w.truncate(size)
+    await w.close()
+  }, { file, size: peso('video-song-0001') })
+  await page.clock.fastForward(301_000)
+  await expect(page.getByText('1 film presente su 2')).toBeVisible()
+  await expect(page.getByRole('link', { name: /La canzone del mare/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Presenti · 1' }).click()
+  await expect(page.getByRole('link', { name: /La canzone del mare/ })).toHaveAttribute('href', '/title/movie/110416')
+})

@@ -21,6 +21,7 @@ const primary = [
 // tendina «Videoteca» confondevano la videoteca con i suoi attrezzi.
 const videoteca = { to: '/streaming', label: '🎬 Videoteca' }
 const strumenti: VoceMenu[] = [
+  { to: '/streaming/ideale', label: '⭐ Videoteca ideale' },
   { to: '/streaming/salute', label: '🩺 Salute' },
   { to: '/streaming/valigia', label: '🧳 Valigia' },
   { to: '/streaming/dialoghi', label: '💬 Cerca nei dialoghi' },
