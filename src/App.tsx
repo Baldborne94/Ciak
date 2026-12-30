@@ -20,6 +20,7 @@ const DiaryPage = lazy(() => import('./pages/DiaryPage'))
 const StreamingPage = lazy(() => import('./pages/StreamingPage'))
 const StreamingPlayerPage = lazy(() => import('./pages/StreamingPlayerPage'))
 const NegozioPage = lazy(() => import('./pages/NegozioPage'))
+const CorsiaPage = lazy(() => import('./pages/CorsiaPage'))
 const IdealePage = lazy(() => import('./pages/IdealePage'))
 const SalutePage = lazy(() => import('./pages/SalutePage'))
 const DialoghiPage = lazy(() => import('./pages/DialoghiPage'))
@@ -146,6 +147,7 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route path="streaming/corsia" element={<RequireAuth><CorsiaPage /></RequireAuth>} />
         <Route path="streaming/ideale" element={<RequireAuth><IdealePage /></RequireAuth>} />
         {/* La salute della videoteca: cosa non va nei file (vedi SalutePage). */}
         <Route

@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test'
+import { mockSupabase, mockTmdb, signIn } from './support/mocks'
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page)
+  await mockSupabase(page)
+  await mockTmdb(page)
+})
+
+test('la corsia dimostrativa mantiene accessibile la Cineteca classica', async ({ page }) => {
+  await page.goto('/streaming/corsia')
+  await expect(page.getByRole('heading', { name: /CIAK VIDEO/ })).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Avanti' }).or(page.getByRole('button', { name: 'Riprova' })),
+  ).toBeVisible({ timeout: 15000 })
+  if (await page.getByRole('button', { name: 'Avanti' }).isVisible()) {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const canvas = page.locator('canvas').first()
+    await canvas.click({ position: { x: 120, y: 345 } })
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByRole('button', { name: 'Avanti' })).toBeInViewport()
+    await expect(page.getByRole('button', { name: 'Torna all’ingresso' })).toBeInViewport()
+  }
+  await page.getByRole('link', { name: /Cineteca classica/ }).click()
+  await expect(page).toHaveURL(/streaming\/cineteca$/)
+})
+
+test('senza WebGL si può riprovare o uscire', async ({ page }) => {
+  await page.addInitScript(() => {
+    const originale = HTMLCanvasElement.prototype.getContext
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value: function (tipo: string, ...args: unknown[]) {
+        return tipo === 'webgl2' ? null : Reflect.apply(originale, this, [tipo, ...args])
+      },
+    })
+  })
+  await page.goto('/streaming/corsia')
+  await expect(page.getByText(/Corsia non disponibile/)).toBeVisible()
+  await page.getByRole('button', { name: 'Riprova' }).click()
+  await expect(page.getByRole('link', { name: /Cineteca classica/ })).toBeVisible()
+})
