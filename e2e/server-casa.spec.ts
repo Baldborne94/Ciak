@@ -893,7 +893,7 @@ test('cerca nei dialoghi: i sottotitoli accanto ai file del server di casa si le
 })
 
 test('Corsia 1997 apre il file Jellyfin dopo il videoregistratore e torna alla corsia', async ({page})=>{
-  test.setTimeout(60000)
+  test.setTimeout(90000)
   await mockSupabase(page,{user_streaming:[{user_id:E2E_USER.id,drive_file_id:'jf-'+FILM,media_type:'movie',tmdb_id:110416,titolo:'Song of the Sea',abbinato_a_mano:true,poster_path:null}]})
   await mockJellyfin(page)
   await collega(page)
@@ -907,5 +907,5 @@ test('Corsia 1997 apre il file Jellyfin dopo il videoregistratore e torna alla c
   await expect(page).toHaveURL(new RegExp('/streaming/jf-'+FILM+'$'),{timeout:25000})
   await expect(page.locator('video')).toHaveAttribute('src',new RegExp('/Videos/'+FILM+'/stream'))
   await page.getByRole('link',{name:/Torna alla corsia/}).click()
-  await expect(elenco).toBeVisible()
+  await expect(elenco).toBeVisible({timeout:20000})
 })

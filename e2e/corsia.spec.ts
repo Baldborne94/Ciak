@@ -8,6 +8,8 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('la corsia dimostrativa mantiene accessibile la Cineteca classica', async ({ page }) => {
+  // In CI WebGL usa la CPU anche per ridisegnare la corsia in formato telefono.
+  test.setTimeout(90000)
   await page.goto('/streaming/corsia')
   await expect(page.getByRole('heading', { name: /CIAK VIDEO/ })).toBeVisible()
   await expect(
