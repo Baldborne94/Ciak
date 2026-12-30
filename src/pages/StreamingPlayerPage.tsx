@@ -49,7 +49,7 @@ import { useSottotitoliServer } from '../lib/useSottotitoliServer'
 import { useFlussoCasa } from '../lib/useFlussoCasa'
 import { formatoLeggibile } from '../lib/filmLocali'
 import { useFileDelDisco } from '../lib/useFileDelDisco'
-import { useSchermoInteroLettore } from '../lib/useSchermoInteroLettore'
+import { useSchermoInteroLettore, useUscitaDalLettore } from '../lib/useSchermoInteroLettore'
 import { useSigleLettore } from '../lib/useSigleLettore'
 import { useSceltaSottotitoli } from '../lib/useSceltaSottotitoli'
 import { useSceltaAudio } from '../lib/useSceltaAudio'
@@ -72,21 +72,13 @@ import AttesaSottotitoli from '../components/AttesaSottotitoli'
 // dell'episodio precedente.
 export default function StreamingPlayerPage() {
   const { fileId = '' } = useParams()
-  // Lo schermo intero vale per tutti gli episodi di fila, ma non per il resto
-  // dell'app: uscendo dal lettore si torna alla finestra. Il Layout rifà la
-  // pagina a ogni indirizzo, anche passando all'episodio dopo: si guarda dove
-  // si sta andando (l'indirizzo è già quello nuovo quando si smonta).
-  useEffect(
-    () => () => {
-      if (/^\/streaming\/[^/]+$/.test(window.location.pathname)) return
-      if (document.fullscreenElement) document.exitFullscreen().catch(logFailure('Uscita dallo schermo intero'))
-    },
-    [],
-  )
-  return <LettoreStreaming key={fileId} />
+  useUscitaDalLettore()
+  // Anche dopo un ricaricamento la prova resta separata dalla visione normale.
+  const prova = new URLSearchParams(useLocation().search).get('prova') === '1'
+  return <LettoreStreaming key={fileId + (prova ? ':prova' : '')} prova={prova} />
 }
 
-function LettoreStreaming() {
+function LettoreStreaming({ prova }: { prova: boolean }) {
   const { fileId = '' } = useParams()
   // `da`: il secondo da cui partire (una battuta trovata nei dialoghi).
   const stato = useLocation().state as (StatoLettore & { aperto?: number; da?: number }) | null
@@ -143,7 +135,7 @@ function LettoreStreaming() {
 
   // Il legame con l'archivio: quale titolo è, dove ci si era fermati, e a fine
   // visione «visto» nel diario (o l'episodio spuntato) e il voto.
-  const archivio = useArchivioStreaming(fileId, valido)
+  const archivio = useArchivioStreaming(fileId, valido, prova)
   const { caricata: archivioCaricato, applicaRipresa } = archivio
 
   // I sottotitoli: dal server di casa quelli che conosce Jellyfin; dal disco
@@ -159,7 +151,7 @@ function LettoreStreaming() {
 
   // L'episodio accanto, o in una maratona il film accanto della saga: dal
   // lettore, dalla tastiera (N, P) e dalla schermata di blocco del telefono.
-  const { prossimo, precedente, filmDopo, vaiAlProssimo, vaiAlPrecedente } = useViciniNelLettore(fileId, archivio, stato?.coda)
+  const { prossimo, precedente, filmDopo, vaiAlProssimo, vaiAlPrecedente } = useViciniNelLettore(fileId, archivio, prova ? undefined : stato?.coda)
   const sigle = useSigleLettore(videoRef, archivio.voce, !!prossimo, vaiAlProssimo, casa ? infoCasa?.capitoli : undefined)
   const { serie, inCoda, cartelloProssimo, finito, codaAutomatica } = sigle
   useEffect(() => {
@@ -456,6 +448,11 @@ function LettoreStreaming() {
         {/* In alto a sinistra: come arriva il video (coi comandi), e sotto da dove si riprende. */}
         <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-2">
           <ComeArriva arrivo={flusso.arrivo} visibile={comandiVisibili} onAperto={setPercheAperto} />
+          {prova && (
+            <span role="status" className="rounded-md bg-black/80 px-3 py-1 text-sm text-projector">
+              Diagnostica · Progressi e diario disattivati
+            </span>
+          )}
           <AvvisoRipresa da={archivio.ripresoDa} onRicomincia={ricomincia} />
         </div>
         <BarraLettore
@@ -512,7 +509,7 @@ function LettoreStreaming() {
 
       {!touch && <AiutoTastiera sottotitoli={tracce.length > 0} serie={!!serie} />}
 
-      <PuntatePrecedenti voce={archivio.voce} />
+      {!prova && <PuntatePrecedenti voce={archivio.voce} />}
 
       {serie && sigle.durataSigla !== null && (
         <SigleSerie
@@ -533,7 +530,7 @@ function LettoreStreaming() {
         </p>
       )}
 
-      {archivio.caricata && (
+      {!prova && archivio.caricata && (
         <PannelloArchivio
           voce={archivio.voce}
           nome={filmDaCercare(nomeFile ?? titolo, sub.cartella, sub.serie)}

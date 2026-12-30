@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { logFailure } from './logFailure'
 
+export function useUscitaDalLettore() {
+  // Lo schermo intero vale per tutti gli episodi di fila, ma non per il resto
+  // dell'app: uscendo dal lettore si torna alla finestra. Il Layout rifà la
+  // pagina a ogni indirizzo, anche passando all'episodio dopo: si guarda dove
+  // si sta andando (l'indirizzo è già quello nuovo quando si smonta).
+  useEffect(
+    () => () => {
+      if (/^\/streaming\/[^/]+$/.test(window.location.pathname)) return
+      if (document.fullscreenElement) document.exitFullscreen().catch(logFailure('Uscita dallo schermo intero'))
+    },
+    [],
+  )
+}
+
 // Lo schermo intero del lettore. È quello della pagina, non del <video>:
 // passando all'episodio dopo il <video> si rifà da capo, e col suo schermo
 // intero si tornava ogni volta alla finestra. E sopra il video restano visibili

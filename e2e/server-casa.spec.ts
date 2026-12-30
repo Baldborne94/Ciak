@@ -918,6 +918,22 @@ test('Corsia 1997 apre la copia mentre Jellyfin e archivio sono in attesa, senza
   await mockJellyfin(page)
   await collega(page)
   await expect(page.getByText('Titolo 110416')).toBeVisible()
+  // Il titolo è visibile prima che le scritture di elenco e archivio siano concluse.
+  // Non cambiare pagina finché entrambe le copie non contengono il film.
+  await expect.poll(() => page.evaluate((id) => new Promise<boolean>((resolve, reject) => {
+    const apertura = indexedDB.open('ciak-copie')
+    apertura.onerror = () => reject(apertura.error)
+    apertura.onsuccess = () => {
+      const db = apertura.result
+      const copie = db.transaction('copie').objectStore('copie').getAll()
+      copie.onerror = () => reject(copie.error)
+      copie.onsuccess = () => {
+        const righe = copie.result.flatMap(c => c.dati)
+        resolve(righe.some(r => r.id === id) && righe.some(r => r.drive_file_id === id && r.tmdb_id))
+      }
+      db.close()
+    }
+  }), 'jf-' + FILM)).toBe(true)
   let sblocca!: () => void
   const attesa = new Promise<void>((resolve) => { sblocca = resolve })
   for (const url of ['**/rest/v1/user_streaming**', `${SERVER}/Items**`]) {
@@ -928,7 +944,7 @@ test('Corsia 1997 apre la copia mentre Jellyfin e archivio sono in attesa, senza
   }
   try {
     await page.goto('/streaming/corsia')
-    await expect(page.getByText('Copia salvata', { exact: true })).toBeVisible()
+    await expect(page.getByText('Copia salvata', { exact: true })).toBeVisible({ timeout: 25000 })
     const film = page.getByRole('combobox', { name: 'Scegli un film' })
     await film.selectOption('0', { timeout: 25000 })
     await expect(page.getByRole('dialog')).toBeVisible()
@@ -939,4 +955,49 @@ test('Corsia 1997 apre la copia mentre Jellyfin e archivio sono in attesa, senza
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
   await expect(page.getByRole('button', { name: 'Avanti' })).toBeVisible()
+})
+
+test('diagnostica VHS parte da zero e non scrive progressi o diario anche dopo ricarica e uscita', async ({ page }) => {
+  test.setTimeout(90000)
+  const voce = { ...riconosciuto(FILM, 110416, 'Song of the Sea'), posizione: 420, durata: 5400, secondi_visti: 420 }
+  const db = await mockSupabase(page, { user_streaming: [voce] })
+  await mockJellyfin(page)
+  await collega(page)
+  await expect(page.getByText('Titolo 110416')).toBeVisible()
+  const chiave = 'ciak:posizione:jf-' + FILM
+  const originale = JSON.stringify({ posizione: 420, quando: Date.now() })
+  await page.evaluate(([k, v]) => localStorage.setItem(k, v), [chiave, originale])
+  await page.getByRole('link', { name: /Corsia 1997/ }).first().click()
+  const lista = page.getByRole('combobox', { name: 'Scegli un film' })
+  await lista.selectOption('0', { timeout: 25000 })
+  const prova = page.getByRole('checkbox', { name: /senza salvare i progressi/ })
+  await expect(prova).not.toBeChecked()
+  await prova.check()
+  const prima = db.writes.length
+  await page.getByRole('button', { name: 'Prova subito' }).click()
+  const avviso = page.getByText(/Diagnostica · Progressi e diario disattivati/)
+  await expect(avviso).toBeVisible()
+  await page.reload()
+  await expect(avviso).toBeVisible()
+  const video = page.locator('video')
+  await expect(video).toHaveAttribute('src', /stream\?static=true/)
+  expect(await video.evaluate((v: HTMLVideoElement) => {
+    let tempo = 0
+    Object.defineProperties(v, {
+      duration: { value: 5400 }, paused: { value: false },
+      currentTime: { get: () => tempo, set: (t: number) => { tempo = t } },
+    })
+    v.dispatchEvent(new Event('loadedmetadata'))
+    const iniziale = tempo
+    for (tempo = 0; tempo <= 5400; tempo++) v.dispatchEvent(new Event('timeupdate'))
+    v.dispatchEvent(new Event('pause'))
+    v.dispatchEvent(new Event('ended'))
+    window.dispatchEvent(new Event('pagehide'))
+    return iniziale
+  })).toBe(0)
+  await page.getByRole('link', { name: /Torna alla corsia/ }).click()
+  await lista.selectOption('0', { timeout: 25000 })
+  await expect(prova).not.toBeChecked()
+  expect(await page.evaluate(k => localStorage.getItem(k), chiave)).toBe(originale)
+  expect(db.writes.slice(prima).filter(w => ['user_streaming', 'user_diary', 'user_titles'].includes(w.table))).toEqual([])
 })

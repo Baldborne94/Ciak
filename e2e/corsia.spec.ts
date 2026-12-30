@@ -11,7 +11,7 @@ test('la corsia dimostrativa mantiene accessibile la Cineteca classica', async (
   // In CI WebGL usa la CPU anche per ridisegnare la corsia in formato telefono.
   test.setTimeout(90000)
   await page.goto('/streaming/corsia')
-  await expect(page.getByRole('heading', { name: /CIAK VIDEO/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /CIAK VIDEO/ })).toBeVisible({ timeout: 25000 })
   await expect(
     page.getByRole('button', { name: 'Avanti' }).or(page.getByRole('button', { name: 'Riprova' })),
   ).toBeVisible({ timeout: 15000 })
@@ -47,4 +47,20 @@ test('senza WebGL si può riprovare o uscire', async ({ page }) => {
   await expect(page.getByText(/Corsia non disponibile/)).toBeVisible()
   await page.getByRole('button', { name: 'Riprova' }).click()
   await expect(page.getByRole('link', { name: /Cineteca classica/ })).toBeVisible()
+})
+
+test('la perdita WebGL durante la VHS interrompe la proiezione e rende subito disponibile Riprova', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/streaming/corsia')
+  await page.getByRole('button', { name: 'Avanti' }).waitFor({ timeout: 25000 })
+  const canvas = page.locator('canvas').first()
+  await canvas.click({ position: { x: 120, y: 345 } })
+  await page.getByRole('button', { name: 'Inserisci VHS' }).click()
+  await canvas.evaluate((el) => el.dispatchEvent(new Event('webglcontextlost', { cancelable: true })))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Riprova' }).click()
+  await page.getByRole('button', { name: 'Avanti' }).waitFor({ timeout: 25000 })
+  await canvas.click({ position: { x: 120, y: 345 } })
+  await expect(page.getByRole('button', { name: 'Inserisci VHS' })).toBeVisible()
 })
