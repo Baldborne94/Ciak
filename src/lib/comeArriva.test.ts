@@ -41,6 +41,12 @@ describe('eHdr', () => {
   })
 })
 
+it('i PGS richiedono la conversione anche quando il browser legge il video originale', () => {
+  const arrivo = comeArriva(video({}), tutto, stato({ pgs: true }))
+  expect(arrivo).toMatchObject({ convertito: true, etichetta: 'convertito a 1080p' })
+  expect(arrivo.motivo).toContain('PGS')
+})
+
 describe('comeArriva: il video arriva com’è', () => {
   it('il file diretto dice la sua misura', () => {
     const a = comeArriva(video({ codec: 'h264', profondita: 8, larghezza: 1920, altezza: 1080, gamma: 'SDR' }), SOLO_H264, stato({ diretto: true }))

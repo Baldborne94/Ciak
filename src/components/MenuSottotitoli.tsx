@@ -46,7 +46,7 @@ export default function MenuSottotitoli({ nomi, scelto, sigla, onScegli, onApert
         <div
           role="group"
           aria-label="Sottotitoli"
-          className="absolute bottom-full right-0 z-20 mb-2 flex min-w-48 flex-col overflow-hidden rounded-xl border border-theatre-700 bg-theatre-950/95 py-1 shadow-reel"
+          className="absolute bottom-full right-0 z-20 mb-2 flex max-h-[55vh] min-w-48 flex-col overflow-y-auto rounded-xl border border-theatre-700 bg-theatre-950/95 py-1 shadow-reel"
         >
           {voci.map(({ indice, nome }) => (
             <button
@@ -57,7 +57,7 @@ export default function MenuSottotitoli({ nomi, scelto, sigla, onScegli, onApert
                 onScegli(indice)
                 setAperto(false)
               }}
-              className={`flex min-h-12 items-center gap-3 px-4 text-left text-base transition hover:bg-white/10 ${
+              className={`flex min-h-12 shrink-0 items-center gap-3 px-4 text-left text-base transition hover:bg-white/10 ${
                 indice === scelto ? 'font-semibold text-projector-light' : 'text-zinc-100'
               }`}
             >

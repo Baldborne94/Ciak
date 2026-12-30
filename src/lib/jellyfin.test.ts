@@ -180,7 +180,7 @@ describe('il video per il lettore', () => {
       [1, 'eng'],
     ])
     expect(tracciaPredefinita(info)?.indice).toBe(3)
-    // Solo i sottotitoli di testo: i PGS il browser non li disegna.
+    expect(info.pgs?.map(t => t.indice)).toEqual([5])
     expect(info.sottotitoli).toEqual([{ indice: 0, lingua: 'ita', titolo: 'Italian', esterno: true, forzato: false }])
     expect(info.nome).toBe('Song.mp4')
   })
@@ -205,6 +205,17 @@ describe('il video per il lettore', () => {
     expect(hls.searchParams.get('AudioStreamIndex')).toBe('4')
     expect(hls.searchParams.get('MediaSourceId')).toBe(ID)
     expect(hls.searchParams.get('allowVideoStreamCopy')).toBe('true')
+    expect(hls.searchParams.has('SubtitleStreamIndex')).toBe(false)
+    for (const url of [
+      flussoHls(`jf-${ID}`, info, 4, 's', config, undefined, false, 5),
+      flussoHlsRidotto(`jf-${ID}`, info, 4, 'r', config, 5),
+    ]) {
+      const p = new URL(url).searchParams
+      expect(p.get('SubtitleStreamIndex')).toBe('5')
+      expect(p.get('SubtitleMethod')).toBe('Encode')
+      expect(p.get('allowVideoStreamCopy')).toBe('false')
+      expect(p.get('AudioStreamIndex')).toBe('4')
+    }
     // Jellyfin 10.11 accetta solo `ApiKey`: con il solo `api_key` il video
     // tornava 401 e non partiva più niente. `api_key` resta per i server vecchi.
     for (const url of [hls, new URL(flussoMp4(`jf-${ID}`, info, null, 's', config)), new URL(flussoDiretto(`jf-${ID}`, config))]) {

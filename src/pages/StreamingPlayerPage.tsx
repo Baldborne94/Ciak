@@ -177,7 +177,6 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
     v.currentTime = Math.min(fine, Math.max(0, v.currentTime + secondi))
   }, [])
 
-  const cc = useSceltaSottotitoli(tracce, fileId)
   // Si parte coi sottotitoli già arrivati, e quelli dell'episodio dopo si preparano prima.
   const attesaSub = useAttesaSottotitoli(videoRef, fileId, usaSalvati ? 'pronti' : sub.stato)
   usePreparaProssimo(videoRef, archivio.prossimo?.drive_file_id)
@@ -194,6 +193,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
   const ricordaPosizione = useCallback(() => {
     daRiprendere.current = posizione.current
   }, [])
+  const cc = useSceltaSottotitoli(tracce, fileId, casa ? infoCasa?.pgs : undefined, ricordaPosizione)
   const audio = useSceltaAudio({
     fileId,
     casa,
@@ -209,7 +209,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
   // conversione (vedi suErrore e segnala).
   // Un errore già spiegato non lo copre, dopo, il «PC acceso?» del guardiano dell'avvio.
   const erroreFlusso = (m: string) => (vigilanzaAvvio.current.fine(), setErrore(m))
-  const flusso = useFlussoCasa({ videoRef, fileId, casa, info: infoCasa, sceltaAudio: audio.scelta, onErrore: erroreFlusso, primaDiCambiare: ricordaPosizione })
+  const flusso = useFlussoCasa({ videoRef, fileId, casa, info: infoCasa, sceltaAudio: audio.scelta, pgs: cc.pgs, onErrore: erroreFlusso, primaDiCambiare: ricordaPosizione })
   const hlsCasa = flusso.hls
   const direttoCasaRef = flusso.direttoRef
   const srcVideo = casa ? flusso.src : (disco.src ?? undefined)
@@ -480,7 +480,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
             />
           )}
           <TastoNotte {...notte} alterna={() => (ricordaPosizione(), notte.alterna())} />
-          {tracce.length > 0 && (
+          {cc.nomi.length > 0 && (
             <MenuSottotitoli
               nomi={cc.nomi}
               scelto={cc.scelto}
@@ -488,7 +488,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
               onScegli={cc.scegli}
               onAperto={setMenuSottotitoliAperto}
               dimensione={cc.dimensione}
-              onDimensione={cc.cambiaDimensione}
+              onDimensione={cc.pgs === null ? cc.cambiaDimensione : undefined}
             />
           )}
         </BarraLettore>
@@ -507,7 +507,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
       </div>
       </Ambilight>
 
-      {!touch && <AiutoTastiera sottotitoli={tracce.length > 0} serie={!!serie} />}
+      {!touch && <AiutoTastiera sottotitoli={cc.nomi.length > 0} serie={!!serie} />}
 
       {!prova && <PuntatePrecedenti voce={archivio.voce} />}
 
@@ -571,20 +571,22 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
       )}
 
       <RigaSottotitoli
-        testo={testoSottotitoli({
+        testo={cc.pgs !== null ? 'Jellyfin incorpora i PGS nel video. Dimensione e tempi sono fissi.'
+          : cc.chiaviPgs.length && !tracce.length ? 'PGS disponibili. Selezionandoli avvii la conversione video.'
+          : testoSottotitoli({
           salvati: usaSalvati,
           etichette: tracce.map((t) => t.etichetta),
           stato: sub.stato,
           messaggio: sub.messaggio,
         })}
-        nomi={tracce.length > 0 ? cc.nomi : []}
-        chiavi={tracce.map((t) => t.url)}
+        nomi={cc.nomi}
+        chiavi={[...tracce.map((t) => t.url), ...cc.chiaviPgs]}
         scelto={cc.scelto}
         onScegli={cc.scegli}
         altri={!usaSalvati && sub.stato === 'pronti' ? sub.tracce.filter((t) => sub.altri[t.chiave]) : []}
         onProvaAltro={sub.provaAltro}
         sincronia={
-          cc.scelto < 0
+          cc.scelto < 0 || cc.pgs !== null
             ? null
             : { spostamento: cc.spostamento, onSposta: cc.sposta, onImposta: cc.scrivi, auto: <SincronizzaDaSolo videoRef={videoRef} suono={elementoAudio} vtt={tracce[cc.scelto]?.vtt ?? null} onImposta={cc.imposta} /> }
         }

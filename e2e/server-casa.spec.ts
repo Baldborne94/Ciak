@@ -24,7 +24,7 @@ interface Richieste {
 
 const JACK = '3f2504e04f8911d39a0c0305e82c3301'
 
-async function mockJellyfin(page: Page): Promise<Richieste> {
+async function mockJellyfin(page: Page, pgs = false): Promise<Richieste> {
   const richieste: Richieste = { hls: [], mp4: [], fermate: [], accessi: [], scansioni: 0, elenchi: 0, sottotitoli: [], estrazioni: [] }
   const sorgente = (id: string, contenitore: string, nome: string) => ({
     Id: id,
@@ -41,6 +41,7 @@ async function mockJellyfin(page: Page): Promise<Richieste> {
       // lingue non si chiedono.
       { Index: 4, Type: 'Subtitle', Codec: 'subrip', Language: 'eng', IsTextSubtitleStream: true, DisplayTitle: 'English' },
       { Index: 5, Type: 'Subtitle', Codec: 'subrip', Language: 'fre', IsTextSubtitleStream: true, DisplayTitle: 'Français' },
+      ...(pgs ? [{ Index: 7, Type: 'Subtitle', Codec: 'hdmv_pgs_subtitle', Language: 'ita', IsForced: true }] : []),
       { Index: 6, Type: 'Subtitle', Codec: 'subrip', Language: 'spa', IsTextSubtitleStream: true, DisplayTitle: 'Español' },
     ],
   })
@@ -466,6 +467,30 @@ test('un video di YouTube del server di casa ha per copertina quella del gioco, 
   // Una richiesta sola per sapere chi ha un'immagine su Jellyfin; un gioco una volta.
   expect(chiesteImmagini).toEqual([[OUTLAST, SENZA, DEATH].sort().join(',')])
   expect([...chiestiGiochi].sort()).toEqual(['DEATH STRANDING 2', 'Outlast 2', 'SCORN'])
+})
+
+test('PGS su richiesta, anche quando il testo arriva dopo, poi si torna al file diretto', async ({ page }) => {
+  await mockSupabase(page)
+  const richieste = await mockJellyfin(page, true)
+  await collega(page)
+  await page.getByRole('button', { name: /Song of the Sea/ }).click()
+  const mostra = page.getByRole('combobox', { name: 'Mostra' })
+  await expect(mostra.locator('option')).toHaveText(['Nessun sottotitolo', 'Italiano', 'Italiano · PGS 7 · solo cartelli'])
+  expect(richieste.hls).toHaveLength(0)
+  await mostra.selectOption({ index: 2 })
+  await expect.poll(() => richieste.hls[0]?.searchParams.get('SubtitleStreamIndex')).toBe('7')
+  expect(richieste.hls[0].searchParams.get('SubtitleMethod')).toBe('Encode')
+  await expect.poll(() => richieste.estrazioni.length).toBeGreaterThan(0)
+  for (const r of richieste.estrazioni) {
+    await r.fulfill({ body: VTT, contentType: 'text/vtt', headers: { 'Access-Control-Allow-Origin': '*' } })
+  }
+  await expect(mostra.locator('option:checked')).toHaveText(/PGS 7/)
+  await expect(mostra.locator('option')).toHaveCount(4)
+  await expect(mostra).toHaveValue('2')
+  expect(richieste.sottotitoli).not.toContain('7')
+  await mostra.selectOption({ label: 'Italiano' })
+  await expect(page.locator('video')).toHaveAttribute('src', /stream\?static=true/)
+  await expect.poll(() => richieste.fermate.length).toBeGreaterThan(0)
 })
 
 test('un MP4 parte diretto dal server, coi sottotitoli; un’altra lingua passa alla conversione', async ({ page }) => {
