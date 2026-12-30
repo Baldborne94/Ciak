@@ -11,7 +11,7 @@ test('la corsia dimostrativa mantiene accessibile la Cineteca classica', async (
   // In CI WebGL usa la CPU anche per ridisegnare la corsia in formato telefono.
   test.setTimeout(90000)
   await page.goto('/streaming/corsia')
-  await expect(page.getByRole('heading', { name: /CIAK VIDEO/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /CIAK VIDEO/ })).toBeVisible({ timeout: 25000 })
   await expect(
     page.getByRole('button', { name: 'Avanti' }).or(page.getByRole('button', { name: 'Riprova' })),
   ).toBeVisible({ timeout: 15000 })
