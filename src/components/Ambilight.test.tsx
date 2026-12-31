@@ -1,14 +1,28 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { createRef } from 'react'
+import userEvent from '@testing-library/user-event'
+import AmbilightImpostazioni from './AmbilightImpostazioni'
+import { CHIAVE_AMBILIGHT, leggiAmbilight } from '../lib/ambilight'
 import Ambilight from './Ambilight'
 
 // jsdom non disegna: un canvas senza contesto, come un browser che non ne dà.
 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  localStorage.clear()
+})
+
+it('di partenza non crea una tela né disegna il film', () => {
+  const ref = createRef<HTMLVideoElement>()
+  render(<Ambilight videoRef={ref} spento={false}><video ref={ref} /></Ambilight>)
+  expect(ref.current).toBeInTheDocument()
+  expect(screen.queryByTestId('ambilight')).toBeNull()
+})
 
 describe('Ambilight', () => {
   it('dietro il video un alone decorativo, nascosto a chi legge lo schermo', () => {
+    localStorage.setItem(CHIAVE_AMBILIGHT, 'true')
     const { container } = render(
       <Ambilight videoRef={createRef<HTMLVideoElement>()} spento={false}>
         <p>il lettore</p>
@@ -23,6 +37,7 @@ describe('Ambilight', () => {
   })
 
   it('a schermo intero e con meno animazioni chieste non c’è', () => {
+    localStorage.setItem(CHIAVE_AMBILIGHT, 'true')
     const { rerender } = render(
       <Ambilight videoRef={createRef<HTMLVideoElement>()} spento>
         <p>il lettore</p>
@@ -44,6 +59,7 @@ describe('Ambilight', () => {
 })
 
 it('sospende il disegno in 4K e lo riprende a 1080p sullo stesso elemento', () => {
+  localStorage.setItem(CHIAVE_AMBILIGHT, 'true')
   const ref = createRef<HTMLVideoElement>()
   render(<Ambilight videoRef={ref} spento={false} limita4k><video ref={ref} /></Ambilight>)
   const video = ref.current!
@@ -55,4 +71,18 @@ it('sospende il disegno in 4K e lo riprende a 1080p sullo stesso elemento', () =
   fireEvent.resize(video)
   expect(screen.getByTestId('ambilight')).toBeInTheDocument()
   expect(ref.current).toBe(video)
+})
+
+it('ricorda la scelta sul dispositivo e consente di spegnere di nuovo l’effetto', async () => {
+  const utente = userEvent.setup()
+  const scelta = () => screen.getByRole('checkbox', { name: /Attiva l’Ambilight/ })
+  const { unmount } = render(<AmbilightImpostazioni />)
+  expect(scelta()).not.toBeChecked()
+  await utente.click(scelta())
+  expect(leggiAmbilight()).toBe(true)
+  unmount()
+  render(<AmbilightImpostazioni />)
+  expect(scelta()).toBeChecked()
+  await utente.click(scelta())
+  expect(leggiAmbilight()).toBe(false)
 })

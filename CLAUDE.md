@@ -647,7 +647,9 @@ Due guardie automatiche, oltre ai test veri e propri:
     secondo fino a ±15 s e si tiene quello in cui «si parla» e «c'è una
     battuta» vanno più d'accordo, solo se si stacca nettamente dagli altri
     (`STACCO_MINIMO`). Gli stessi limiti della modalità notte sulle sorgenti;
-  - l'**ambilight** (`Ambilight`): dietro il riquadro il video disegnato a
+  - l’**Ambilight** del lettore è spento di default. Si attiva per dispositivo
+    nelle Impostazioni (`ciak:ambilight-lettore`) e resta escluso in 4K da Jellyfin.
+    Il componente `Ambilight` disegna il video dietro il riquadro a
     32×18, ingrandito e sfocato, qualche volta al secondo. Non legge mai i
     pixel (un video di un'altra origine si può disegnare, non leggere); a
     schermo intero e con meno animazioni non c'è.
