@@ -1,3 +1,7 @@
+import { bancone, creaDisco } from './banco'
+import { cella, colori } from './scaffale'
+import { inventario, type Supporto } from './formati'
+import { logFailure } from '../logFailure'
 import { meccanica } from './meccanica'
 import type { FilmCorsia } from './catalogo'
 import * as T from 'three'
@@ -39,8 +43,13 @@ export function visione(
   foto: T.Texture,
   n: number,
   reale?: FilmCorsia,
+  campione?: { s: Supporto; sfondo: T.CanvasTexture; origine?: T.Vector3 },
 ) {
   const titolo = reale?.titolo ?? titoli[n]
+  const supporto = campione?.s ?? 'VHS',
+    disco = supporto !== 'VHS'
+  const codice = inventario(reale?.id ?? titolo)
+  const carica = new AbortController()
   let fine: (() => void) | undefined
   let silenzio: (() => void) | undefined
   const set = new T.Scene()
@@ -100,7 +109,7 @@ export function visione(
     })
     return oggetto(gr, new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map }), x, y, z)
   }
-  const copertina = foto.clone()
+  const copertina = cella(foto, n, !!reale, disco)
   const r = Math.floor(n / (reale ? 30 : 6))
   const colonne = reale ? 30 : 6
   const altezze = reale
@@ -109,9 +118,7 @@ export function visione(
         (_, i) => (i * 100 * Math.floor((foto.image.width / 30) * 1.48)) / foto.image.height,
       )
     : righe
-  copertina.offset.set(((n % colonne) + 0.016) / colonne, 1 - altezze[r + 1] / 100 + 0.003)
-  copertina.repeat.set(0.968 / colonne, (altezze[r + 1] - altezze[r]) / 100 - 0.006)
-  copertina.needsUpdate = true
+
   const graffi = tela(512, 832, (c) => {
     c.fillStyle = '#444'
     c.fillRect(0, 0, 512, 832)
@@ -127,11 +134,12 @@ export function visione(
     }
   })
   graffi.colorSpace = T.NoColorSpace
+  const guscio = disco ? resina(colori[supporto], 0.23) : nero
   const anta = new T.Group()
   anta.position.set(-0.67, 0, 0.15)
   custodia.add(anta)
-  for (const x of [-0.67, 0.67]) box(custodia, nero, x, 0, -0.013, 0.044, 2.24, 0.31)
-  for (const y of [-1.1, 1.1]) box(custodia, nero, 0, y, 0, 1.39, 0.05, 0.31)
+  for (const x of [-0.67, 0.67]) box(custodia, guscio, x, 0, -0.013, 0.044, 2.24, 0.31)
+  for (const y of [-1.1, 1.1]) box(custodia, guscio, 0, y, 0, 1.39, 0.05, 0.31)
   for (const y of [-0.87, 0.87])
     oggetto(custodia, new T.CylinderGeometry(0.036, 0.036, 0.32, 16), grigio, -0.69, y, 0.151)
   box(custodia, grigio, 0, 0, -0.156, 1.4, 2.26, 0.037)
@@ -145,7 +153,7 @@ export function visione(
     2.26,
     0.037,
   )
-  box(
+  const stampa = box(
     anta,
     new T.MeshPhysicalMaterial({
       map: copertina,
@@ -162,7 +170,27 @@ export function visione(
     0.018,
     0.009,
   )
-  box(custodia, nero, -0.67, 0, 0, 0.085, 2.2, 0.35, 0.038)
+  if (disco) {
+    custodia.scale.set(1.16, supporto === 'DVD' ? 0.97 : 0.89, 0.49)
+    box(anta, guscio, 0.67, 1, 0.045, 1.39, 0.24, 0.036)
+    scritta(
+      anta,
+      supporto === 'DVD' ? 'DVD  VIDEO' : 'Blu-ray  Disc',
+      0.67,
+      1,
+      0.069,
+      0.85,
+      0.132,
+      colori[supporto],
+    )
+    stampa.scale.y = 0.891
+    stampa.position.y = -0.12
+  }
+  if (campione) {
+    const adesivo = scritta(anta, codice, 1.06, -0.915, 0.04, 0.47, 0.093, '#f1deb0', '#382028')
+    adesivo.rotation.z = 0.057
+  }
+  box(custodia, guscio, -0.67, 0, 0, 0.085, 2.2, 0.35, 0.038)
   const dorso = scritta(custodia, titolo.toUpperCase(), -0.715, 0, 0, 1.79, 0.255, '#172547', '#fff0ad')
   dorso.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'YXZ')
   const retro = tela(512, 832, (c) => {
@@ -176,7 +204,7 @@ export function visione(
       ((n % colonne) * foto.image.width) / colonne,
       (altezze[r] * foto.image.height) / 100,
       foto.image.width / colonne,
-      ((altezze[r + 1] - altezze[r]) * foto.image.height) / 100,
+      (((altezze[r + 1] - altezze[r]) * foto.image.height) / 100) * (!reale && disco ? 0.91 : 1),
       27,
       118,
       202,
@@ -184,28 +212,51 @@ export function visione(
     )
     c.fillStyle = '#fff7e2'
     c.font = 'bold 22px Arial'
-    const testo = [
-      'CIAK VIDEO',
-      'COLLEZIONE 1997',
-      '',
-      'Edizione noleggio',
-      'Nastro magnetico',
-      'PAL   /   Colore',
-      '',
-      'VHS    •    HI-FI',
-      'STEREO',
-    ]
+    const testo = campione
+      ? [
+          'CIAK VIDEO',
+          supporto,
+          [reale?.anno, reale?.minuti ? reale.minuti + ' min' : ''].filter(Boolean).join('   /   '),
+          reale?.dati?.genres.slice(0, 2).join(' • ') ?? '',
+          '',
+          reale?.dati?.directors[0] ? (reale.dati.episodes ? 'CREAZIONE' : 'REGIA') : '',
+          reale?.dati?.directors[0] ?? '',
+          '',
+          codice,
+        ]
+      : [
+          'CIAK VIDEO',
+          'COLLEZIONE 1997',
+          '',
+          'Edizione noleggio',
+          'Nastro magnetico',
+          'PAL   /   Colore',
+          '',
+          'VHS    •    HI-FI',
+          'STEREO',
+        ]
     testo.forEach((v, i) => c.fillText(v, 252, 151 + i * 34, 228))
     c.fillStyle = '#e3b247'
     c.fillRect(24, 470, 462, 4)
     c.fillStyle = '#f9efd6'
-    c.fillText('RIAVVOLGERE PRIMA DELLA RESTITUZIONE', 25, 530, 456)
+    c.fillText(
+      disco ? 'RIPORRE IL DISCO NELLA CUSTODIA' : 'RIAVVOLGERE PRIMA DELLA RESTITUZIONE',
+      25,
+      530,
+      456,
+    )
     c.font = '18px Arial'
-    c.fillText('Conservare al riparo dal calore e dai campi magnetici.', 25, 570, 460)
+    c.fillText(
+      disco ? 'Maneggiare il disco dai bordi.' : 'Conservare al riparo dal calore e dai campi magnetici.',
+      25,
+      570,
+      460,
+    )
+    if (reale?.dati?.cast?.length) c.fillText(reale.dati.cast.slice(0, 3).join('   •   '), 25, 605, 460)
     c.fillRect(27, 640, 458, 139)
     c.fillStyle = '#101723'
     c.font = 'bold 32px monospace'
-    c.fillText('CV-97-' + String(n + 1).padStart(3, '0'), 46, 726)
+    c.fillText(campione ? codice : 'CV-97-' + String(n + 1).padStart(3, '0'), 46, 726)
     for (let i = 0; i < 54; i++) c.fillRect(268 + i * 3.7, 666, 1 + ((i * 7) % 3), 86)
   })
   oggetto(
@@ -238,65 +289,79 @@ export function visione(
     banco.add(lampada)
   }
   // La cassetta entra con lo sportellino verso le testine e le bobine in alto.
-  box(nastro, nero, 0, 0, 0, 1.88, 0.245, 1.04, 0.032)
-  box(nastro, grigio, 0, 0, -0.47, 1.89, 0.23, 0.14)
+  const aggiornaBanco = campione ? bancone(vcr, supporto) : undefined
+  let sportello: T.Mesh | undefined, led: T.Mesh | undefined
   const bobine: T.Group[] = []
-  for (const lato of [-1, 1]) {
-    const x = lato * 0.52
-    const bobina = new T.Group()
-    bobina.position.set(x, 0, 0.03)
-    bobine.push(bobina)
-    nastro.add(bobina)
-    box(
-      nastro,
-      new T.MeshPhysicalMaterial({ color: '#ccddea', transparent: true, opacity: 0.22, clearcoat: 1, roughness: 0.12 }),
-      x,
-      0.182,
-      0.03,
-      0.59,
-      0.009,
-      0.575,
-    )
-    box(nastro, grigio, x, 0.124, 0.03, 0.61, 0.015, 0.59)
-    for (const [rad, y, m] of [
-      [0.28, 0.14, nero],
-      [0.204, 0.15, resina('#e2ded1')],
-      [0.105, 0.161, grigio],
-      [0.067, 0.17, nero],
-    ] as const)
-      oggetto(nastro, new T.CylinderGeometry(rad, rad, 0.012, 48), m, x, y, 0.03)
-    for (let i = 0; i < 6; i++)
+  if (disco) creaDisco(nastro, supporto, titolo, codice)
+  else {
+    box(nastro, nero, 0, 0, 0, 1.88, 0.245, 1.04, 0.032)
+    box(nastro, grigio, 0, 0, -0.47, 1.89, 0.23, 0.14)
+
+    for (const lato of [-1, 1]) {
+      const x = lato * 0.52
+      const bobina = new T.Group()
+      bobina.position.set(x, 0, 0.03)
+      bobine.push(bobina)
+      nastro.add(bobina)
       box(
-        bobina,
-        nero,
-        0.154 * Math.cos((i * Math.PI) / 3),
-        0.158,
-        0.154 * Math.sin((i * Math.PI) / 3),
-        0.039,
-        0.014,
-        0.039,
+        nastro,
+        new T.MeshPhysicalMaterial({
+          color: '#ccddea',
+          transparent: true,
+          opacity: 0.22,
+          clearcoat: 1,
+          roughness: 0.12,
+        }),
+        x,
+        0.182,
+        0.03,
+        0.59,
+        0.009,
+        0.575,
       )
-    for (let i = 0; i < 10; i++) box(nastro, grigio, lato * 0.91, 0.12, i * 0.068 - 0.31, 0.05, 0.009, 0.009)
+      box(nastro, grigio, x, 0.124, 0.03, 0.61, 0.015, 0.59)
+      for (const [rad, y, m] of [
+        [0.28, 0.14, nero],
+        [0.204, 0.15, resina('#e2ded1')],
+        [0.105, 0.161, grigio],
+        [0.067, 0.17, nero],
+      ] as const)
+        oggetto(nastro, new T.CylinderGeometry(rad, rad, 0.012, 48), m, x, y, 0.03)
+      for (let i = 0; i < 6; i++)
+        box(
+          bobina,
+          nero,
+          0.154 * Math.cos((i * Math.PI) / 3),
+          0.158,
+          0.154 * Math.sin((i * Math.PI) / 3),
+          0.039,
+          0.014,
+          0.039,
+        )
+      for (let i = 0; i < 10; i++)
+        box(nastro, grigio, lato * 0.91, 0.12, i * 0.068 - 0.31, 0.05, 0.009, 0.009)
+    }
+    scritta(nastro, campione ? codice : 'VHS', 0, 0.128, 0, 0.39, 0.12).rotation.x = -Math.PI / 2
+    scritta(nastro, titolo.toUpperCase(), 0, 0, 0.525, 1.38, 0.174, '#e6dbc4', '#161821')
+    if (!campione)
+      box(vcr, new T.MeshStandardMaterial({ map: superficie('legno') }), 0, -0.57, 0.1, 9, 0.14, 6)
+    box(vcr, grigio, 0, 0, -1.34, 4.2, 0.83, 2.6, 0.04)
+    box(vcr, nero, 0, 0.267, 0.02, 4.2, 0.27, 0.12)
+    box(vcr, nero, 0, -0.283, 0.02, 4.2, 0.24, 0.12)
+    for (const lato of [-1, 1]) {
+      box(vcr, nero, lato * 1.56, 0, 0.02, 1.08, 0.38, 0.12)
+      box(vcr, nero, lato * 1.6, -0.45, -0.24, 0.46, 0.09, 0.4)
+      for (let i = 0; i < 9; i++) box(vcr, grigio, lato * 1.61, -0.12 + i * 0.026, 0.091, 0.65, 0.008, 0.01)
+    }
+    box(vcr, pieno('#030308'), 0, 0, -0.026, 2.04, 0.337, 0.02)
+    sportello = box(vcr, grigio, 0, 0, 0.056, 2, 0.316, 0.024)
+    scritta(vcr, 'CIAK    VHS', -1.52, 0.279, 0.09, 0.78, 0.135)
+    scritta(vcr, 'HI-FI    STEREO', 1.45, 0.279, 0.09, 0.87, 0.11)
+    if (!campione) scritta(vcr, 'SP    0:00:00', 0, -0.283, 0.091, 1.13, 0.16, '#031313', '#72ffdf')
+    for (let i = 0; i < 6; i++)
+      box(vcr, i === 5 ? resina('#b02621') : alluminio, 0.89 + i * 0.19, -0.28, 0.104, 0.15, 0.075, 0.05)
+    led = box(vcr, pieno('#67ffad'), -0.81, -0.28, 0.101, 0.06, 0.025, 0.02)
   }
-  scritta(nastro, 'VHS', 0, 0.128, 0, 0.39, 0.12).rotation.x = -Math.PI / 2
-  scritta(nastro, titolo.toUpperCase(), 0, 0, 0.525, 1.38, 0.174, '#e6dbc4', '#161821')
-  box(vcr, new T.MeshStandardMaterial({ map: superficie('legno') }), 0, -0.57, 0.1, 9, 0.14, 6)
-  box(vcr, grigio, 0, 0, -1.34, 4.2, 0.83, 2.6, 0.04)
-  box(vcr, nero, 0, 0.267, 0.02, 4.2, 0.27, 0.12)
-  box(vcr, nero, 0, -0.283, 0.02, 4.2, 0.24, 0.12)
-  for (const lato of [-1, 1]) {
-    box(vcr, nero, lato * 1.56, 0, 0.02, 1.08, 0.38, 0.12)
-    box(vcr, nero, lato * 1.6, -0.45, -0.24, 0.46, 0.09, 0.4)
-    for (let i = 0; i < 9; i++) box(vcr, grigio, lato * 1.61, -0.12 + i * 0.026, 0.091, 0.65, 0.008, 0.01)
-  }
-  box(vcr, pieno('#030308'), 0, 0, -0.026, 2.04, 0.337, 0.02)
-  const sportello = box(vcr, grigio, 0, 0, 0.056, 2, 0.316, 0.024)
-  scritta(vcr, 'CIAK    VHS', -1.52, 0.279, 0.09, 0.78, 0.135)
-  scritta(vcr, 'HI-FI    STEREO', 1.45, 0.279, 0.09, 0.87, 0.11)
-  scritta(vcr, 'SP    0:00:00', 0, -0.283, 0.091, 1.13, 0.16, '#031313', '#72ffdf')
-  for (let i = 0; i < 6; i++)
-    box(vcr, i === 5 ? resina('#b02621') : alluminio, 0.89 + i * 0.19, -0.28, 0.104, 0.15, 0.075, 0.05)
-  const led = box(vcr, pieno('#67ffad'), -0.81, -0.28, 0.101, 0.06, 0.025, 0.02)
   const key = new T.SpotLight(0xffdfb1, 55, 14, 1.08, 0.65)
   key.position.set(-2.6, 4.4, 3.5)
   key.castShadow = true
@@ -373,7 +438,13 @@ export function visione(
   polvere.setAttribute('position', new T.Float32BufferAttribute(granelli, 3))
   const pulviscolo = new T.Points(
     polvere,
-    new T.PointsMaterial({ color: 0xffe6c2, size: 0.009, transparent: true, opacity: 0.3, depthWrite: false }),
+    new T.PointsMaterial({
+      color: 0xffe6c2,
+      size: 0.009,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    }),
   )
   sala.add(pulviscolo)
   const fascio = oggetto(
@@ -431,6 +502,9 @@ export function visione(
   for (let i = 0; i < 3; i++)
     for (let j = -6; j <= 6; j++)
       box(sala, velluto, (j + (i % 2) * 0.5) * 0.8, -1.87 + i * 0.09, 1 + i * 0.82, 0.77, 0.94, 0.33, 0.15)
+  const scalaCustodia = custodia.scale.clone()
+  const presa = performance.now()
+  const durata = campione && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 430 : 0
   let via: number | null = null,
     frame = 0,
     rotazione = -0.34
@@ -451,14 +525,23 @@ export function visione(
     camera.aspect = rapporto
     camera.updateProjectionMatrix()
     custodia.visible = t < 0.88
-    banco.visible = t < 0.88
+    const solleva = durata && via === null ? T.MathUtils.smoothstep(performance.now() - presa, 0, durata) : 1
+    banco.visible = !campione && t < 0.88
+    if (campione) set.background = f.sala ? null : campione.sfondo
     vcr.visible = t >= 0.88 && !f.sala
-    nastro.visible = !f.sala
+    nastro.visible = !f.sala && (!campione || apri > 0.02)
     sala.visible = f.sala
     if (!f.sala) {
+      custodia.scale.copy(scalaCustodia)
       custodia.rotation.set(0, rotazione * (1 - apri), 0)
       custodia.position.set(0.56 * apri - 3.6 * f.estrazione, 0, 0)
       const decollo = T.MathUtils.smoothstep(t, 0, 0.88)
+      if (campione?.origine && solleva < 1) {
+        const k = 1 - solleva
+        custodia.position.set(campione.origine.x * 1.71 * rapporto * k, campione.origine.y * 1.71 * k, 0)
+        custodia.scale.multiplyScalar(1 - 0.68 * k)
+      }
+      const vassoio = aggiornaBanco?.(t) ?? 0
       nastro.position.set(
         0.56 * apri * (1 - decollo),
         0.4 * decollo * (1 - f.avvicina),
@@ -468,10 +551,38 @@ export function visione(
         .copy(custodia.quaternion)
         .multiply(new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, Math.PI / 2, 'ZXY')))
         .slerp(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.82 * (1 - f.avvicina)), decollo)
+      if (campione) {
+        if (t < 0) {
+          nastro.position.copy(custodia.position)
+          nastro.position.z = -0.024
+          nastro.scale.setScalar(solleva * 0.68 + 0.32)
+        }
+        if (disco) {
+          nastro.quaternion
+            .copy(custodia.quaternion)
+            .multiply(
+              new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), (Math.PI / 2) * (1 - decollo)),
+            )
+          if (t >= 0)
+            nastro.position.set(
+              0.56 * (1 - decollo),
+              0.62 * decollo * (1 - T.MathUtils.smoothstep(t, 1.72, 2.38)),
+              t < 1.72 ? 1.64 * decollo - 0.78 * f.avvicina : vassoio - 0.91,
+            )
+        }
+      }
       const apertura = T.MathUtils.smoothstep(t, 1.66, 1.98) - T.MathUtils.smoothstep(t, 3.43, 3.61)
-      sportello.scale.y = 1 - 0.99 * apertura
-      sportello.position.y = 0.158 * apertura
-      led.visible = t > 3.4
+      if (sportello) {
+        if (campione) {
+          const a = apertura * Math.PI * 0.49
+          sportello.rotation.x = a
+          sportello.position.set(0, 0.158 * (1 - Math.cos(a)), 0.056 - 0.158 * Math.sin(a))
+        } else {
+          sportello.scale.y = 1 - 0.99 * apertura
+          sportello.position.y = 0.158 * apertura
+        }
+      }
+      if (led) led.visible = t > 3.4
       const k = 1 - f.buio
       renderer.domElement.style.opacity = String(k)
       key.intensity = 55 * k
@@ -513,11 +624,40 @@ export function visione(
       camera.lookAt(0, 0, 0)
     }
     renderer.render(set, camera)
-    if (via !== null && t < 20 && !document.hidden) frame = requestAnimationFrame(disegna)
+    if ((solleva < 1 || (via !== null && t < 20)) && !document.hidden) frame = requestAnimationFrame(disegna)
   }
   function aggiorna() {
     cancelAnimationFrame(frame)
     disegna()
+  }
+  if (campione && reale?.hd) {
+    const signal = carica.signal
+    void fetch(reale.hd, { signal })
+      .then(async (res) => {
+        if (!res.ok) throw Error(String(res.status))
+        const url = URL.createObjectURL(await res.blob())
+        try {
+          const img = new Image()
+          img.src = url
+          await img.decode()
+          if (signal.aborted) return
+          const hd = new T.Texture(img)
+          hd.colorSpace = T.SRGBColorSpace
+          hd.anisotropy = 4
+          hd.needsUpdate = true
+          const materiale = stampa.material as T.MeshPhysicalMaterial
+          materiale.map = hd
+          copertina.dispose()
+          retro.image.getContext('2d')?.drawImage(img, 27, 118, 202, 320)
+          retro.needsUpdate = true
+          aggiorna()
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      })
+      .catch((e) => {
+        if (!signal.aborted) logFailure('Copertina HD')(e)
+      })
   }
   document.addEventListener('visibilitychange', aggiorna)
   disegna()
@@ -530,13 +670,14 @@ export function visione(
     play: (vai?: () => void, suono = true) => {
       if (via !== null) return
       fine = vai
-      if (suono) silenzio = meccanica()
+      if (suono) silenzio = meccanica(disco)
       via = performance.now()
       aggiorna()
     },
     fine: () => {
       cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange', aggiorna)
+      carica.abort()
       silenzio?.()
       renderer.domElement.style.opacity = ''
       libera(set)

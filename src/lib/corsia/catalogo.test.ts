@@ -2,6 +2,45 @@ import { expect, test, vi } from 'vitest'
 import { catalogo } from './catalogo'
 import type { VideoFile } from '../fileVideo'
 import type { VoceStreaming } from '../streaming'
+test('lo scaffale conserva gli episodi e distingue copie dello stesso titolo', () => {
+  const v = ['Serie.S01E02.mkv', 'Serie.S01E02.BluRay.mkv'].map((name, i) => ({
+    name,
+    id: String(i),
+    serie: 'Serie (1995)',
+  })) as VideoFile[]
+  const archivio = new Map(
+    v.map((f) => [
+      f.id,
+      { media_type: 'tv', tmdb_id: 8, stagione: 1, episodio: 2, titolo: 'Serie' } as VoceStreaming,
+    ]),
+  )
+  const elenco = catalogo(v, archivio, true)
+  expect(elenco.map((f) => [f.id, f.titolo, f.supporto])).toEqual([
+    ['0', 'Serie · S1E2', 'VHS'],
+    ['1', 'Serie · S1E2', 'Blu-ray'],
+  ])
+})
+
+test('usa la scheda del tipo giusto in assenza di anno e senza confondere le edizioni', () => {
+  vi.stubGlobal('localStorage', {
+    getItem: () =>
+      JSON.stringify({
+        'movie-4': { genres: [], directors: [], year: 2001 },
+        'tv-4': { genres: [], directors: [], year: 2013 },
+      }),
+  })
+  try {
+    const elenco = catalogo(
+      [{ id: 'uno', name: 'Titolo.mkv' } as VideoFile],
+      new Map([['uno', { media_type: 'movie', tmdb_id: 4 } as VoceStreaming]]),
+      true,
+    )
+    expect(elenco[0]).toMatchObject({ anno: 2001, supporto: 'DVD' })
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 vi.mock('../tmdb', () => ({ posterUrl: () => null }))
 
 test('mantiene le edizioni presenti su disco e scarta serie, video online e abbinamenti obsoleti', () => {

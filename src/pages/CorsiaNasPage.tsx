@@ -1,5 +1,5 @@
 import { segnalaCopia, segnalaDatiFreschi } from '../lib/offlineState'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
@@ -29,6 +29,8 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
   const elenco = useElencoVideoteca(user)
   const navigate = useNavigate()
   const ritorno = useLocation().state?.corsia
+  const [campione, sperimenta] = useState<boolean>(!!ritorno?.campione)
+  const [ripiano, sposta] = useState<number>(ritorno?.ripiano ?? 0)
   const [demo, mostraDemo] = useState(false)
   const [pagina, cambia] = useState<number>(ritorno?.pagina ?? 0)
   const [film, aggiorna] = useState<FilmCorsia[]>([])
@@ -53,24 +55,100 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
         : nuovi
     })
   }, [nuovi, archivioPronto, caricato, copiaDel, inMano])
+  const esposti = useMemo(
+    () => (campione ? catalogo(video, archivio, true) : []),
+    [campione, video, archivio],
+  )
+  const [fermi, blocca] = useState<FilmCorsia[] | null>(null)
+  const campionario = fermi ?? esposti
+  const congela = useCallback((aperta: boolean) => {
+    prendi(aperta)
+    if (!aperta) blocca(null)
+  }, [])
+  useEffect(() => {
+    if (campione && inMano) blocca((prev) => prev ?? esposti)
+  }, [campione, inMano, esposti])
+  const ultimo = Math.max(0, Math.ceil(campionario.length / 8) - 1)
+  const attuale = Math.min(ultimo, ripiano)
+  const otto = useMemo(() => campionario.slice(attuale * 8, attuale * 8 + 8), [campionario, attuale])
   const pagine = Math.ceil(film.length / capienza)
   const indice = Math.max(0, Math.min(pagina, pagine - 1))
   const gruppo = useMemo(() => film.slice(indice * capienza, (indice + 1) * capienza), [film, indice])
   const collegato = elenco.casaCollegata || elenco.cartella !== null
   function avvia(f: FilmCorsia, posa: number[], prova: boolean) {
     navigate('/streaming/' + f.id + (prova ? '?prova=1' : ''), {
-      state: { ...statoPerLettore(f, undefined), corsia: { pagina: indice, posa } },
+      state: {
+        ...statoPerLettore(f, undefined),
+        corsia: { pagina: indice, posa, campione, ripiano: attuale },
+      },
     })
+  }
+  const prova = (
+    <button className="text-projector p-1" onClick={() => sperimenta(true)}>
+      Scaffale campione
+    </button>
+  )
+  if (campione) {
+    const personale = collegato && !demo
+    const esci = (
+      <button
+        className="p-1 text-projector"
+        onClick={() => {
+          blocca(null)
+          sperimenta(false)
+        }}
+      >
+        Torna alla corsia 1997
+      </button>
+    )
+    if (personale && !otto.length)
+      return (
+        <section className="p-6">
+          <p role="status">{caricando ? 'Preparo lo scaffale…' : 'Nessun titolo riconosciuto.'}</p>
+          {esci}
+        </section>
+      )
+    return (
+      <CorsiaPage
+        key={'campione' + attuale}
+        campione
+        film={personale ? otto : undefined}
+        avviaFilm={avvia}
+        inMano={congela}
+        extra={
+          <>
+            {personale && ultimo > 0 && (
+              <select
+                className="bg-black max-w-48"
+                aria-label="Scaffale"
+                value={attuale}
+                onChange={(e) => sposta(Number(e.target.value))}
+              >
+                {Array.from({ length: ultimo + 1 }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i + 1} · {campionario[i * 8].titolo}
+                  </option>
+                ))}
+              </select>
+            )}
+            {esci}
+          </>
+        }
+      />
+    )
   }
   if (!collegato || demo)
     return (
       <CorsiaPage
         extra={
-          collegato ? (
-            <button onClick={() => mostraDemo(false)}>I miei film</button>
-          ) : (
-            <Link to="/streaming">Collega videoteca</Link>
-          )
+          <>
+            {prova}
+            {collegato ? (
+              <button onClick={() => mostraDemo(false)}>I miei film</button>
+            ) : (
+              <Link to="/streaming">Collega videoteca</Link>
+            )}
+          </>
         }
       />
     )
@@ -87,6 +165,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
                 : 'Nessun film riconosciuto disponibile. Controlla la Videoteca.')}
         </p>
         <div className="flex flex-wrap gap-3">
+          {prova}
           <Link to="/streaming" className="btn-primary">
             Videoteca
           </Link>
@@ -105,6 +184,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
       posa={indice === ritorno?.pagina ? ritorno.posa : undefined}
       extra={
         <>
+          {prova}
           {copiaDel && <span>Copia salvata</span>}
           {caricando && <span role="status">Aggiorno…</span>}
           {elenco.errore && <span>Elenco parziale</span>}

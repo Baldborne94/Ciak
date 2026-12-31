@@ -1,7 +1,7 @@
 import { logFailure } from '../logFailure'
 
 // Il rumore del motore e gli scatti sono sintetizzati solo dopo il gesto dell'utente.
-export function meccanica() {
+export function meccanica(disco = false) {
   if (!window.AudioContext) return
   try {
     const audio = new AudioContext()
@@ -27,11 +27,18 @@ export function meccanica() {
     }
     rumore(0.16, 0.16, 2200, 0.19)
     rumore(0.91, 0.18, 510, 0.24)
-    rumore(2.98, 0.2, 850, 0.24)
-    rumore(3.21, 1.56, 380, 0.12)
-    rumore(4.68, 0.22, 720, 0.26)
-    rumore(4.79, 0.11, 1600, 0.13)
-    rumore(5.85, 0.85, 3600, 0.06)
+    if (disco) {
+      rumore(2.12, 0.8, 550, 0.12)
+      rumore(3.62, 0.12, 1300, 0.16)
+      rumore(3.69, 1, 440, 0.12)
+      rumore(4.68, 0.22, 720, 0.16)
+    } else {
+      rumore(2.98, 0.2, 850, 0.24)
+      rumore(3.21, 1.56, 380, 0.12)
+      rumore(4.68, 0.22, 720, 0.26)
+      rumore(4.79, 0.11, 1600, 0.13)
+      rumore(5.85, 0.85, 3600, 0.06)
+    }
     return () => {
       void audio.close().catch(logFailure('Chiusura suoni del videoregistratore'))
     }

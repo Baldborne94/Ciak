@@ -7,6 +7,23 @@ test.beforeEach(async ({ page }) => {
   await mockTmdb(page)
 })
 
+test('lo scaffale campione permette di cambiare supporto senza sostituire la corsia', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.goto('/streaming/corsia')
+  await page.getByRole('button', { name: 'Scaffale campione' }).click()
+  const elenco = page.getByRole('combobox', { name: 'Scegli un titolo' })
+  await elenco.selectOption('2', { timeout: 30000 })
+  await expect(page.getByRole('button', { name: 'Inserisci Blu-ray' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Formato' }).selectOption('DVD')
+  await page.getByRole('button', { name: 'Inserisci DVD' }).click()
+  await page.getByRole('button', { name: 'Torna alla corsia', exact: true }).click()
+  await elenco.selectOption('0')
+  await expect(page.getByRole('button', { name: 'Inserisci VHS' })).toBeVisible()
+  await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+  await page.getByRole('button', { name: 'Torna alla corsia 1997' }).click()
+  await expect(page.getByRole('button', { name: 'Avanti' })).toBeVisible({ timeout: 30000 })
+})
+
 test('la corsia dimostrativa mantiene accessibile la Cineteca classica', async ({ page }) => {
   // In CI WebGL usa la CPU anche per ridisegnare la corsia in formato telefono.
   test.setTimeout(90000)
