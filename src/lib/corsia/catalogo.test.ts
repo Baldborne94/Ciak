@@ -2,6 +2,16 @@ import { expect, test, vi } from 'vitest'
 import { catalogo, cerca } from './catalogo'
 import type { VideoFile } from '../fileVideo'
 import type { VoceStreaming } from '../streaming'
+test('Oz S01E01 non confonde il primo episodio con il decimo o Oz con Ozark', () => {
+  const film = ['Oz · S1E1', 'Oz · S1E10', 'Ozark · S1E1'].map((titolo, i) => ({
+    titolo,
+    id: String(i),
+    file: titolo + '.mkv',
+    poster: null,
+  }))
+  expect(cerca(film, 'Oz S01E01').map((f) => f.id)).toEqual(['0'])
+})
+
 test('lo scaffale conserva gli episodi e distingue copie dello stesso titolo', () => {
   const v = ['Serie.S01E02.mkv', 'Serie.S01E02.BluRay.mkv'].map((name, i) => ({
     name,

@@ -69,6 +69,7 @@ function normalizza(t: string) {
     .replace(/\p{M}/gu, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .replace(/([se])0+(?=\d)/g, '$1')
+    .replace(/\bs(\d+) e(\d+)\b/g, 's$1e$2')
     .trim()
 }
 export function cerca(film: FilmCorsia[], query: string) {
@@ -76,6 +77,9 @@ export function cerca(film: FilmCorsia[], query: string) {
   if (!termini.length) return film
   return film.filter((f) => {
     const testo = normalizza([f.titolo, f.file, f.supporto, f.anno].join(' '))
-    return termini.every((t) => testo.includes(t))
+    // Una sigla completa e i titoli molto brevi non sono prefissi di altre parole.
+    return termini.every((t) =>
+      t.length <= 2 || /^s\d+e\d+$/.test(t) ? (' ' + testo + ' ').includes(' ' + t + ' ') : testo.includes(t),
+    )
   })
 }
