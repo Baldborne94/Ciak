@@ -40,6 +40,7 @@ test('la corsia dimostrativa mantiene accessibile la Cineteca classica', async (
     await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
     await canvas.click({ position: { x: 120, y: 345 } })
     await page.getByRole('slider', { name: 'Ruota la custodia' }).press('ArrowRight')
+    await page.getByRole('combobox', { name: 'Formato' }).selectOption('VHS')
     await page.getByRole('button', { name: 'Inserisci VHS' }).click()
     await expect(page.getByText(/Proiezione demo/)).toBeVisible()
     await page.getByRole('button', { name: 'Torna alla corsia' }).click()
@@ -66,18 +67,21 @@ test('senza WebGL si può riprovare o uscire', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Cineteca classica/ })).toBeVisible()
 })
 
-test('la perdita WebGL durante la VHS interrompe la proiezione e rende subito disponibile Riprova', async ({ page }) => {
+test('la perdita WebGL durante la VHS interrompe la proiezione e rende subito disponibile Riprova', async ({
+  page,
+}) => {
   test.setTimeout(90000)
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/streaming/corsia')
   await page.getByRole('button', { name: 'Avanti' }).waitFor({ timeout: 25000 })
   const canvas = page.locator('canvas').first()
   await canvas.click({ position: { x: 120, y: 345 } })
+  await page.getByRole('combobox', { name: 'Formato' }).selectOption('VHS')
   await page.getByRole('button', { name: 'Inserisci VHS' }).click()
   await canvas.evaluate((el) => el.dispatchEvent(new Event('webglcontextlost', { cancelable: true })))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Riprova' }).click()
   await page.getByRole('button', { name: 'Avanti' }).waitFor({ timeout: 25000 })
   await canvas.click({ position: { x: 120, y: 345 } })
-  await expect(page.getByRole('button', { name: 'Inserisci VHS' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Formato' })).toBeVisible()
 })

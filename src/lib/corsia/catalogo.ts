@@ -14,31 +14,24 @@ export interface FilmCorsia {
   poster: string | null
   hd?: string | null
   dati?: TitleFacts
+  episodio?: string
   anno?: number
   minuti?: number
   supporto?: Supporto
 }
 export const capienza = 720
 
-export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming>, campione = false) {
+export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming>) {
   const film: FilmCorsia[] = []
-  // Una sola lettura per l'intero campionario, senza interrogare TMDB per ogni episodio.
-  const dati = campione
-    ? getCachedFacts(
-        Array.from(archivio.values()).flatMap((v) =>
-          v.media_type && v.tmdb_id ? [factsKey(v.media_type, v.tmdb_id)] : [],
-        ),
-      )
-    : undefined
+  // Una sola lettura per l'intero catalogo, senza interrogare TMDB per ogni episodio.
+  const dati = getCachedFacts(
+    Array.from(archivio.values()).flatMap((v) =>
+      v.media_type && v.tmdb_id ? [factsKey(v.media_type, v.tmdb_id)] : [],
+    ),
+  )
   for (const v of video) {
     const voce = archivio.get(v.id)
-    if (
-      !voce?.tmdb_id ||
-      !voce.media_type ||
-      (voce.media_type !== 'movie' && !(campione && voce.media_type === 'tv')) ||
-      eYoutube(v)
-    )
-      continue
+    if (!voce?.tmdb_id || !voce.media_type || eYoutube(v)) continue
     const titolo = voce.titolo || v.name
     const base = {
       id: v.id,
@@ -46,12 +39,8 @@ export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming
       file: v.name,
       poster: posterUrl(voce.poster_path, 'w185'),
     }
-    if (!campione) {
-      film.push(base)
-      continue
-    }
     const fonti = [v.name, v.cartella, v.serie, v.sopra].filter((s): s is string => !!s)
-    const scheda = dati?.get(factsKey(voce.media_type, voce.tmdb_id))
+    const scheda = dati.get(factsKey(voce.media_type, voce.tmdb_id))
     const anno = scheda?.year ?? fonti.map((s) => analizzaNomeFilm(s).anno).find(Boolean)
     const episodio =
       voce.media_type === 'tv' && voce.episodio != null
@@ -60,6 +49,7 @@ export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming
     film.push({
       ...base,
       titolo: titolo + episodio,
+      episodio: episodio.slice(3),
       anno,
       dati: scheda,
       supporto: formato(fonti.join(' / '), anno),
@@ -68,7 +58,24 @@ export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming
     })
   }
   // Edizioni e parti distinte restano raggiungibili tramite il loro id di file.
-  return film.sort(
-    (a, b) => a.titolo.localeCompare(b.titolo, 'it', { numeric: true }) || a.id.localeCompare(b.id),
-  )
+  const ordine = new Intl.Collator('it', { numeric: true })
+  return film.sort((a, b) => ordine.compare(a.titolo, b.titolo) || a.id.localeCompare(b.id))
+}
+
+function normalizza(t: string) {
+  return t
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/([se])0+(?=\d)/g, '$1')
+    .trim()
+}
+export function cerca(film: FilmCorsia[], query: string) {
+  const termini = normalizza(query).split(' ').filter(Boolean)
+  if (!termini.length) return film
+  return film.filter((f) => {
+    const testo = normalizza([f.titolo, f.file, f.supporto, f.anno].join(' '))
+    return termini.every((t) => testo.includes(t))
+  })
 }

@@ -23,14 +23,50 @@ it('raggruppa le VHS per copertina e tiene manifesti e televisore fuori dalla se
   }
 })
 
-it.each([1, 31, 720])('associa le %i VHS reali alle celle corrette anche con una fila incompleta', (totale) => {
-  const [vhs] = allestisci(new T.Scene(), new T.Texture(), { texture: new T.Texture(), totale })
-  const posti: number[] = vhs.userData.posti
-  expect(vhs.count).toBe(totale)
-  expect([...posti].sort((a, b) => a - b)).toEqual(Array.from({ length: totale }, (_, i) => i))
-  const uv = vhs.geometry.getAttribute('casella')
-  posti.forEach((n, i) => {
-    expect(uv.getX(i)).toBe(n % 30)
-    expect(uv.getY(i)).toBe(Math.ceil(totale / 30) - 1 - Math.floor(n / 30))
+it.each([1, 31, 720])(
+  'associa le %i VHS reali alle celle corrette anche con una fila incompleta',
+  (totale) => {
+    const [vhs] = allestisci(new T.Scene(), new T.Texture(), { texture: new T.Texture(), totale })
+    const posti: number[] = vhs.userData.posti
+    expect(vhs.count).toBe(totale)
+    expect([...posti].sort((a, b) => a - b)).toEqual(Array.from({ length: totale }, (_, i) => i))
+    const uv = vhs.geometry.getAttribute('casella')
+    posti.forEach((n, i) => {
+      expect(uv.getX(i)).toBe(n % 30)
+      expect(uv.getY(i)).toBe(Math.ceil(totale / 30) - 1 - Math.floor(n / 30))
+    })
+  },
+)
+
+it('un risultato singolo si può prendere al centro dello schermo', () => {
+  const scena = new T.Scene()
+  const facce = allestisci(scena, new T.Texture(), {
+    texture: new T.Texture(),
+    totale: 1,
+    film: [{ supporto: 'Blu-ray' }],
   })
+  scena.updateMatrixWorld()
+  const raggio = new T.Raycaster(
+    new T.Vector3(-0.89, 1.51, 2.982),
+    new T.Vector3(-0.46, 0.065, 0).normalize(),
+  )
+  expect(raggio.intersectObjects(facce)).toHaveLength(1)
+})
+
+it('ogni faccia individua il guscio dello stesso supporto', () => {
+  const scena = new T.Scene()
+  const [facce] = allestisci(scena, new T.Texture(), {
+    texture: new T.Texture(),
+    totale: 3,
+    film: [{ supporto: 'VHS' }, { supporto: 'DVD' }, { supporto: 'Blu-ray' }],
+  })
+  const gusci = scena.getObjectByName('gusci') as T.InstancedMesh
+  const mat = new T.Matrix4()
+  expect(gusci.count).toBe(3)
+  for (let i = 0; i < 3; i++) {
+    gusci.getMatrixAt(facce.userData.corpi[i], mat)
+    expect(new T.Vector3().setFromMatrixScale(mat).y).toBeCloseTo(
+      [0.252, 0.233, 0.211][facce.userData.posti[i]],
+    )
+  }
 })

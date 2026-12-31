@@ -29,6 +29,14 @@ export function atlante(film: FilmCorsia[], limite: number, ridisegna: () => voi
     const parole = titolo.match(/.{1,13}(?:\s|$)|\S{1,13}/g) ?? [titolo]
     parole.slice(0, 6).forEach((p, j) => c.fillText(p, x + w / 2, y + 52 + j * 17, w - 10))
   })
+  const gruppi = new Map<string, number[]>()
+  film.forEach(({ poster }, i) => {
+    if (!poster) return
+    const posizioni = gruppi.get(poster) ?? []
+    posizioni.push(i)
+    gruppi.set(poster, posizioni)
+  })
+  const richieste = Array.from(gruppi)
   let annullato = false,
     errori = 0,
     prossimo = 0,
@@ -39,17 +47,26 @@ export function atlante(film: FilmCorsia[], limite: number, ridisegna: () => voi
     ridisegna()
   }
   async function carica() {
-    while (!annullato && prossimo < film.length) {
-      const i = prossimo++,
-        url = film[i].poster
-      if (!url) continue
+    while (!annullato && prossimo < richieste.length) {
+      const [url, indici] = richieste[prossimo++]
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.src = url
       try {
         await img.decode()
         if (annullato) return
-        c.drawImage(img, dx(i), dy(i), w, h)
+        // Una sola decodifica per tutti gli episodi della stessa serie.
+        for (const i of indici) {
+          c.drawImage(img, dx(i), dy(i), w, h)
+          const sigla = film[i].episodio
+          if (sigla) {
+            c.fillStyle = '#101425ee'
+            c.fillRect(dx(i), dy(i) + h * 0.83, w, h * 0.17)
+            c.fillStyle = '#ffdc8d'
+            c.font = 'bold ' + Math.floor(h * 0.113) + 'px Arial'
+            c.fillText(sigla, dx(i) + w / 2, dy(i) + h * 0.955, w * 0.9)
+          }
+        }
         if (!timer) timer = window.setTimeout(aggiorna, campione ? 80 : 850)
       } catch {
         errori++

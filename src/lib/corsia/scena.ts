@@ -1,3 +1,5 @@
+import { supporti, type Supporto } from './formati'
+import { colori } from './formati'
 import * as T from 'three'
 import { alone, insegna, superficie } from './materiali'
 
@@ -29,15 +31,29 @@ export const titoli = [
 ]
 export const righe = [0, 26.5, 53, 78.2, 100]
 
-export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T.Texture; totale: number }) {
+export function allestisci(
+  scena: T.Scene,
+  foto: T.Texture,
+  reali?: { texture: T.Texture; totale: number; film?: { supporto?: Supporto }[] },
+) {
   scena.background = new T.Color(0x181329)
   scena.fog = new T.FogExp2(0x23152d, 0.043)
   const venatura = superficie('legno')
-  const legno = new T.MeshStandardMaterial({ map: venatura, roughness: 0.49, bumpMap: venatura, bumpScale: 0.004 })
+  const legno = new T.MeshStandardMaterial({
+    map: venatura,
+    roughness: 0.49,
+    bumpMap: venatura,
+    bumpScale: 0.004,
+  })
   const opaco = new T.MeshLambertMaterial()
   const plastica = new T.MeshStandardMaterial({ roughness: 0.29, metalness: 0.09 })
   const luce = new T.MeshBasicMaterial()
-  const stampa = new T.MeshPhysicalMaterial({ map: foto, roughness: 0.52, clearcoat: 0.65, clearcoatRoughness: 0.22 })
+  const stampa = new T.MeshPhysicalMaterial({
+    map: foto,
+    roughness: 0.52,
+    clearcoat: 1,
+    clearcoatRoughness: 0.19,
+  })
   const piano = new T.PlaneGeometry()
   const cubo = new T.BoxGeometry()
   const veli = new T.MeshBasicMaterial({
@@ -46,8 +62,21 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
     depthWrite: false,
     blending: T.AdditiveBlending,
   })
-  const ombra = new T.MeshBasicMaterial({ map: veli.map, transparent: true, depthWrite: false, opacity: 0.91 })
-  const etichetta = new T.MeshBasicMaterial({ map: insegna('L.  5.000', '#fff1bb', '#27152a') })
+  const ombra = new T.MeshBasicMaterial({
+    map: veli.map,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.91,
+  })
+  const etichette = new Map(
+    supporti.map((s, i) => [
+      s,
+      new T.MeshBasicMaterial({ map: insegna(s, ['#882b22', '#453a50', '#10467c'][i], '#fff4d8') }),
+    ]),
+  )
+  const gusci = plastica.clone()
+  const indici = new Map<T.BufferGeometry, number[]>()
+  let corpi = 0
   const lotti = new Map<T.Material, Map<T.BufferGeometry, { matrice: T.Matrix4; colore: T.Color }[]>>()
   const copertine: T.InstancedMesh[] = []
   const locandine: T.BufferGeometry[] = titoli.map((_, i) => {
@@ -60,6 +89,10 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
         ((i % 6) + 0.015 + 0.97 * uv.getX(k)) / 6,
         1 - righe[r + 1 - uv.getY(k)] / 100 + (uv.getY(k) ? -0.003 : 0.003),
       )
+    if (i % 3 !== 0)
+      for (let k = 0; k < 4; k++)
+        if (uv.getY(k) < 1 - righe[r] / 100 - 0.01)
+          uv.setY(k, uv.getY(k) + (0.088 * (righe[r + 1] - righe[r])) / 100)
     return g
   })
   const vhs = stampa.clone()
@@ -73,7 +106,9 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
         'attribute vec2 casella;\n' +
         shader.vertexShader.replace(
           '#include <uv_vertex>',
-          '#include <uv_vertex>\nvMapUv=(casella+vec2(.02)+uv*.96)/vec2(30.,' + Math.ceil(reali.totale / 30) + '.);',
+          '#include <uv_vertex>\nvMapUv=(casella+vec2(.02)+uv*.96)/vec2(30.,' +
+            Math.ceil(reali.totale / 30) +
+            '.);',
         )
     }
   }
@@ -106,7 +141,9 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
     rosso = '#aa172c'
   function targa(t: string, x: number, y: number, z: number, w: number, h: number, giro = 0, neon = false) {
     pezzo(
-      new T.MeshBasicMaterial({ map: insegna(t, neon ? '#2a0f24' : '#131e3c', neon ? '#ff3658' : '#ffce65', neon) }),
+      new T.MeshBasicMaterial({
+        map: insegna(t, neon ? '#2a0f24' : '#131e3c', neon ? '#ff3658' : '#ffce65', neon),
+      }),
       bianco,
       x,
       y,
@@ -206,29 +243,41 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
           const q = z + (i - 4.5) * 0.164
           const n = (b * 37 + j * 11 + i * 7 + (lato + 1) * 5) % 24
           // Prima le due file ad altezza d'occhio, partendo dal centro dell'ingresso.
+          const fila = [5, 4, 3, 2, 0, 1][j]
+          const colonna = [9, 7, 5, 3, 1, 0, 2, 4, 6, 8][i]
+          // Riunisci i risultati brevi di fronte alla camera anziché dividerli tra i due lati.
           const posto =
-            b * 120 + [5, 4, 3, 2, 0, 1][j] * 20 + [9, 7, 5, 3, 1, 0, 2, 4, 6, 8][i] * 2 + (lato === 1 ? 1 : 0)
+            reali && reali.totale <= 60
+              ? b * 120 + (lato === 1 ? 60 : 0) + fila * 10 + colonna
+              : b * 120 + fila * 20 + colonna * 2 + (lato === 1 ? 1 : 0)
           if (reali && posto >= reali.totale) continue
+          const s = reali?.film?.[posto]?.supporto ?? (reali ? 'VHS' : supporti[n % 3])
+          const sagoma = s === 'VHS' ? 0.252 : s === 'DVD' ? 0.233 : 0.211
+          const dorso = s === 'VHS' ? 0.044 : 0.022
+          const angolo = -0.105 - (n % 4) * 0.009
           const a = 1.36 + (n % 5) * 0.006
-          const h = y + 0.147
-          pezzo(plastica, n % 9 === 0 ? '#384f87' : nero, lato * a, h, q, 0.158, 0.252, 0.044, ang, cubo, -0.135)
+          const h = y + 0.019 + sagoma / 2
+          const fascia = s === 'Blu-ray' ? 0.016 : 0
+          pezzo(gusci, colori[s], lato * a, h, q, 0.158, sagoma, dorso, ang, cubo, angolo)
+          const geometria = reali ? faccia : locandine[n]
+          const istanze = indici.get(geometria) ?? []
+          istanze.push(corpi++)
+          indici.set(geometria, istanze)
           if (reali) posti.push(posto)
           pezzo(
             reali ? vhs : stampa,
             bianco,
-            lato * (a - 0.023),
-            h + 0.003,
+            lato * (a - dorso / 2 - 0.001 + (fascia / 2) * Math.sin(angolo)),
+            h + 0.002 - fascia / 2,
             q,
             0.15,
-            0.235,
+            sagoma - 0.015 - fascia,
             1,
             ang,
-            reali ? faccia : locandine[n],
-            -0.135,
+            geometria,
+            angolo,
           )
-          if (i % 3 === 0) pezzo(etichetta, bianco, lato * 1.247, y - 0.004, q, 0.091, 0.019, 1, ang, piano)
-          if (n % 7 === 0)
-            pezzo(plastica, '#e8241b', lato * (a - 0.039), h - 0.09, q + 0.041, 0.055, 0.018, 0.002, ang, cubo, -0.135)
+          pezzo(etichette.get(s)!, bianco, lato * 1.243, y - 0.004, q, 0.094, 0.018, 1, ang, piano)
           pezzo(ombra, '#000000', lato * a, y + 0.019, q, 0.22, 0.21, 1, 0, piano, -Math.PI / 2)
         }
       }
@@ -246,7 +295,18 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
     pezzo(veli, '#ff1947', 0, 2.5, z + 0.19 * fronte, 5, 2, 1, giro, piano)
     for (const i of [-1, 0, 1]) {
       pezzo(opaco, nero, i * 1.23, 1.26, z + 0.1 * fronte, 0.77, 1.15, 0.07)
-      pezzo(manifesti, bianco, i * 1.23, 1.26, z + 0.14 * fronte, 0.715, 1.09, 1, giro, locandine[8 + fronte * 4 + i])
+      pezzo(
+        manifesti,
+        bianco,
+        i * 1.23,
+        1.26,
+        z + 0.14 * fronte,
+        0.715,
+        1.09,
+        1,
+        giro,
+        locandine[8 + fronte * 4 + i],
+      )
     }
   }
   pezzo(ombra, '#000000', 0, 0.009, -6.69, 5, 1.9, 1, 0, piano, -Math.PI / 2)
@@ -277,6 +337,7 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
       pezzo(luce, '#ffe7ba', lato * 1.287, 2.016, z, 0.026, 0.014, 1.65)
       for (let j = 0; j < 6; j++) {
         const y = 0.23 + j * 0.306
+        pezzo(luce, lato === 1 ? '#eedcc1' : '#ffd2aa', lato * 1.29, y + 0.294, z, 0.008, 0.004, 1.63)
         pezzo(plastica, '#786355', lato * 1.259, y + 0.028, z, 0.008, 0.009, 1.68)
       }
     }
@@ -296,7 +357,9 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
         g.setAttribute(
           'casella',
           new T.InstancedBufferAttribute(
-            new Float32Array(posti.flatMap((n) => [n % 30, Math.ceil(reali.totale / 30) - 1 - Math.floor(n / 30)])),
+            new Float32Array(
+              posti.flatMap((n) => [n % 30, Math.ceil(reali.totale / 30) - 1 - Math.floor(n / 30)]),
+            ),
             2,
           ),
         )
@@ -307,7 +370,9 @@ export function allestisci(scena: T.Scene, foto: T.Texture, reali?: { texture: T
         mesh.name = String(locandine.indexOf(g))
         copertine.push(mesh)
       }
-      mesh.castShadow = m === legno || m === plastica || m === opaco
+      if (m === gusci) mesh.name = 'gusci'
+      if (indici.has(g)) mesh.userData.corpi = indici.get(g)
+      mesh.castShadow = m === gusci || m === legno || m === plastica || m === opaco
       mesh.receiveShadow = !m.transparent && !(m instanceof T.MeshBasicMaterial)
       scena.add(mesh)
     }

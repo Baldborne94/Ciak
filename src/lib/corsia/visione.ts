@@ -1,12 +1,13 @@
 import { bancone, creaDisco } from './banco'
-import { cella, colori } from './scaffale'
+import { cella } from './scaffale'
+import { colori } from './formati'
 import { inventario, type Supporto } from './formati'
 import { logFailure } from '../logFailure'
 import { meccanica } from './meccanica'
 import type { FilmCorsia } from './catalogo'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import { tela, superficie } from './materiali'
+import { tela } from './materiali'
 import { righe, titoli } from './scena'
 
 export function sequenza(secondi: number) {
@@ -42,11 +43,11 @@ export function visione(
   ambiente: T.Texture,
   foto: T.Texture,
   n: number,
-  reale?: FilmCorsia,
-  campione?: { s: Supporto; sfondo: T.CanvasTexture; origine?: T.Vector3 },
+  reale: FilmCorsia | undefined,
+  edizione: { s: Supporto; sfondo: T.CanvasTexture; origine?: T.Vector3 },
 ) {
   const titolo = reale?.titolo ?? titoli[n]
-  const supporto = campione?.s ?? 'VHS',
+  const supporto = edizione.s,
     disco = supporto !== 'VHS'
   const codice = inventario(reale?.id ?? titolo)
   const carica = new AbortController()
@@ -186,7 +187,7 @@ export function visione(
     stampa.scale.y = 0.891
     stampa.position.y = -0.12
   }
-  if (campione) {
+  {
     const adesivo = scritta(anta, codice, 1.06, -0.915, 0.04, 0.47, 0.093, '#f1deb0', '#382028')
     adesivo.rotation.z = 0.057
   }
@@ -212,29 +213,17 @@ export function visione(
     )
     c.fillStyle = '#fff7e2'
     c.font = 'bold 22px Arial'
-    const testo = campione
-      ? [
-          'CIAK VIDEO',
-          supporto,
-          [reale?.anno, reale?.minuti ? reale.minuti + ' min' : ''].filter(Boolean).join('   /   '),
-          reale?.dati?.genres.slice(0, 2).join(' • ') ?? '',
-          '',
-          reale?.dati?.directors[0] ? (reale.dati.episodes ? 'CREAZIONE' : 'REGIA') : '',
-          reale?.dati?.directors[0] ?? '',
-          '',
-          codice,
-        ]
-      : [
-          'CIAK VIDEO',
-          'COLLEZIONE 1997',
-          '',
-          'Edizione noleggio',
-          'Nastro magnetico',
-          'PAL   /   Colore',
-          '',
-          'VHS    •    HI-FI',
-          'STEREO',
-        ]
+    const testo = [
+      'CIAK VIDEO',
+      supporto,
+      [reale?.anno, reale?.minuti ? reale.minuti + ' min' : ''].filter(Boolean).join('   /   '),
+      reale?.dati?.genres.slice(0, 2).join(' • ') ?? '',
+      '',
+      reale?.dati?.directors[0] ? (reale.dati.episodes ? 'CREAZIONE' : 'REGIA') : '',
+      reale?.dati?.directors[0] ?? '',
+      '',
+      codice,
+    ]
     testo.forEach((v, i) => c.fillText(v, 252, 151 + i * 34, 228))
     c.fillStyle = '#e3b247'
     c.fillRect(24, 470, 462, 4)
@@ -256,7 +245,7 @@ export function visione(
     c.fillRect(27, 640, 458, 139)
     c.fillStyle = '#101723'
     c.font = 'bold 32px monospace'
-    c.fillText(campione ? codice : 'CV-97-' + String(n + 1).padStart(3, '0'), 46, 726)
+    c.fillText(codice, 46, 726)
     for (let i = 0; i < 54; i++) c.fillRect(268 + i * 3.7, 666, 1 + ((i * 7) % 3), 86)
   })
   oggetto(
@@ -267,29 +256,8 @@ export function visione(
     0,
     -0.179,
   ).rotation.y = Math.PI
-  const banco = new T.Group()
-  set.add(banco)
-  const piano = superficie('legno')
-  piano.repeat.set(2, 3)
-  box(
-    banco,
-    new T.MeshStandardMaterial({ map: piano, bumpMap: piano, bumpScale: 0.005, roughness: 0.47 }),
-    0,
-    -1.205,
-    0,
-    15,
-    0.1,
-    12,
-  )
-  box(banco, resina('#2e243c'), 0, 2, -2.5, 15, 7, 0.2)
-  for (const x of [-1, 1]) {
-    box(banco, pieno(x === 1 ? '#559aff' : '#f26146'), x * 2.52, 1, -2.35, 0.04, 5, 0.05)
-    const lampada = new T.PointLight(x === 1 ? 0x3377ff : 0xff3225, 6, 4)
-    lampada.position.set(x * 2.5, 0.4, -1.95)
-    banco.add(lampada)
-  }
   // La cassetta entra con lo sportellino verso le testine e le bobine in alto.
-  const aggiornaBanco = campione ? bancone(vcr, supporto) : undefined
+  const aggiornaBanco = bancone(vcr, supporto)
   let sportello: T.Mesh | undefined, led: T.Mesh | undefined
   const bobine: T.Group[] = []
   if (disco) creaDisco(nastro, supporto, titolo, codice)
@@ -341,10 +309,8 @@ export function visione(
       for (let i = 0; i < 10; i++)
         box(nastro, grigio, lato * 0.91, 0.12, i * 0.068 - 0.31, 0.05, 0.009, 0.009)
     }
-    scritta(nastro, campione ? codice : 'VHS', 0, 0.128, 0, 0.39, 0.12).rotation.x = -Math.PI / 2
+    scritta(nastro, codice, 0, 0.128, 0, 0.39, 0.12).rotation.x = -Math.PI / 2
     scritta(nastro, titolo.toUpperCase(), 0, 0, 0.525, 1.38, 0.174, '#e6dbc4', '#161821')
-    if (!campione)
-      box(vcr, new T.MeshStandardMaterial({ map: superficie('legno') }), 0, -0.57, 0.1, 9, 0.14, 6)
     box(vcr, grigio, 0, 0, -1.34, 4.2, 0.83, 2.6, 0.04)
     box(vcr, nero, 0, 0.267, 0.02, 4.2, 0.27, 0.12)
     box(vcr, nero, 0, -0.283, 0.02, 4.2, 0.24, 0.12)
@@ -357,7 +323,6 @@ export function visione(
     sportello = box(vcr, grigio, 0, 0, 0.056, 2, 0.316, 0.024)
     scritta(vcr, 'CIAK    VHS', -1.52, 0.279, 0.09, 0.78, 0.135)
     scritta(vcr, 'HI-FI    STEREO', 1.45, 0.279, 0.09, 0.87, 0.11)
-    if (!campione) scritta(vcr, 'SP    0:00:00', 0, -0.283, 0.091, 1.13, 0.16, '#031313', '#72ffdf')
     for (let i = 0; i < 6; i++)
       box(vcr, i === 5 ? resina('#b02621') : alluminio, 0.89 + i * 0.19, -0.28, 0.104, 0.15, 0.075, 0.05)
     led = box(vcr, pieno('#67ffad'), -0.81, -0.28, 0.101, 0.06, 0.025, 0.02)
@@ -504,7 +469,7 @@ export function visione(
       box(sala, velluto, (j + (i % 2) * 0.5) * 0.8, -1.87 + i * 0.09, 1 + i * 0.82, 0.77, 0.94, 0.33, 0.15)
   const scalaCustodia = custodia.scale.clone()
   const presa = performance.now()
-  const durata = campione && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 430 : 0
+  const durata = !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 430 : 0
   let via: number | null = null,
     frame = 0,
     rotazione = -0.34
@@ -526,22 +491,21 @@ export function visione(
     camera.updateProjectionMatrix()
     custodia.visible = t < 0.88
     const solleva = durata && via === null ? T.MathUtils.smoothstep(performance.now() - presa, 0, durata) : 1
-    banco.visible = !campione && t < 0.88
-    if (campione) set.background = f.sala ? null : campione.sfondo
+    set.background = f.sala ? null : edizione.sfondo
     vcr.visible = t >= 0.88 && !f.sala
-    nastro.visible = !f.sala && (!campione || apri > 0.02)
+    nastro.visible = !f.sala && apri > 0.02
     sala.visible = f.sala
     if (!f.sala) {
       custodia.scale.copy(scalaCustodia)
       custodia.rotation.set(0, rotazione * (1 - apri), 0)
       custodia.position.set(0.56 * apri - 3.6 * f.estrazione, 0, 0)
       const decollo = T.MathUtils.smoothstep(t, 0, 0.88)
-      if (campione?.origine && solleva < 1) {
+      if (edizione.origine && solleva < 1) {
         const k = 1 - solleva
-        custodia.position.set(campione.origine.x * 1.71 * rapporto * k, campione.origine.y * 1.71 * k, 0)
+        custodia.position.set(edizione.origine.x * 1.71 * rapporto * k, edizione.origine.y * 1.71 * k, 0)
         custodia.scale.multiplyScalar(1 - 0.68 * k)
       }
-      const vassoio = aggiornaBanco?.(t) ?? 0
+      const vassoio = aggiornaBanco(t)
       nastro.position.set(
         0.56 * apri * (1 - decollo),
         0.4 * decollo * (1 - f.avvicina),
@@ -551,7 +515,7 @@ export function visione(
         .copy(custodia.quaternion)
         .multiply(new T.Quaternion().setFromEuler(new T.Euler(Math.PI / 2, 0, Math.PI / 2, 'ZXY')))
         .slerp(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.82 * (1 - f.avvicina)), decollo)
-      if (campione) {
+      {
         if (t < 0) {
           nastro.position.copy(custodia.position)
           nastro.position.z = -0.024
@@ -573,14 +537,9 @@ export function visione(
       }
       const apertura = T.MathUtils.smoothstep(t, 1.66, 1.98) - T.MathUtils.smoothstep(t, 3.43, 3.61)
       if (sportello) {
-        if (campione) {
-          const a = apertura * Math.PI * 0.49
-          sportello.rotation.x = a
-          sportello.position.set(0, 0.158 * (1 - Math.cos(a)), 0.056 - 0.158 * Math.sin(a))
-        } else {
-          sportello.scale.y = 1 - 0.99 * apertura
-          sportello.position.y = 0.158 * apertura
-        }
+        const a = apertura * Math.PI * 0.49
+        sportello.rotation.x = a
+        sportello.position.set(0, 0.158 * (1 - Math.cos(a)), 0.056 - 0.158 * Math.sin(a))
       }
       if (led) led.visible = t > 3.4
       const k = 1 - f.buio
@@ -630,7 +589,7 @@ export function visione(
     cancelAnimationFrame(frame)
     disegna()
   }
-  if (campione && reale?.hd) {
+  if (reale?.hd) {
     const signal = carica.signal
     void fetch(reale.hd, { signal })
       .then(async (res) => {
