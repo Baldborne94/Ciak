@@ -2,6 +2,17 @@ import { expect, test, vi } from 'vitest'
 import { catalogo, cerca } from './catalogo'
 import type { VideoFile } from '../fileVideo'
 import type { VoceStreaming } from '../streaming'
+test('per Oz senza l’elenco delle librerie usa l’anno di Jellyfin solo in mancanza di altre date', () => {
+  const video = [
+    { id: 'uno', name: 'Oz.S01E01.mkv', cartella: 'S01', annoProduzione: 1997 },
+    { id: 'due', name: 'Oz.S01E02.mkv', cartella: 'S01', serie: 'Oz (1997)', annoProduzione: 2008 },
+  ] as VideoFile[]
+  const archivio = new Map(
+    video.map((v) => [v.id, { media_type: 'tv', tmdb_id: 3322, titolo: 'Oz' } as VoceStreaming]),
+  )
+  expect(catalogo(video, archivio).map((f) => f.supporto)).toEqual(['DVD', 'DVD'])
+})
+
 test('Oz S01E01 non confonde il primo episodio con il decimo o Oz con Ozark', () => {
   const film = ['Oz · S1E1', 'Oz · S1E10', 'Ozark · S1E1'].map((titolo, i) => ({
     titolo,

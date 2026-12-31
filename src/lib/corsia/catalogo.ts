@@ -41,7 +41,8 @@ export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming
     }
     const fonti = [v.name, v.cartella, v.serie, v.sopra].filter((s): s is string => !!s)
     const scheda = dati.get(factsKey(voce.media_type, voce.tmdb_id))
-    const anno = scheda?.year ?? fonti.map((s) => analizzaNomeFilm(s).anno).find(Boolean)
+    // Senza accesso alle radici Jellyfin può rimanere solo la cartella S01.
+    const anno = scheda?.year ?? fonti.map((s) => analizzaNomeFilm(s).anno).find(Boolean) ?? v.annoProduzione
     const episodio =
       voce.media_type === 'tv' && voce.episodio != null
         ? ' · ' + (voce.stagione != null ? 'S' + voce.stagione : '') + 'E' + voce.episodio

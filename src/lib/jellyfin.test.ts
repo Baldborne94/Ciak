@@ -114,6 +114,11 @@ describe('videoDaJellyfin', () => {
     expect(v).toMatchObject({ categoria: 'FILM', cartella: null })
   })
 
+  it('conserva l’anno dell’episodio anche senza conoscere la radice della libreria', () => {
+    const [v] = videoDaJellyfin([{ Id: ID, Type: 'Episode', Path: '/media/Oz (1997)/S01/Oz.S01E01.mkv', ProductionYear: 1997 }], [])
+    expect(v.annoProduzione).toBe(1997)
+  })
+
   it('senza librerie (utente non amministratore) la cartella è quella del file', () => {
     const [v] = videoDaJellyfin([{ Id: ID, Type: 'Movie', Path: '/media/FILM/Alien (1979)/Alien.mp4' }], [])
     expect(v).toMatchObject({ categoria: null, cartella: 'Alien (1979)' })

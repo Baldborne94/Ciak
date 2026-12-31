@@ -39,6 +39,7 @@ export interface VideoFile {
   sopra?: string | null
   // Quando è arrivato nella cartella (ISO), per «Aggiunti di recente».
   aggiunto?: string | null
+  annoProduzione?: number
   // Quanto dura, in secondi, quando chi lo elenca lo sa (il server di casa;
   // la cartella no, servirebbe aprire ogni file).
   durata?: number | null
