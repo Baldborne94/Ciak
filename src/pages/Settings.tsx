@@ -24,6 +24,7 @@ import ProfiloBambiniImpostazioni from '../components/ProfiloBambiniImpostazioni
 import AddobbiImpostazioni from '../components/AddobbiImpostazioni'
 import SguardoImpostazioni from '../components/SguardoImpostazioni'
 import FuoriCasaImpostazioni from '../components/FuoriCasaImpostazioni'
+import AmbilightImpostazioni from '../components/AmbilightImpostazioni'
 import Conversione4kImpostazioni from '../components/Conversione4kImpostazioni'
 import MonitorSigle from '../components/MonitorSigle'
 
@@ -433,6 +434,8 @@ export default function Settings() {
         <AddobbiImpostazioni />
 
         <SguardoImpostazioni />
+
+        <AmbilightImpostazioni />
 
         <Conversione4kImpostazioni />
 

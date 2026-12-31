@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { leggiAmbilight } from '../lib/ambilight'
 import { misuraDi } from '../lib/comeArriva'
 import { useElementoVideo } from '../lib/useElementoVideo'
 
@@ -20,12 +21,12 @@ function menoAnimazioni(): boolean {
 export default function Ambilight({ videoRef, spento, limita4k = false, children }: { limita4k?: boolean; videoRef: RefObject<HTMLVideoElement>; spento: boolean; children: ReactNode }) {
   const video = useElementoVideo(videoRef)
   const tela = useRef<HTMLCanvasElement>(null)
-  const [ridotte] = useState(menoAnimazioni)
+  const [abilitato] = useState(() => leggiAmbilight() && !menoAnimazioni())
   // Anche una tela piccola può obbligare il browser a copiare il fotogramma
   // 4K dalla GPU. Riattiviamo l'alone quando il flusso scende a Full HD.
   const [ultraHd, setUltraHd] = useState(false)
   useEffect(() => {
-    if (!video || !limita4k) return
+    if (!abilitato || !video || !limita4k) return
     const aggiorna = () => setUltraHd(misuraDi(video.videoWidth, video.videoHeight) === '4K')
     aggiorna()
     video.addEventListener('resize', aggiorna)
@@ -34,8 +35,8 @@ export default function Ambilight({ videoRef, spento, limita4k = false, children
       video.removeEventListener('resize', aggiorna)
       video.removeEventListener('loadedmetadata', aggiorna)
     }
-  }, [video, limita4k])
-  const attivo = !spento && !ridotte && !(limita4k && ultraHd)
+  }, [abilitato, video, limita4k])
+  const attivo = abilitato && !spento && !(limita4k && ultraHd)
 
   useEffect(() => {
     const c = tela.current
