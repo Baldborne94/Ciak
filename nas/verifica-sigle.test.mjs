@@ -30,7 +30,7 @@ it('due corrispondenze e la mediana devono concordare', () => {
   expect(concordano({da:170,a:198},{da:171,a:197},true,31)).toBe(true)
 })
 
-it('separa le stagioni, non conta gli orfani e non altera i JSON della scansione', () => {
+it('separa le stagioni, non conta gli orfani e non altera i JSON della scansione', async () => {
   const dir = mkdtempSync(join(tmpdir(),'ciak-verifica-'))
   try {
     const radice = join(dir,'Serie')
@@ -46,10 +46,10 @@ it('separa le stagioni, non conta gli orfani e non altera i JSON della scansione
     const sorgente = join(dir,id+'.json')
     writeFileSync(sorgente,raw)
     writeFileSync(join(dir,'orfano.json'),raw)
-    expect(verifica(dir,[radice],0)).toMatchObject({totale:2,analizzati:1,code:1,daVerificare:1})
+    expect(await verifica(dir,[radice],0)).toMatchObject({totale:2,analizzati:1,code:1,daVerificare:1})
     expect(readFileSync(sorgente,'utf8')).toBe(raw)
     expect(readFileSync(join(dir,'verifiche','stato.json'),'utf8')).not.toContain(nome)
     writeFileSync(file,'edizione diversa')
-    expect(verifica(dir,[radice],0).errori).toBe(1)
+    expect((await verifica(dir,[radice],0)).errori).toBe(1)
   } finally { rmSync(dir,{recursive:true,force:true}) }
 })

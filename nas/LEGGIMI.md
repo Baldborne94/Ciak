@@ -294,6 +294,12 @@ dall'indice. Due devono confermare la musica in tutti e sei i blocchi
 del capitolo. Resta necessario il controllo video. Le verifiche già
 memorizzate non vengono invalidate automaticamente.
 
+Se manca ancora un marcatore, il verificatore confronta la musica e il
+montaggio con due episodi vicini anche senza capitoli. Su Linux sospende
+questi confronti se il carico raggiunge 2,7, la memoria disponibile scende
+sotto 800.000 KiB o la pressione su disco o memoria supera le soglie.
+Riprova dopo 30 secondi e conserva i risultati nel rapporto per file.
+
 Se FFmpeg si ferma su un pacchetto audio difettoso, il controllo riprova
 una volta con una soglia di errore del 2% e scarta l'audio se la durata
 si discosta di oltre il 2% o di oltre 0,6 secondi. Per i marcatori ancora
