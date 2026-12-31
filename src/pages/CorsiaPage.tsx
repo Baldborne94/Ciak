@@ -103,16 +103,14 @@ export default function CorsiaPage({
           )}
           {film && stato === 'pronta' && (
             <select
-              aria-label={campione ? 'Scegli un titolo' : 'Scegli un film'}
+              aria-label="Scegli un titolo"
               className="max-w-[35vw] bg-black p-1"
               value=""
               onChange={(e) => {
                 if (e.target.value) motore.current?.prendi(Number(e.target.value))
               }}
             >
-              <option value="">
-                {campione ? 'Titoli' : 'Film'} ({film.length})
-              </option>
+              <option value="">Titoli ({film.length})</option>
               {film.map((f, i) => (
                 <option key={f.id} value={i}>
                   {f.titolo} · {f.supporto && f.supporto + ' · '}
@@ -137,7 +135,7 @@ export default function CorsiaPage({
       ) : stato === 'pronta' ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
           <div className="text-xs sm:text-sm">
-            <p>Trascina per guardarti intorno · Tocca una VHS</p>
+            <p>Trascina per guardarti intorno · Tocca una custodia</p>
             <p className="hidden sm:block">WASD per camminare · Frecce per avanzare e girarti</p>
             <button
               className="pointer-events-auto mt-2 text-projector underline"
@@ -209,7 +207,7 @@ export default function CorsiaPage({
         >
           <h2
             className={
-              campione && play
+              play
                 ? 'sr-only'
                 : 'absolute top-4 inset-x-0 text-center font-display text-2xl tracking-wider text-projector'
             }
@@ -219,24 +217,22 @@ export default function CorsiaPage({
           <div className="absolute bottom-0 inset-x-0 flex flex-wrap items-center justify-center gap-3 bg-gradient-to-t from-black/90 to-transparent p-4 pt-8">
             {!play && (
               <>
-                {campione && (
-                  <label>
-                    Formato{' '}
-                    <select
-                      className="bg-black"
-                      value={supporto}
-                      onChange={(e) => {
-                        const s = e.target.value as Supporto
-                        imposta(s)
-                        motore.current?.cambia(s)
-                      }}
-                    >
-                      {supporti.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
-                    </select>
-                  </label>
-                )}
+                <label>
+                  Formato{' '}
+                  <select
+                    className="bg-black"
+                    value={supporto}
+                    onChange={(e) => {
+                      const s = e.target.value as Supporto
+                      imposta(s)
+                      motore.current?.cambia(s)
+                    }}
+                  >
+                    {supporti.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </label>
                 <label className="flex items-center gap-2 text-sm">
                   Ruota
                   <input

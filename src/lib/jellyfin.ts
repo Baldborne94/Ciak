@@ -236,6 +236,7 @@ export interface ElementoGrezzo {
   Name?: string
   Path?: string
   DateCreated?: string
+  ProductionYear?: number
   // Quanti file ha: più di uno quando Jellyfin li tiene come versioni dello
   // stesso film (vedi espandiVersioni).
   MediaSourceCount?: number
@@ -301,6 +302,7 @@ export function videoDaJellyfin(elementi: ElementoGrezzo[], librerie: LibreriaGr
       sopra,
       categoria,
       aggiunto: e.DateCreated ?? null,
+      ...(e.ProductionYear ? { annoProduzione: e.ProductionYear } : {}),
       // La durata: il peso Jellyfin non lo dice, e senza un promo di dieci
       // secondi passava per un film (vedi senzaExtra).
       ...(e.RunTimeTicks ? { durata: Math.round(e.RunTimeTicks / 1e7) } : {}),

@@ -1,9 +1,9 @@
 import { segnalaCopia, segnalaDatiFreschi } from '../lib/offlineState'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
-import { catalogo, capienza, type FilmCorsia } from '../lib/corsia/catalogo'
+import { catalogo, cerca, capienza, type FilmCorsia } from '../lib/corsia/catalogo'
 import { statoPerLettore } from '../lib/maratona'
 import CorsiaPage from './CorsiaPage'
 
@@ -33,6 +33,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
   const [ripiano, sposta] = useState<number>(ritorno?.ripiano ?? 0)
   const [demo, mostraDemo] = useState(false)
   const [pagina, cambia] = useState<number>(ritorno?.pagina ?? 0)
+  const [query, filtra] = useState<string>(ritorno?.query ?? '')
   const [film, aggiorna] = useState<FilmCorsia[]>([])
   const [inMano, prendi] = useState(false)
   const { video, archivio, copiaDel, caricato, caricando, archivioPronto } = elenco
@@ -42,47 +43,90 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
   }, [copiaDel, caricato, caricando])
   const nuovi = useMemo(() => catalogo(video, archivio), [video, archivio])
   useEffect(() => {
-    // La copia è già navigabile. Non spostare gli indici con una VHS in mano
+    // La copia è già navigabile. Non spostare gli indici con una custodia in mano
     // e non ricreare il contesto WebGL se il NAS conferma gli stessi film.
     if (inMano || !archivioPronto || (!caricato && !copiaDel)) return
     aggiorna((precedenti) => {
       return precedenti.length === nuovi.length &&
         precedenti.every((f, i) => {
           const n = nuovi[i]
-          return f.id === n.id && f.titolo === n.titolo && f.file === n.file && f.poster === n.poster
+          return (
+            f.id === n.id &&
+            f.titolo === n.titolo &&
+            f.file === n.file &&
+            f.poster === n.poster &&
+            f.supporto === n.supporto &&
+            f.anno === n.anno &&
+            f.minuti === n.minuti
+          )
         })
         ? precedenti
         : nuovi
     })
   }, [nuovi, archivioPronto, caricato, copiaDel, inMano])
-  const esposti = useMemo(
-    () => (campione ? catalogo(video, archivio, true) : []),
-    [campione, video, archivio],
-  )
-  const [fermi, blocca] = useState<FilmCorsia[] | null>(null)
-  const campionario = fermi ?? esposti
-  const congela = useCallback((aperta: boolean) => {
-    prendi(aperta)
-    if (!aperta) blocca(null)
-  }, [])
-  useEffect(() => {
-    if (campione && inMano) blocca((prev) => prev ?? esposti)
-  }, [campione, inMano, esposti])
+  const campionario = useMemo(() => cerca(film, query), [film, query])
   const ultimo = Math.max(0, Math.ceil(campionario.length / 8) - 1)
   const attuale = Math.min(ultimo, ripiano)
   const otto = useMemo(() => campionario.slice(attuale * 8, attuale * 8 + 8), [campionario, attuale])
-  const pagine = Math.ceil(film.length / capienza)
+  const pagine = Math.ceil(campionario.length / capienza)
   const indice = Math.max(0, Math.min(pagina, pagine - 1))
-  const gruppo = useMemo(() => film.slice(indice * capienza, (indice + 1) * capienza), [film, indice])
+  const gruppo = useMemo(
+    () => campionario.slice(indice * capienza, (indice + 1) * capienza),
+    [campionario, indice],
+  )
   const collegato = elenco.casaCollegata || elenco.cartella !== null
   function avvia(f: FilmCorsia, posa: number[], prova: boolean) {
     navigate('/streaming/' + f.id + (prova ? '?prova=1' : ''), {
       state: {
         ...statoPerLettore(f, undefined),
-        corsia: { pagina: indice, posa, campione, ripiano: attuale },
+        corsia: { pagina: indice, posa, query, campione, ripiano: attuale },
       },
     })
   }
+  const ricerca = (
+    <form
+      className="flex items-center gap-1"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const testo = String(new FormData(e.currentTarget).get('q') ?? '').trim()
+        if (testo !== query) {
+          cambia(0)
+          sposta(0)
+          filtra(testo)
+        }
+      }}
+    >
+      <input
+        name="q"
+        type="search"
+        defaultValue={query}
+        placeholder="Titolo, episodio, file…"
+        aria-label="Cerca in tutte le corsie"
+        className="w-36 rounded bg-white/10 p-1"
+      />
+      <button className="p-1 text-projector">Cerca</button>
+      {query && (
+        <button
+          type="button"
+          className="p-1"
+          onClick={() => {
+            filtra('')
+            cambia(0)
+            sposta(0)
+          }}
+        >
+          Azzera
+        </button>
+      )}
+    </form>
+  )
+  if (collegato && !demo && query && film.length && !campionario.length)
+    return (
+      <section className="p-6">
+        <p role="status">Nessun risultato per «{query}».</p>
+        {ricerca}
+      </section>
+    )
   const prova = (
     <button className="text-projector p-1" onClick={() => sperimenta(true)}>
       Scaffale campione
@@ -94,7 +138,6 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
       <button
         className="p-1 text-projector"
         onClick={() => {
-          blocca(null)
           sperimenta(false)
         }}
       >
@@ -110,13 +153,14 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
       )
     return (
       <CorsiaPage
-        key={'campione' + attuale}
+        key={'campione' + attuale + query}
         campione
         film={personale ? otto : undefined}
         avviaFilm={avvia}
-        inMano={congela}
+        inMano={prendi}
         extra={
           <>
+            {personale && ricerca}
             {personale && ultimo > 0 && (
               <select
                 className="bg-black max-w-48"
@@ -159,10 +203,10 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
         <p role="status">
           {elenco.errore ||
             (elenco.caricando
-              ? 'Preparo gli scaffali con i tuoi film…'
+              ? 'Preparo film ed episodi…'
               : elenco.cartellaDaRiaprire
                 ? 'Riapri la cartella da Videoteca.'
-                : 'Nessun film riconosciuto disponibile. Controlla la Videoteca.')}
+                : 'Nessun titolo riconosciuto disponibile. Controlla la Videoteca.')}
         </p>
         <div className="flex flex-wrap gap-3">
           {prova}
@@ -177,13 +221,18 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
     )
   return (
     <CorsiaPage
-      key={indice}
+      key={'corsia' + indice + query}
       film={gruppo}
       inMano={prendi}
       avviaFilm={avvia}
-      posa={indice === ritorno?.pagina ? ritorno.posa : undefined}
+      posa={
+        indice === ritorno?.pagina && query === ritorno?.query && !ritorno?.campione
+          ? ritorno.posa
+          : undefined
+      }
       extra={
         <>
+          {ricerca}
           {prova}
           {copiaDel && <span>Copia salvata</span>}
           {caricando && <span role="status">Aggiorno…</span>}

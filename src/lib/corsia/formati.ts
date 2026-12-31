@@ -17,3 +17,5 @@ export function inventario(id: string) {
   for (const c of id) numero = (Math.imul(numero, 31) + c.charCodeAt(0)) >>> 0
   return 'CV-' + numero.toString(36).toUpperCase().padStart(6, '0')
 }
+
+export const colori: Record<Supporto, string> = { VHS: '#241f25', DVD: '#41424d', 'Blu-ray': '#0857bc' }

@@ -25,7 +25,7 @@ export function avvia(
   const pmrem = new T.PMREMGenerator(renderer)
   const stanza = new RoomEnvironment()
   // I tubi si riflettono sulla plastica senza ricalcolare la mappa ad ogni rotazione.
-  if (campione) {
+  {
     for (const x of [-1, 1]) {
       const tubo = new T.Mesh(
         new T.BoxGeometry(0.14, 3.8, 0.12),
@@ -39,7 +39,7 @@ export function avvia(
   stanza.dispose()
   pmrem.dispose()
   scena.environment = ambiente.texture
-  scena.environmentIntensity = 0.19
+  scena.environmentIntensity = 0.28
   let primoPiano: ReturnType<typeof visione> | undefined
   const camera = new T.PerspectiveCamera(67, 1, 0.025, 30)
   const raggi = new T.Raycaster()
@@ -79,7 +79,7 @@ export function avvia(
         copertine = allestisci(
           scena,
           foto,
-          raccolta && film ? { texture: raccolta.texture, totale: film.length } : undefined,
+          raccolta && film ? { texture: raccolta.texture, totale: film.length, film } : undefined,
         )
       renderer.shadowMap.needsUpdate = true
       disegna()
@@ -100,9 +100,16 @@ export function avvia(
     renderer.render(scena, camera)
   }
   function inizio() {
-    camera.position.set(0.03, 1.51, 2.52)
-    angolo = 0
-    sguardo = -0.106
+    if (film && film.length <= 60 && !campione) {
+      const distanza = film.length <= 2 ? 0.46 : film.length <= 5 ? 0.76 : film.length <= 10 ? 1.12 : 1.55
+      camera.position.set(-1.35 + distanza, 1.51, film.length % 2 && film.length < 10 ? 2.982 : 2.9)
+      angolo = Math.PI / 2
+      sguardo = film.length <= 10 ? 0.065 / distanza : -0.18
+    } else {
+      camera.position.set(0.03, 1.51, 2.52)
+      angolo = 0
+      sguardo = -0.106
+    }
     disegna()
   }
   function ridimensiona() {
@@ -205,47 +212,86 @@ export function avvia(
       new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
       camera,
     )
-    const colpo = raggi.intersectObjects(copertine, false)[0]
-    if (colpo) prendi(colpo.object.userData.posti?.[colpo.instanceId ?? 0] ?? Number(colpo.object.name))
+    // Anche il bordo di plastica e il dorso appartengono alla custodia.
+    const gusci = scena.getObjectByName('gusci')
+    const colpo = raggi.intersectObjects(gusci ? [...copertine, gusci] : copertine, false)[0]
+    if (colpo && colpo.object === gusci && colpo.instanceId !== undefined) {
+      for (const faccia of copertine) {
+        const i = faccia.userData.corpi.indexOf(colpo.instanceId)
+        if (i < 0) continue
+        prendi(faccia.userData.posti?.[i] ?? Number(faccia.name), { ...colpo, object: faccia, instanceId: i })
+        return
+      }
+      return
+    }
+    if (colpo)
+      prendi(colpo.object.userData.posti?.[colpo.instanceId ?? 0] ?? Number(colpo.object.name), colpo)
   }
-  function prendi(n: number) {
+  let origine: T.Vector3 | undefined
+  function prendi(n: number, colpo?: T.Intersection) {
     if (fermo || !copertine.length || (modulo && !copertine[n])) return
     fermo = true
     stop()
     indice = n
-    const s = campione ? (film?.[n].supporto ?? supporti[n % 3]) : 'VHS'
+    const s = film?.[n].supporto ?? supporti[n % 3]
+    origine = undefined
+    let ripristina: (() => void) | undefined
     if (modulo) {
       const corpo = copertine[n].parent!
+      origine = copertine[n].getWorldPosition(new T.Vector3()).project(camera)
       corpo.visible = false
-      renderer.shadowMap.needsUpdate = true
-      renderer.render(scena, camera)
-      const fondo = document.createElement('canvas')
-      fondo.width = 480
-      fondo.height = Math.round(480 / camera.aspect)
-      const c = fondo.getContext('2d')!
-      c.filter = 'blur(5px) brightness(50%)'
-      c.drawImage(canvas, -12, -12, 504, fondo.height + 24)
-      sfondo = new T.CanvasTexture(fondo)
-      sfondo.colorSpace = T.SRGBColorSpace
-      corpo.visible = true
-      renderer.shadowMap.needsUpdate = true
+      ripristina = () => {
+        corpo.visible = true
+      }
+    } else {
+      const faccia = colpo?.object ?? copertine[0]
+      if (faccia instanceof T.InstancedMesh) {
+        const i = colpo?.instanceId ?? faccia.userData.posti?.indexOf(n)
+        if (i !== undefined && i >= 0) {
+          // Togliamo solo le due istanze selezionate dalla fotografia dello sfondo.
+          const corpo = scena.getObjectByName('gusci') as T.InstancedMesh
+          const j = faccia.userData.corpi[i]
+          const a = new T.Matrix4(),
+            b = new T.Matrix4()
+          faccia.getMatrixAt(i, a)
+          corpo.getMatrixAt(j, b)
+          const centro = new T.Vector3().setFromMatrixPosition(a).project(camera)
+          if (Math.abs(centro.x) <= 1 && Math.abs(centro.y) <= 1 && Math.abs(centro.z) <= 1) origine = centro
+          const mostra = (f: T.Matrix4, g: T.Matrix4) => {
+            faccia.setMatrixAt(i, f)
+            corpo.setMatrixAt(j, g)
+            faccia.instanceMatrix.needsUpdate = corpo.instanceMatrix.needsUpdate = true
+          }
+          const vuota = new T.Matrix4().makeScale(0, 0, 0)
+          mostra(vuota, vuota)
+          ripristina = () => mostra(a, b)
+        }
+      }
     }
+    renderer.shadowMap.needsUpdate = true
+    renderer.render(scena, camera)
+    const fondo = document.createElement('canvas')
+    fondo.width = 480
+    fondo.height = Math.round(480 / camera.aspect)
+    const c = fondo.getContext('2d')!
+    c.filter = 'blur(5px) brightness(50%)'
+    c.drawImage(canvas, -12, -12, 504, fondo.height + 24)
+    sfondo = new T.CanvasTexture(fondo)
+    sfondo.colorSpace = T.SRGBColorSpace
+    ripristina?.()
+    renderer.shadowMap.needsUpdate = true
     renderer.shadowMap.autoUpdate = true
     cambia(s)
     scegli(n, s)
   }
   function cambia(s: Supporto) {
-    if (indice < 0 || !attivo) return
+    if (indice < 0 || !attivo || !sfondo) return
     primoPiano?.fine()
-    const origine = campione ? copertine[indice].getWorldPosition(new T.Vector3()).project(camera) : undefined
-    primoPiano = visione(
-      renderer,
-      ambiente.texture,
-      raccolta?.texture ?? foto,
-      indice,
-      film?.[indice],
-      sfondo ? { s, sfondo, origine } : undefined,
-    )
+    primoPiano = visione(renderer, ambiente.texture, raccolta?.texture ?? foto, indice, film?.[indice], {
+      s,
+      sfondo,
+      origine,
+    })
   }
   const perso = (e: Event) => {
     e.preventDefault()

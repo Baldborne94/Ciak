@@ -1,11 +1,10 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { tela, superficie, alone } from './materiali'
-import { ritaglio, supporti, type Supporto } from './formati'
+import { colori, ritaglio, supporti } from './formati'
 import { righe } from './scena'
 import type { FilmCorsia } from './catalogo'
 
-export const colori: Record<Supporto, string> = { VHS: '#241f25', DVD: '#41424d', 'Blu-ray': '#0857bc' }
 export function cella(foto: T.Texture, i: number, personale: boolean, disco = false) {
   const m = foto.clone(),
     col = personale ? 30 : 6,

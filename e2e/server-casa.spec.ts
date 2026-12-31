@@ -24,7 +24,7 @@ interface Richieste {
 
 const JACK = '3f2504e04f8911d39a0c0305e82c3301'
 
-async function mockJellyfin(page: Page, pgs = false): Promise<Richieste> {
+async function mockJellyfin(page: Page, pgs = false, conEpisodio = false): Promise<Richieste> {
   const richieste: Richieste = { hls: [], mp4: [], fermate: [], accessi: [], scansioni: 0, elenchi: 0, sottotitoli: [], estrazioni: [] }
   const sorgente = (id: string, contenitore: string, nome: string) => ({
     Id: id,
@@ -69,6 +69,7 @@ async function mockJellyfin(page: Page, pgs = false): Promise<Richieste> {
       return json({
         Items: [
           { Id: FILM, Type: 'Movie', Name: 'Song of the Sea', Path: 'E:\\Ciak\\FILM\\Song of the Sea (2014)\\Song.of.the.Sea.2014.1080p.mp4', DateCreated: '2026-10-01T10:00:00Z' },
+          conEpisodio ? { Id: MKV, Type: 'Episode', Name: 'Blood Money', Path: 'E:\\Ciak\\Serie\\Breaking Bad (2008)\\Season 5\\Breaking.Bad.S05E09.Blood.Money.BluRay.mkv', DateCreated: '2026-10-02T10:00:00Z' } :
           { Id: MKV, Type: 'Movie', Name: 'The Secret of Kells', Path: 'E:\\Ciak\\FILM\\The Secret of Kells (2009)\\The.Secret.of.Kells.2009.mkv', DateCreated: '2026-10-02T10:00:00Z' },
         ],
         TotalRecordCount: 2,
@@ -947,6 +948,30 @@ test('scaffale campione carica solo la copertina HD scelta e torna dal Blu-ray i
   expect(db.writes.slice(prima).filter(w => ['user_streaming', 'user_diary', 'user_titles'].includes(w.table))).toEqual([])
 })
 
+test('nella corsia percorribile si cerca un episodio e si torna dal lettore al risultato', async ({page})=>{
+  test.setTimeout(90000)
+  const episodio={...riconosciuto(MKV,1396,'Breaking Bad'), media_type:'tv', stagione:5, episodio:9}
+  await mockSupabase(page,{user_streaming:[episodio,riconosciuto(FILM,110416,'Song of the Sea')]})
+  await mockJellyfin(page, false, true)
+  await collega(page)
+  await page.getByRole('link',{name:/Corsia 1997/}).first().click()
+  const cerca=page.getByRole('searchbox',{name:'Cerca in tutte le corsie'})
+  await cerca.fill('S05E09')
+  await cerca.press('Enter')
+  const lista=page.getByRole('combobox',{name:'Scegli un titolo'})
+  await expect(lista).toContainText('S5E9',{timeout:25000})
+  await expect(lista.locator('option')).toHaveCount(2)
+  await page.locator('canvas').first().click()
+  await page.getByRole('checkbox',{name:/senza salvare/}).check()
+  await page.getByRole('button',{name:'Inserisci Blu-ray'}).click()
+  await expect(page).toHaveURL(new RegExp('/streaming/jf-'+MKV+'[?]prova=1$'),{timeout:30000})
+  await page.getByRole('link',{name:/Torna alla corsia/}).click()
+  await expect(cerca).toHaveValue('S05E09')
+  await expect(lista).toContainText('S5E9',{timeout:25000})
+  await page.getByRole('button',{name:'Azzera'}).click()
+  await expect(lista.locator('option')).toHaveCount(3,{timeout:25000})
+})
+
 test('Corsia 1997 apre il file Jellyfin dopo il videoregistratore e torna alla corsia', async ({page})=>{
   test.setTimeout(90000)
   await mockSupabase(page,{user_streaming:[{user_id:E2E_USER.id,drive_file_id:'jf-'+FILM,media_type:'movie',tmdb_id:110416,titolo:'Song of the Sea',abbinato_a_mano:true,poster_path:null}]})
@@ -954,10 +979,12 @@ test('Corsia 1997 apre il file Jellyfin dopo il videoregistratore e torna alla c
   await collega(page)
   await expect(page.getByRole('button',{name:/Song of the Sea/}).first()).toBeVisible()
   await page.getByRole('link',{name:/Corsia 1997/}).first().click()
-  const elenco=page.getByRole('combobox',{name:'Scegli un film'})
+  const elenco=page.getByRole('combobox',{name:'Scegli un titolo'})
   await expect(elenco).toBeVisible({timeout:20000})
   await expect(page.getByRole('button',{name:'Avanti'})).toBeVisible({timeout:15000})
   await elenco.selectOption('0')
+  await expect(page.getByRole('combobox',{name:'Formato'})).toHaveValue('Blu-ray')
+  await page.getByRole('combobox',{name:'Formato'}).selectOption('VHS')
   await page.getByRole('button',{name:'Inserisci VHS'}).click()
   await expect(page).toHaveURL(new RegExp('/streaming/jf-'+FILM+'$'),{timeout:25000})
   await expect(page.locator('video')).toHaveAttribute('src',new RegExp('/Videos/'+FILM+'/stream'))
@@ -998,7 +1025,7 @@ test('Corsia 1997 apre la copia mentre Jellyfin e archivio sono in attesa, senza
   try {
     await page.goto('/streaming/corsia')
     await expect(page.getByText('Copia salvata', { exact: true })).toBeVisible({ timeout: 25000 })
-    const film = page.getByRole('combobox', { name: 'Scegli un film' })
+    const film = page.getByRole('combobox', { name: 'Scegli un titolo' })
     await film.selectOption('0', { timeout: 25000 })
     await expect(page.getByRole('dialog')).toBeVisible()
   } finally {
@@ -1021,7 +1048,7 @@ test('diagnostica VHS parte da zero e non scrive progressi o diario anche dopo r
   const originale = JSON.stringify({ posizione: 420, quando: Date.now() })
   await page.evaluate(([k, v]) => localStorage.setItem(k, v), [chiave, originale])
   await page.getByRole('link', { name: /Corsia 1997/ }).first().click()
-  const lista = page.getByRole('combobox', { name: 'Scegli un film' })
+  const lista = page.getByRole('combobox', { name: 'Scegli un titolo' })
   await lista.selectOption('0', { timeout: 25000 })
   const prova = page.getByRole('checkbox', { name: /senza salvare i progressi/ })
   await expect(prova).not.toBeChecked()
