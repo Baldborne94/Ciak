@@ -1,3 +1,5 @@
+import { scaffale } from './scaffale'
+import { supporti, type Supporto } from './formati'
 import type { FilmCorsia } from './catalogo'
 import { atlante } from './atlante'
 import { caricaFiniture } from './materiali'
@@ -9,10 +11,11 @@ import { allestisci } from './scena'
 export function avvia(
   canvas: HTMLCanvasElement,
   pronto: () => void,
-  scegli: (i: number) => void,
+  scegli: (i: number, s: Supporto) => void,
   errore: () => void,
   film?: FilmCorsia[],
   posa?: number[],
+  campione = false,
 ) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scena = new T.Scene()
@@ -21,6 +24,17 @@ export function avvia(
   renderer.shadowMap.autoUpdate = false
   const pmrem = new T.PMREMGenerator(renderer)
   const stanza = new RoomEnvironment()
+  // I tubi si riflettono sulla plastica senza ricalcolare la mappa ad ogni rotazione.
+  if (campione) {
+    for (const x of [-1, 1]) {
+      const tubo = new T.Mesh(
+        new T.BoxGeometry(0.14, 3.8, 0.12),
+        new T.MeshBasicMaterial({ color: new T.Color(x === 1 ? 0xa9d9ff : 0xffe6c6).multiplyScalar(5) }),
+      )
+      tubo.position.set(x * 1.9, 1, 2.1)
+      stanza.add(tubo)
+    }
+  }
   const ambiente = pmrem.fromScene(stanza, 0.03)
   stanza.dispose()
   pmrem.dispose()
@@ -36,7 +50,10 @@ export function avvia(
     angolo = 0,
     sguardo = 0,
     fermo = false
-  let copertine: T.InstancedMesh[] = []
+  let copertine: T.Mesh[] = []
+  let modulo: ReturnType<typeof scaffale> | undefined
+  let indice = -1
+  let sfondo: T.CanvasTexture | undefined
   const finiture = caricaFiniture()
   let raccolta: ReturnType<typeof atlante> | undefined
   const foto = new T.TextureLoader().load(
@@ -47,14 +64,23 @@ export function avvia(
       foto.colorSpace = T.SRGBColorSpace
       foto.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
       if (film)
-        raccolta = atlante(film, renderer.capabilities.maxTextureSize, () => {
-          if (attivo && !fermo) disegna()
-        })
-      copertine = allestisci(
-        scena,
-        foto,
-        raccolta && film ? { texture: raccolta.texture, totale: film.length } : undefined,
-      )
+        raccolta = atlante(
+          film,
+          renderer.capabilities.maxTextureSize,
+          () => {
+            if (attivo && !fermo) disegna()
+          },
+          campione,
+        )
+      if (campione) {
+        modulo = scaffale(scena, raccolta?.texture ?? foto, film)
+        copertine = modulo.custodie
+      } else
+        copertine = allestisci(
+          scena,
+          foto,
+          raccolta && film ? { texture: raccolta.texture, totale: film.length } : undefined,
+        )
       renderer.shadowMap.needsUpdate = true
       disegna()
       pronto()
@@ -69,7 +95,8 @@ export function avvia(
       primoPiano.aggiorna()
       return
     }
-    camera.rotation.set(sguardo, angolo, 0, 'YXZ')
+    if (modulo) modulo.disponi(camera)
+    else camera.rotation.set(sguardo, angolo, 0, 'YXZ')
     renderer.render(scena, camera)
   }
   function inizio() {
@@ -84,6 +111,7 @@ export function avvia(
     if (!w || !h) return
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, Math.sqrt(3000000 / (w * h))))
     renderer.setSize(w, h, false)
+    if (modulo) renderer.shadowMap.needsUpdate = true
     camera.aspect = w / h
     camera.fov = w < h ? 84 : 67
     camera.updateProjectionMatrix()
@@ -123,7 +151,12 @@ export function avvia(
     frame = requestAnimationFrame(passo)
   }
   function premi(t: string) {
-    if (fermo || !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(t)) return
+    if (
+      campione ||
+      fermo ||
+      !['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(t)
+    )
+      return
     tasti.add(t)
     if (!frame) {
       prima = performance.now()
@@ -176,12 +209,43 @@ export function avvia(
     if (colpo) prendi(colpo.object.userData.posti?.[colpo.instanceId ?? 0] ?? Number(colpo.object.name))
   }
   function prendi(n: number) {
-    if (fermo || !copertine.length) return
+    if (fermo || !copertine.length || (modulo && !copertine[n])) return
     fermo = true
     stop()
+    indice = n
+    const s = campione ? (film?.[n].supporto ?? supporti[n % 3]) : 'VHS'
+    if (modulo) {
+      const corpo = copertine[n].parent!
+      corpo.visible = false
+      renderer.shadowMap.needsUpdate = true
+      renderer.render(scena, camera)
+      const fondo = document.createElement('canvas')
+      fondo.width = 480
+      fondo.height = Math.round(480 / camera.aspect)
+      const c = fondo.getContext('2d')!
+      c.filter = 'blur(5px) brightness(50%)'
+      c.drawImage(canvas, -12, -12, 504, fondo.height + 24)
+      sfondo = new T.CanvasTexture(fondo)
+      sfondo.colorSpace = T.SRGBColorSpace
+      corpo.visible = true
+      renderer.shadowMap.needsUpdate = true
+    }
     renderer.shadowMap.autoUpdate = true
-    primoPiano = visione(renderer, ambiente.texture, raccolta?.texture ?? foto, n, film?.[n])
-    scegli(n)
+    cambia(s)
+    scegli(n, s)
+  }
+  function cambia(s: Supporto) {
+    if (indice < 0 || !attivo) return
+    primoPiano?.fine()
+    const origine = campione ? copertine[indice].getWorldPosition(new T.Vector3()).project(camera) : undefined
+    primoPiano = visione(
+      renderer,
+      ambiente.texture,
+      raccolta?.texture ?? foto,
+      indice,
+      film?.[indice],
+      sfondo ? { s, sfondo, origine } : undefined,
+    )
   }
   const perso = (e: Event) => {
     e.preventDefault()
@@ -205,11 +269,15 @@ export function avvia(
     inizio,
     gira: (v: number) => primoPiano?.gira(v),
     prendi,
+    cambia,
     posizione: () => [camera.position.x, camera.position.z, angolo, sguardo],
     play: (fine?: () => void, suono = true) => primoPiano?.play(fine, suono),
     riprendi: () => {
       primoPiano?.fine()
       primoPiano = undefined
+      indice = -1
+      sfondo?.dispose()
+      sfondo = undefined
       renderer.shadowMap.autoUpdate = false
       disegna()
       fermo = false
@@ -225,6 +293,7 @@ export function avvia(
       canvas.removeEventListener('webglcontextlost', perso)
       canvas.onpointerdown = canvas.onpointerup = canvas.onpointermove = canvas.onpointercancel = null
       primoPiano?.fine()
+      sfondo?.dispose()
       raccolta?.chiudi()
       libera(scena)
       ambiente.dispose()

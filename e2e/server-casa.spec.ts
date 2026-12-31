@@ -919,6 +919,34 @@ test('cerca nei dialoghi: i sottotitoli accanto ai file del server di casa si le
   await expect(page).toHaveURL(new RegExp(`/streaming/jf-${FILM}$`))
 })
 
+test('scaffale campione carica solo la copertina HD scelta e torna dal Blu-ray in diagnostica', async ({ page }) => {
+  test.setTimeout(90000)
+  const voce = { ...riconosciuto(FILM, 110416, 'Song of the Sea'), poster_path: '/mare.jpg', posizione: 420 }
+  const db = await mockSupabase(page, { user_streaming: [voce] })
+  await mockJellyfin(page)
+  await collega(page)
+  await expect(page.getByText('Titolo 110416')).toBeVisible()
+  await page.getByRole('link', { name: /Corsia 1997/ }).first().click()
+  let richieste = 0
+  await page.route('**/w500/mare.jpg', (route) => {
+    richieste++
+    return route.fulfill({ path: 'public/corsia-vhs.webp', headers: { 'Access-Control-Allow-Origin': '*' } })
+  })
+  await page.getByRole('button', { name: 'Scaffale campione' }).click()
+  const elenco = page.getByRole('combobox', { name: 'Scegli un titolo' })
+  await expect(elenco).toBeVisible({ timeout: 25000 })
+  const prima = db.writes.length
+  expect(richieste).toBe(0)
+  await elenco.selectOption('0')
+  await expect.poll(() => richieste).toBe(1)
+  await page.getByRole('checkbox', { name: /senza salvare/ }).check()
+  await page.getByRole('button', { name: 'Inserisci Blu-ray' }).click()
+  await expect(page).toHaveURL(new RegExp('/streaming/jf-' + FILM + '[?]prova=1$'), { timeout: 30000 })
+  await page.getByRole('link', { name: /Torna alla corsia/ }).click()
+  await expect(elenco).toBeVisible({ timeout: 25000 })
+  expect(db.writes.slice(prima).filter(w => ['user_streaming', 'user_diary', 'user_titles'].includes(w.table))).toEqual([])
+})
+
 test('Corsia 1997 apre il file Jellyfin dopo il videoregistratore e torna alla corsia', async ({page})=>{
   test.setTimeout(90000)
   await mockSupabase(page,{user_streaming:[{user_id:E2E_USER.id,drive_file_id:'jf-'+FILM,media_type:'movie',tmdb_id:110416,titolo:'Song of the Sea',abbinato_a_mano:true,poster_path:null}]})

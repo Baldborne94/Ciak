@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
+import { supporti, type Supporto } from '../lib/corsia/formati'
 import { avvia } from '../lib/corsia/motore'
 import { titoli } from '../lib/corsia/scena'
 import { logFailure } from '../lib/logFailure'
 
 import type { FilmCorsia } from '../lib/corsia/catalogo'
 export default function CorsiaPage({
+  campione = false,
   film,
   avviaFilm,
   inMano,
@@ -14,11 +16,13 @@ export default function CorsiaPage({
   extra,
 }: {
   inMano?: (aperta: boolean) => void
+  campione?: boolean
   film?: FilmCorsia[]
   avviaFilm?: (f: FilmCorsia, posa: number[], prova: boolean) => void
   posa?: number[]
   extra?: React.ReactNode
 } = {}) {
+  const [supporto, imposta] = useState<Supporto>('VHS')
   const [suono, abilita] = useState(true)
   const [prova, diagnostica] = useState(false)
   const [play, proietta] = useState(false)
@@ -38,7 +42,8 @@ export default function CorsiaPage({
       motore.current = avvia(
         tela.current!,
         () => setStato('pronta'),
-        (i) => {
+        (i, s) => {
+          imposta(s)
           diagnostica(false)
           inMano?.(true)
           scegli(i)
@@ -51,6 +56,7 @@ export default function CorsiaPage({
         },
         film,
         posizione.current,
+        campione,
       )
     } catch (e) {
       logFailure('Avvio della corsia WebGL')(e)
@@ -61,7 +67,7 @@ export default function CorsiaPage({
       motore.current?.chiudi()
       motore.current = null
     }
-  }, [tentativo, film, inMano])
+  }, [tentativo, film, inMano, campione])
   return createPortal(
     <div className="fixed inset-0 z-[100] select-none bg-black text-white">
       <canvas
@@ -76,22 +82,41 @@ export default function CorsiaPage({
         className="absolute inset-x-0 top-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent p-4 pb-10 pointer-events-none"
       >
         <h1 className="font-display text-xl tracking-wider text-projector sm:text-3xl">
-          CIAK VIDEO <span className="text-sm text-white"> / {film ? '1997' : 'DEMO 1997'}</span>
+          CIAK VIDEO{' '}
+          <span className="text-sm text-white"> / {campione ? 'EDIZIONI' : film ? '1997' : 'DEMO 1997'}</span>
         </h1>
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 text-sm bg-black/70 rounded-lg px-2">
+          {campione && !film && stato === 'pronta' && (
+            <select
+              aria-label="Scegli un titolo"
+              className="bg-black"
+              value=""
+              onChange={(e) => motore.current?.prendi(Number(e.target.value))}
+            >
+              <option value="">Demo</option>
+              {titoli.slice(0, 8).map((t, i) => (
+                <option key={t} value={i}>
+                  {t} · {supporti[i % 3]}
+                </option>
+              ))}
+            </select>
+          )}
           {film && stato === 'pronta' && (
             <select
-              aria-label="Scegli un film"
+              aria-label={campione ? 'Scegli un titolo' : 'Scegli un film'}
               className="max-w-[35vw] bg-black p-1"
               value=""
               onChange={(e) => {
                 if (e.target.value) motore.current?.prendi(Number(e.target.value))
               }}
             >
-              <option value="">Film ({film.length})</option>
+              <option value="">
+                {campione ? 'Titoli' : 'Film'} ({film.length})
+              </option>
               {film.map((f, i) => (
                 <option key={f.id} value={i}>
-                  {f.titolo} · {f.file}
+                  {f.titolo} · {f.supporto && f.supporto + ' · '}
+                  {f.file}
                 </option>
               ))}
             </select>
@@ -105,7 +130,11 @@ export default function CorsiaPage({
           ← Cineteca classica
         </Link>
       </div>
-      {scelta !== null ? null : stato === 'pronta' ? (
+      {scelta !== null ? null : stato === 'pronta' && campione ? (
+        <p className="absolute bottom-3 inset-x-0 text-center text-sm pointer-events-none">
+          Tocca una custodia · Formato modificabile
+        </p>
+      ) : stato === 'pronta' ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
           <div className="text-xs sm:text-sm">
             <p>Trascina per guardarti intorno · Tocca una VHS</p>
@@ -178,15 +207,40 @@ export default function CorsiaPage({
             motore.current?.riprendi()
           }}
         >
-          <h2 className="absolute top-4 inset-x-0 text-center font-display text-2xl tracking-wider text-projector">
-            {nomi[scelta]} · {play ? (film ? 'In sala' : 'Proiezione demo') : 'VHS'}
+          <h2
+            className={
+              campione && play
+                ? 'sr-only'
+                : 'absolute top-4 inset-x-0 text-center font-display text-2xl tracking-wider text-projector'
+            }
+          >
+            {nomi[scelta]} · {play ? (film ? 'In sala' : 'Proiezione demo') : supporto}
           </h2>
           <div className="absolute bottom-0 inset-x-0 flex flex-wrap items-center justify-center gap-3 bg-gradient-to-t from-black/90 to-transparent p-4 pt-8">
             {!play && (
               <>
+                {campione && (
+                  <label>
+                    Formato{' '}
+                    <select
+                      className="bg-black"
+                      value={supporto}
+                      onChange={(e) => {
+                        const s = e.target.value as Supporto
+                        imposta(s)
+                        motore.current?.cambia(s)
+                      }}
+                    >
+                      {supporti.map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="flex items-center gap-2 text-sm">
                   Ruota
                   <input
+                    key={supporto}
                     aria-label="Ruota la custodia"
                     className="accent-projector"
                     type="range"
@@ -203,7 +257,7 @@ export default function CorsiaPage({
                     motore.current?.play(film ? () => guarda(scelta) : undefined, suono)
                   }}
                 >
-                  Inserisci VHS
+                  Inserisci {supporto}
                 </button>
               </>
             )}
