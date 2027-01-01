@@ -1117,20 +1117,29 @@ test('la prima persona resta attiva quando il catalogo raggruppa i film in una s
     await route.fulfill({ json: { belongs_to_collection: { id: 41, name: 'Raccolta di prova' } } })
   })
   const lista = page.locator('select[aria-label="Scegli un titolo"]')
-  const catturato = () => page.evaluate(() => document.pointerLockElement === document.querySelector('canvas'))
+  const tela = page.locator('canvas[aria-label="Corsia del videonoleggio"]')
+  const catturato = () => tela.evaluate((el) => document.pointerLockElement === el)
   try {
     await page.goto('/streaming/corsia')
     await expect(lista.locator('option')).toHaveCount(3, { timeout: 35000 })
     await page.getByRole('button', { name: 'Prima persona' }).click()
-    await expect.poll(catturato).toBe(true)
+    await expect.poll(catturato, { timeout: 20000 }).toBe(true)
+    // Anche un rilascio temporaneo durante il ridisegno farebbe perdere la mira.
+    await tela.evaluate((el) => {
+      document.addEventListener('pointerlockchange', () => {
+        if (document.pointerLockElement !== el) el.setAttribute('data-rilascio', 'si')
+      })
+    })
   } finally {
     sblocca()
   }
   await expect(lista).toContainText('Raccolta di prova', { timeout: 35000 })
   await expect(lista.locator('option')).toHaveCount(2)
-  await expect.poll(catturato).toBe(true)
-  await expect(page.getByText(/Mouse per guardare/)).toBeVisible()
+  // Con WebGL su CPU la pagina può restare occupata durante la prima renderizzazione.
+  await expect(page.getByText(/Mouse per guardare/)).toBeVisible({ timeout: 30000 })
+  expect(await catturato()).toBe(true)
+  expect(await tela.getAttribute('data-rilascio')).toBeNull()
   await page.keyboard.press('Escape')
-  await expect.poll(() => page.evaluate(() => document.pointerLockElement === null)).toBe(true)
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement === null), { timeout: 20000 }).toBe(true)
   await expect(page.getByRole('searchbox', { name: 'Cerca in tutte le corsie' })).toBeVisible()
 })
