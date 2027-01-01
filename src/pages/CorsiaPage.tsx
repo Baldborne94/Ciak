@@ -173,7 +173,7 @@ export default function CorsiaPage({
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <span className="size-2 rounded-full border border-black bg-white shadow" />
           <p role="status" className="absolute bottom-5 rounded-full bg-black/70 px-4 py-2 text-sm">
-            WASD · Mouse per guardare · E o clic per prendere · Esc per uscire
+            WASD · Mouse per guardare · E o clic per prendere · Home per tornare all’ingresso · Esc per uscire
           </p>
         </div>
       ) : stato === 'pronta' && campione ? (

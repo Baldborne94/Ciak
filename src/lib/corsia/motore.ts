@@ -181,6 +181,12 @@ export function avvia(
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.altKey || e.metaKey || fermo) return
     const k = e.key.toLowerCase()
+    if (bloccato() && k === 'home') {
+      e.preventDefault()
+      stop()
+      if (!e.repeat) inizio()
+      return
+    }
     if (bloccato() && k === 'e') {
       if (!e.repeat) punta(0, 0)
       return
