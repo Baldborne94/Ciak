@@ -7,6 +7,7 @@ import { mockTmdb, mockSupabase, signIn, E2E_USER } from './support/mocks'
 
 const SERVER = 'https://casa.esempio.ts.net'
 const FILM = '06006283103f8493628d6b5b9a95da9d'
+const PILOTA = '1234567890abcdef1234567890abcdef'
 const MKV = '27a641bb7cf83b9b409f4d868d9562d8'
 const VTT = 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nC’era una volta\n'
 
@@ -69,10 +70,11 @@ async function mockJellyfin(page: Page, pgs = false, conEpisodio = false): Promi
       return json({
         Items: [
           { Id: FILM, Type: 'Movie', Name: 'Song of the Sea', Path: 'E:\\Ciak\\FILM\\Song of the Sea (2014)\\Song.of.the.Sea.2014.1080p.mp4', DateCreated: '2026-10-01T10:00:00Z' },
+          ...(conEpisodio ? [{ Id: PILOTA, Type: 'Episode', Name: 'Pilot', Path: 'E:\\Ciak\\Serie\\Breaking Bad (2008)\\Season 1\\Breaking.Bad.S01E01.DVD.mkv' }] : []),
           conEpisodio ? { Id: MKV, Type: 'Episode', Name: 'Blood Money', Path: 'E:\\Ciak\\Serie\\Breaking Bad (2008)\\Season 5\\Breaking.Bad.S05E09.Blood.Money.BluRay.mkv', DateCreated: '2026-10-02T10:00:00Z' } :
           { Id: MKV, Type: 'Movie', Name: 'The Secret of Kells', Path: 'E:\\Ciak\\FILM\\The Secret of Kells (2009)\\The.Secret.of.Kells.2009.mkv', DateCreated: '2026-10-02T10:00:00Z' },
         ],
-        TotalRecordCount: 2,
+        TotalRecordCount: conEpisodio ? 3 : 2,
       })
     }
     if (p === `/Users/utente1/Items/${FILM}`) {
@@ -951,7 +953,7 @@ test('scaffale campione carica solo la copertina HD scelta e torna dal Blu-ray i
 test('nella corsia percorribile si cerca un episodio e si torna dal lettore al risultato', async ({page})=>{
   test.setTimeout(90000)
   const episodio={...riconosciuto(MKV,1396,'Breaking Bad'), media_type:'tv', stagione:5, episodio:9}
-  await mockSupabase(page,{user_streaming:[episodio,riconosciuto(FILM,110416,'Song of the Sea')]})
+  await mockSupabase(page,{user_streaming:[episodio,{...episodio,drive_file_id:'jf-'+PILOTA,stagione:1,episodio:1},riconosciuto(FILM,110416,'Song of the Sea')]})
   await mockJellyfin(page, false, true)
   await collega(page)
   await page.getByRole('link',{name:/Corsia 1997/}).first().click()
@@ -962,6 +964,12 @@ test('nella corsia percorribile si cerca un episodio e si torna dal lettore al r
   await expect(lista).toContainText('S5E9',{timeout:25000})
   await expect(lista.locator('option')).toHaveCount(2)
   await page.locator('canvas').first().click()
+  const stagione = page.getByRole('combobox', { name: 'Stagione' })
+  await expect(stagione).toHaveValue('Stagione 5')
+  await stagione.selectOption('Stagione 1')
+  await expect(page.getByRole('button', { name: 'Inserisci DVD' })).toBeVisible()
+  await stagione.selectOption('Stagione 5')
+  await expect(page.getByRole('combobox', { name: 'Episodio' })).toContainText('S5E9')
   await page.getByRole('checkbox',{name:/senza salvare/}).check()
   await page.getByRole('button',{name:'Inserisci Blu-ray'}).click()
   await expect(page).toHaveURL(new RegExp('/streaming/jf-'+MKV+'[?]prova=1$'),{timeout:30000})

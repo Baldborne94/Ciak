@@ -14,6 +14,12 @@ export interface FilmCorsia {
   poster: string | null
   hd?: string | null
   dati?: TitleFacts
+  chiave?: string
+  serie?: string
+  stagione?: number | null
+  numero?: number | null
+  cartella?: string | null
+  cofanetto?: { tipo: 'Serie' | 'Saga'; dischi: FilmCorsia[]; selezione: number }
   episodio?: string
   anno?: number
   minuti?: number
@@ -35,6 +41,11 @@ export function catalogo(video: VideoFile[], archivio: Map<string, VoceStreaming
     const titolo = voce.titolo || v.name
     const base = {
       id: v.id,
+      chiave: voce.media_type + '-' + voce.tmdb_id,
+      serie: voce.media_type === 'tv' ? titolo : undefined,
+      stagione: voce.stagione,
+      numero: voce.episodio,
+      cartella: v.cartella,
       titolo,
       file: v.name,
       poster: posterUrl(voce.poster_path, 'w185'),

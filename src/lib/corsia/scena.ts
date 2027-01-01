@@ -34,7 +34,7 @@ export const righe = [0, 26.5, 53, 78.2, 100]
 export function allestisci(
   scena: T.Scene,
   foto: T.Texture,
-  reali?: { texture: T.Texture; totale: number; film?: { supporto?: Supporto }[] },
+  reali?: { texture: T.Texture; totale: number; film?: { supporto?: Supporto; cofanetto?: unknown }[] },
 ) {
   scena.background = new T.Color(0x181329)
   scena.fog = new T.FogExp2(0x23152d, 0.043)
@@ -253,7 +253,7 @@ export function allestisci(
           if (reali && posto >= reali.totale) continue
           const s = reali?.film?.[posto]?.supporto ?? (reali ? 'VHS' : supporti[n % 3])
           const sagoma = s === 'VHS' ? 0.252 : s === 'DVD' ? 0.233 : 0.211
-          const dorso = s === 'VHS' ? 0.044 : 0.022
+          const dorso = reali?.film?.[posto]?.cofanetto ? 0.079 : s === 'VHS' ? 0.044 : 0.022
           const angolo = -0.105 - (n % 4) * 0.009
           const a = 1.36 + (n % 5) * 0.006
           const h = y + 0.019 + sagoma / 2
