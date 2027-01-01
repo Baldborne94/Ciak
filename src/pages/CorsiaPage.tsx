@@ -1,3 +1,4 @@
+import type { Passaggio } from '../lib/corsia/percorso'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -15,19 +16,26 @@ export default function CorsiaPage({
   inMano,
   posa,
   extra,
+  passaggio,
 }: {
   inMano?: (aperta: boolean) => void
   campione?: boolean
   film?: FilmCorsia[]
   avviaFilm?: (f: FilmCorsia, posa: number[], prova: boolean) => void
   posa?: number[]
+  passaggio?: Passaggio
   extra?: React.ReactNode
 } = {}) {
   const [supporto, imposta] = useState<Supporto>('VHS')
   const [suono, abilita] = useState(true)
   const [prova, diagnostica] = useState(false)
   const [play, proietta] = useState(false)
+  const [banco, alBanco] = useState(false)
+  const [corsa, spingi] = useState(0)
+  const [posto, siediti] = useState(0)
+  const [estratto, estrazione] = useState(false)
   const [disco, seleziona] = useState(0)
+  const [ambiente, ascolta] = useState(false)
   const [fps, attiva] = useState(false)
   const [avviso, avverti] = useState(false)
   useEffect(() => {
@@ -65,6 +73,7 @@ export default function CorsiaPage({
   function estrai(i: number) {
     const d = box?.dischi[i]
     if (!d) return
+    estrazione(false)
     seleziona(i)
     imposta(d.supporto ?? 'VHS')
     motore.current?.cambia(d.supporto ?? 'VHS', d)
@@ -81,6 +90,9 @@ export default function CorsiaPage({
         tela.current!,
         () => setStato('pronta'),
         (i, s) => {
+          estrazione(false)
+          alBanco(false)
+          spingi(0)
           seleziona(film?.[i].cofanetto?.selezione ?? 0)
           imposta(s)
           diagnostica(false)
@@ -96,6 +108,7 @@ export default function CorsiaPage({
         film,
         posizione.current,
         campione,
+        passaggio,
       )
     } catch (e) {
       logFailure('Avvio della corsia WebGL')(e)
@@ -106,7 +119,15 @@ export default function CorsiaPage({
       motore.current?.chiudi()
       motore.current = null
     }
-  }, [tentativo, film, inMano, campione])
+  }, [tentativo, film, inMano, campione, passaggio])
+  useEffect(() => {
+    try {
+      motore.current?.ambiente(ambiente && !play && stato === 'pronta')
+    } catch (e) {
+      logFailure('Suoni della corsia')(e)
+      ascolta(false)
+    }
+  }, [ambiente, play, stato, passaggio, film])
   return createPortal(
     <div className="fixed inset-0 z-[100] select-none bg-black text-white">
       <canvas
@@ -160,6 +181,12 @@ export default function CorsiaPage({
               ))}
             </select>
           )}
+          {!campione && typeof AudioContext !== 'undefined' && (
+            <label>
+              <input type="checkbox" checked={ambiente} onChange={(e) => ascolta(e.target.checked)} />{' '}
+              Ambiente
+            </label>
+          )}
           {extra}
         </div>
         <Link
@@ -173,6 +200,9 @@ export default function CorsiaPage({
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <span className="size-2 rounded-full border border-black bg-white shadow" />
           <p role="status" className="absolute bottom-5 rounded-full bg-black/70 px-4 py-2 text-sm">
+            {passaggio &&
+              passaggio.totale > 1 &&
+              passaggio.nomi[passaggio.indice] + ' · A / D in atrio per cambiare reparto · '}
             WASD · Mouse per guardare · E o clic per prendere · Home per tornare all’ingresso · Esc per uscire
           </p>
         </div>
@@ -183,6 +213,9 @@ export default function CorsiaPage({
       ) : stato === 'pronta' ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
           <div className="text-xs sm:text-sm">
+            {passaggio && passaggio.totale > 1 && (
+              <p className="text-projector">Indietreggia fino alla vetrina · A / D per cambiare reparto</p>
+            )}
             <button
               className="pointer-events-auto mb-2 rounded-full border border-projector bg-black/70 px-3 py-1 text-projector"
               onClick={entra}
@@ -301,6 +334,17 @@ export default function CorsiaPage({
                   ),
                 )}
               </select>
+              {!estratto && (
+                <button
+                  className="rounded border border-projector px-2 py-1 text-projector"
+                  onClick={() => {
+                    estrazione(true)
+                    motore.current?.estraiVolume()
+                  }}
+                >
+                  Estrai {box.tipo === 'Serie' ? stagione(corrente).toLowerCase() : 'film'}
+                </button>
+              )}
               <p className="line-clamp-2 break-all text-xs text-white/80">{corrente.file}</p>
             </div>
           )}
@@ -314,6 +358,7 @@ export default function CorsiaPage({
                     value={supporto}
                     onChange={(e) => {
                       const s = e.target.value as Supporto
+                      estrazione(false)
                       imposta(s)
                       motore.current?.cambia(s, corrente)
                     }}
@@ -345,6 +390,15 @@ export default function CorsiaPage({
                 >
                   Inserisci {supporto}
                 </button>
+                <button
+                  className="btn-ghost"
+                  onClick={() => {
+                    proietta(true)
+                    motore.current?.banco(() => alBanco(true))
+                  }}
+                >
+                  Porta al banco
+                </button>
               </>
             )}
             {!play && (
@@ -357,6 +411,46 @@ export default function CorsiaPage({
                 <input type="checkbox" checked={prova} onChange={(e) => diagnostica(e.target.checked)} />
                 Prova dall’inizio senza salvare i progressi
               </label>
+            )}
+            {banco && (
+              <>
+                <label className="flex items-center gap-2">
+                  Inserisci a mano · {supporto}
+                  <input
+                    aria-label="Inserimento manuale"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={corsa}
+                    onChange={(e) => {
+                      const n = Number(e.target.value)
+                      spingi(n)
+                      motore.current?.inserimento(n)
+                    }}
+                  />
+                  {corsa}%
+                </label>
+                <select
+                  aria-label="Posto in sala"
+                  className="rounded bg-zinc-900 p-2"
+                  value={posto}
+                  onChange={(e) => siediti(Number(e.target.value))}
+                >
+                  <option value="-1">Sinistra</option>
+                  <option value="0">Centro</option>
+                  <option value="1">Destra</option>
+                </select>
+                <button
+                  className="btn-primary"
+                  disabled={corsa !== 100}
+                  onClick={() => {
+                    alBanco(false)
+                    motore.current?.entra(posto, film ? guarda : undefined)
+                  }}
+                >
+                  Entra in sala
+                </button>
+              </>
             )}
             {film && (
               <button className="btn-ghost" onClick={guarda}>

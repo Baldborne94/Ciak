@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
-import { cercaCofanetti } from '../lib/corsia/cofanetti'
+import { cercaCofanetti, reparti } from '../lib/corsia/cofanetti'
 import { useCofanetti } from '../lib/corsia/useCofanetti'
-import { catalogo, capienza, type FilmCorsia } from '../lib/corsia/catalogo'
+import { catalogo, type FilmCorsia } from '../lib/corsia/catalogo'
 import { statoPerLettore } from '../lib/maratona'
 import CorsiaPage from './CorsiaPage'
 
@@ -79,11 +79,13 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
   const ultimo = Math.max(0, Math.ceil(campionario.length / 8) - 1)
   const attuale = Math.min(ultimo, ripiano)
   const otto = useMemo(() => campionario.slice(attuale * 8, attuale * 8 + 8), [campionario, attuale])
-  const pagine = Math.ceil(campionario.length / capienza)
+  const sale = useMemo(() => reparti(campionario, !!query), [campionario, query])
+  const pagine = sale.length
   const indice = Math.max(0, Math.min(pagina, pagine - 1))
-  const gruppo = useMemo(
-    () => campionario.slice(indice * capienza, (indice + 1) * capienza),
-    [campionario, indice],
+  const gruppo = sale[indice]?.titoli ?? []
+  const passaggio = useMemo(
+    () => ({ indice, totale: pagine, cambia, nomi: sale.map((s) => s.nome) }),
+    [indice, pagine, sale],
   )
   const collegato = elenco.casaCollegata || elenco.cartella !== null
   function avvia(f: FilmCorsia, posa: number[], prova: boolean) {
@@ -234,7 +236,8 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
     )
   return (
     <CorsiaPage
-      key={'corsia' + indice + query}
+      key={'corsia' + query}
+      passaggio={passaggio}
       film={gruppo}
       inMano={prendi}
       avviaFilm={avvia}
@@ -259,7 +262,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
             >
               {Array.from({ length: pagine }, (_, i) => (
                 <option key={i} value={i}>
-                  Corsia {i + 1} / {pagine}
+                  {i + 1} · {sale[i].nome}
                 </option>
               ))}
             </select>

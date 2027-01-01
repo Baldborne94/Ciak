@@ -1,3 +1,5 @@
+import { postoSala } from './percorso'
+import { stagione } from './cofanetti'
 import { bancone, creaDisco } from './banco'
 import { cella } from './scaffale'
 import { colori } from './formati'
@@ -44,7 +46,7 @@ export function visione(
   foto: T.Texture,
   n: number,
   reale: FilmCorsia | undefined,
-  edizione: { s: Supporto; sfondo: T.CanvasTexture; origine?: T.Vector3 },
+  edizione: { s: Supporto; sfondo: T.CanvasTexture; origine?: T.Vector3; raccolta?: FilmCorsia },
 ) {
   const titolo = reale?.titolo ?? titoli[n]
   const supporto = edizione.s,
@@ -134,6 +136,20 @@ export function visione(
       c.stroke()
     }
   })
+  // Le impronte alterano la riflessione della pellicola, lasciando leggibile la stampa.
+  const superficie = graffi.image.getContext('2d') as CanvasRenderingContext2D
+  for (const [x, y] of [
+    [462, 518],
+    [48, 728],
+  ]) {
+    superficie.strokeStyle = 'rgba(228,228,228,.32)'
+    superficie.lineWidth = 1.4
+    for (let i = 2; i < 37; i += 2) {
+      superficie.beginPath()
+      superficie.ellipse(x, y, i, 1.58 * i, 0.48, i * 0.14, 4.7 + i * 0.14)
+      superficie.stroke()
+    }
+  }
   graffi.colorSpace = T.NoColorSpace
   const guscio = disco ? resina(colori[supporto], 0.23) : nero
   const anta = new T.Group()
@@ -257,6 +273,71 @@ export function visione(
     -0.179,
   ).rotation.y = Math.PI
   // La cassetta entra con lo sportellino verso le testine e le bobine in alto.
+  const adesivo = scritta(anta, 'L. 5.000', 0.251, -0.887, 0.052, 0.377, 0.108, '#ecc766', '#41211e')
+  adesivo.rotation.z = 0.09
+  const raccolta = edizione.raccolta?.cofanetto
+  const astuccio = new T.Group(),
+    coperchio = new T.Group()
+  let volume: T.Mesh | undefined
+  if (raccolta && reale) {
+    set.add(astuccio)
+    astuccio.add(coperchio)
+    coperchio.position.set(-0.86, 0, 0.52)
+    const cartone = resina('#1c263d', 0.54)
+    const oro = resina('#d4a554', 0.27, 0.64)
+    box(astuccio, cartone, 0, 0, -0.46, 1.8, 2.4, 0.08)
+    for (const y of [-1.17, 1.17]) box(astuccio, cartone, 0, y, 0, 1.8, 0.07, 1)
+    for (const x of [-0.87, 0.87]) box(astuccio, cartone, x, 0, 0, 0.065, 2.4, 1)
+    box(coperchio, cartone, 0.86, 0, 0, 1.8, 2.4, 0.07)
+    box(coperchio, new T.MeshStandardMaterial({ map: copertina }), 0.86, 0, 0.046, 1.67, 2.28, 0.018)
+    scritta(
+      coperchio,
+      'CIAK   /   ' + raccolta.tipo.toUpperCase(),
+      0.86,
+      -0.92,
+      0.066,
+      1.68,
+      0.22,
+      '#171a29',
+      '#ffd283',
+    )
+    const chiave = (d: FilmCorsia) => (raccolta.tipo === 'Serie' ? stagione(d) : d.id)
+    const volumi = [...new Set(raccolta.dischi.map(chiave))]
+    const scelto = volumi.indexOf(chiave(reale))
+    const quanti = Math.min(10, volumi.length),
+      primo = Math.max(0, Math.min(volumi.length - quanti, scelto - 4))
+    const larghezza = 1.652 / quanti
+    for (let i = 0; i < quanti; i++) {
+      const indice = primo + i
+      const x = -0.826 + (i + 0.5) * larghezza
+      const dorso = box(
+        astuccio,
+        indice === scelto ? oro : resina(i % 2 ? '#253356' : '#613641'),
+        x,
+        0,
+        0,
+        larghezza - 0.009,
+        2.24,
+        0.84,
+      )
+      const nome = volumi[indice]
+      const testo = raccolta.tipo === 'Serie' ? nome : raccolta.dischi[indice].titolo
+      const etichetta = scritta(
+        astuccio,
+        testo,
+        x,
+        0,
+        0.427,
+        1.94,
+        Math.min(0.24, larghezza * 0.88),
+        '#151927',
+        '#f9d59e',
+      )
+      etichetta.rotation.z = Math.PI / 2
+      dorso.attach(etichetta)
+      if (indice === scelto) volume = dorso
+    }
+  }
   const aggiornaBanco = bancone(vcr, supporto)
   let sportello: T.Mesh | undefined, led: T.Mesh | undefined
   const bobine: T.Group[] = []
@@ -395,6 +476,13 @@ export function visione(
     l.position.set(lato * 3.4, 1.7, 1.5)
     sala.add(l)
   }
+  const luciSala = new T.PointLight(0xffcf81, 0, 10)
+  luciSala.position.set(0, 2.3, 4)
+  sala.add(luciSala)
+  for (const lato of [-1, 1])
+    for (let i = 0; i < 5; i++) {
+      box(sala, pieno('#e59943'), lato * 3.46, -1.69 + i * 0.09, 1 + i * 0.82, 0.095, 0.03, 0.19)
+    }
   const sipario = sala.children.filter((o) => o instanceof T.Mesh && o.geometry instanceof T.CylinderGeometry)
   const polvere = new T.BufferGeometry()
   const granelli = []
@@ -468,13 +556,23 @@ export function visione(
     for (let j = -6; j <= 6; j++)
       box(sala, velluto, (j + (i % 2) * 0.5) * 0.8, -1.87 + i * 0.09, 1 + i * 0.82, 0.77, 0.94, 0.33, 0.15)
   const scalaCustodia = custodia.scale.clone()
+  let esciDalBox: number | null = null
   const presa = performance.now()
   const durata = !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 430 : 0
   let via: number | null = null,
     frame = 0,
     rotazione = -0.34
+  let manuale = false,
+    limite = Infinity,
+    posto = 0,
+    attesa: (() => void) | undefined
   function disegna() {
-    const tempo = via === null ? -1 : (performance.now() - via) / 1000
+    const tempo = via === null ? -1 : Math.min(limite, (performance.now() - via) / 1000)
+    if (manuale && tempo === limite && attesa) {
+      const mostra = attesa
+      attesa = undefined
+      mostra()
+    }
     const t = tempo - 1.24
     const apri = T.MathUtils.smoothstep(tempo, 0.04, 1.15)
     anta.rotation.y = -apri * 2.85
@@ -491,6 +589,24 @@ export function visione(
     camera.updateProjectionMatrix()
     custodia.visible = t < 0.88
     const solleva = durata && via === null ? T.MathUtils.smoothstep(performance.now() - presa, 0, durata) : 1
+    const scarto =
+      !raccolta || via !== null
+        ? 4
+        : esciDalBox === null
+          ? durata
+            ? Math.min(0.89, (performance.now() - presa) / 1000)
+            : 0.89
+          : durata
+            ? 0.89 + (performance.now() - esciDalBox) / 1000
+            : 4
+    const estrai = T.MathUtils.smoothstep(scarto, 0.96, 1.68)
+    astuccio.visible = scarto < 1.78
+    if (astuccio.visible) {
+      astuccio.position.set(0.32 - 3.9 * estrai, 0, -0.9)
+      astuccio.rotation.y = -0.24 + (esciDalBox === null ? rotazione + 0.34 : 0)
+      coperchio.rotation.y = -2.51 * T.MathUtils.smoothstep(scarto, 0.17, 0.89)
+      if (volume) volume.position.z = 1.2 * T.MathUtils.smoothstep(scarto, 0.7, 1.3)
+    }
     set.background = f.sala ? null : edizione.sfondo
     vcr.visible = t >= 0.88 && !f.sala
     nastro.visible = !f.sala && apri > 0.02
@@ -504,6 +620,11 @@ export function visione(
         const k = 1 - solleva
         custodia.position.set(edizione.origine.x * 1.71 * rapporto * k, edizione.origine.y * 1.71 * k, 0)
         custodia.scale.multiplyScalar(1 - 0.68 * k)
+      }
+      if (scarto < 1.78) {
+        custodia.visible = estrai > 0.12
+        custodia.scale.multiplyScalar(estrai)
+        custodia.position.set(0.23 * (1 - estrai), 0, 0.68 * (1 - estrai))
       }
       const vassoio = aggiornaBanco(t)
       nastro.position.set(
@@ -579,11 +700,19 @@ export function visione(
         renderer.setRenderTarget(null)
       }
       proiettore.color.setScalar(f.proiezione)
-      camera.position.set(0, 0.22, 6.1 + Math.max(0, 1 / rapporto - 0.64) * 7.4)
+      const vista = postoSala(durata ? a : 3, posto)
+      luciSala.intensity = 16 * vista.luci
+      camera.position.set(vista.x, vista.y, vista.z + Math.max(0, 1 / rapporto - 0.64) * 7.4)
       camera.lookAt(0, 0, 0)
     }
     renderer.render(set, camera)
-    if ((solleva < 1 || (via !== null && t < 20)) && !document.hidden) frame = requestAnimationFrame(disegna)
+    if (
+      (scarto < (esciDalBox === null ? 0.89 : 1.78) ||
+        solleva < 1 ||
+        (via !== null && tempo < limite && t < 20)) &&
+      !document.hidden
+    )
+      frame = requestAnimationFrame(disegna)
   }
   function aggiorna() {
     cancelAnimationFrame(frame)
@@ -624,6 +753,33 @@ export function visione(
     aggiorna,
     gira: (v: number) => {
       rotazione = v
+      aggiorna()
+    },
+    estraiVolume() {
+      esciDalBox = performance.now()
+      aggiorna()
+    },
+    banco(mostra: () => void) {
+      if (via !== null) return
+      manuale = true
+      limite = 1.24 + 1.69
+      attesa = mostra
+      via = performance.now()
+      aggiorna()
+    },
+    inserimento(percentuale: number) {
+      if (!manuale || attesa) return
+      limite = 1.24 + 1.69 + 1.86 * T.MathUtils.clamp(percentuale / 100, 0, 1)
+      via = performance.now() - limite * 1000 - 1
+      aggiorna()
+    },
+    entra(sedile: number, vai?: () => void) {
+      if (!manuale || limite < 4.78) return
+      posto = sedile
+      fine = vai
+      via = performance.now() - limite * 1000
+      limite = Infinity
+      manuale = false
       aggiorna()
     },
     play: (vai?: () => void, suono = true) => {

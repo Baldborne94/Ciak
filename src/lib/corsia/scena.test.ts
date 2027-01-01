@@ -23,7 +23,7 @@ it('raggruppa le VHS per copertina e tiene manifesti e televisore fuori dalla se
   }
 })
 
-it.each([1, 31, 720])(
+it.each([1, 31, 61, 83, 410, 720])(
   'associa le %i VHS reali alle celle corrette anche con una fila incompleta',
   (totale) => {
     const [vhs] = allestisci(new T.Scene(), new T.Texture(), { texture: new T.Texture(), totale })
