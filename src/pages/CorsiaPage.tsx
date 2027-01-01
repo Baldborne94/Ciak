@@ -47,9 +47,17 @@ export default function CorsiaPage({
     function negato() {
       avverti(true)
     }
+    // Alcuni browser consumano Esc direttamente e notificano solo pointerlockchange.
+    function esci(e: KeyboardEvent) {
+      if (e.key === 'Escape' && tela.current && document.pointerLockElement === tela.current) {
+        document.exitPointerLock()
+      }
+    }
+    document.addEventListener('keydown', esci)
     document.addEventListener('pointerlockchange', statoMouse)
     document.addEventListener('pointerlockerror', negato)
     return () => {
+      document.removeEventListener('keydown', esci)
       document.removeEventListener('pointerlockchange', statoMouse)
       document.removeEventListener('pointerlockerror', negato)
     }
@@ -66,6 +74,11 @@ export default function CorsiaPage({
   const tela = useRef<HTMLCanvasElement>(null)
   const motore = useRef<ReturnType<typeof avvia> | null>(null)
   const [stato, setStato] = useState('caricamento')
+  useEffect(() => {
+    if (stato === 'errore' && tela.current && document.pointerLockElement === tela.current) {
+      document.exitPointerLock()
+    }
+  }, [stato])
   const [scelta, scegli] = useState<number | null>(null)
   const custodia = scelta === null ? undefined : film?.[scelta]
   const box = custodia?.cofanetto

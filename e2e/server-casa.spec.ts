@@ -1096,3 +1096,50 @@ test('diagnostica VHS parte da zero e non scrive progressi o diario anche dopo r
   expect(await page.evaluate(k => localStorage.getItem(k), chiave)).toBe(originale)
   expect(db.writes.slice(prima).filter(w => ['user_streaming', 'user_diary', 'user_titles'].includes(w.table))).toEqual([])
 })
+
+test('la prima persona resta attiva quando il catalogo raggruppa i film in una saga', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 640, height: 420 })
+  await mockSupabase(page, { user_streaming: [
+    riconosciuto(FILM, 110416, 'Song of the Sea'),
+    riconosciuto(MKV, 26963, 'The Secret of Kells'),
+  ] })
+  await mockJellyfin(page)
+  await page.addInitScript((url) => {
+    localStorage.setItem('ciak:jellyfin', JSON.stringify({ url, userId: 'utente1', utente: 'Ciak', token: 'test' }))
+  }, SERVER)
+  let sblocca!: () => void
+  const attesa = new Promise<void>((resolve) => { sblocca = resolve })
+  await page.route('**/api/tmdb*', async (route) => {
+    const path = new URL(route.request().url()).searchParams.get('path')
+    if (path !== '/movie/110416' && path !== '/movie/26963') return route.fallback()
+    await attesa
+    await route.fulfill({ json: { belongs_to_collection: { id: 41, name: 'Raccolta di prova' } } })
+  })
+  const lista = page.locator('select[aria-label="Scegli un titolo"]')
+  const tela = page.locator('canvas[aria-label="Corsia del videonoleggio"]')
+  const catturato = () => tela.evaluate((el) => document.pointerLockElement === el)
+  try {
+    await page.goto('/streaming/corsia')
+    await expect(lista.locator('option')).toHaveCount(3, { timeout: 35000 })
+    await page.getByRole('button', { name: 'Prima persona' }).click()
+    await expect.poll(catturato, { timeout: 20000 }).toBe(true)
+    // Anche un rilascio temporaneo durante il ridisegno farebbe perdere la mira.
+    await tela.evaluate((el) => {
+      document.addEventListener('pointerlockchange', () => {
+        if (document.pointerLockElement !== el) el.setAttribute('data-rilascio', 'si')
+      })
+    })
+  } finally {
+    sblocca()
+  }
+  await expect(lista).toContainText('Raccolta di prova', { timeout: 35000 })
+  await expect(lista.locator('option')).toHaveCount(2)
+  // Con WebGL su CPU la pagina può restare occupata durante la prima renderizzazione.
+  await expect(page.getByText(/Mouse per guardare/)).toBeVisible({ timeout: 30000 })
+  expect(await catturato()).toBe(true)
+  expect(await tela.getAttribute('data-rilascio')).toBeNull()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => page.evaluate(() => document.pointerLockElement === null), { timeout: 20000 }).toBe(true)
+  await expect(page.getByRole('searchbox', { name: 'Cerca in tutte le corsie' })).toBeVisible()
+})
