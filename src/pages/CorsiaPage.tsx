@@ -6,6 +6,7 @@ import { avvia } from '../lib/corsia/motore'
 import { titoli } from '../lib/corsia/scena'
 import { logFailure } from '../lib/logFailure'
 
+import { stagione } from '../lib/corsia/cofanetti'
 import type { FilmCorsia } from '../lib/corsia/catalogo'
 export default function CorsiaPage({
   campione = false,
@@ -26,14 +27,51 @@ export default function CorsiaPage({
   const [suono, abilita] = useState(true)
   const [prova, diagnostica] = useState(false)
   const [play, proietta] = useState(false)
-  function guarda(i: number) {
-    if (film?.[i]) avviaFilm?.(film[i], motore.current?.posizione() ?? [], prova)
+  const [disco, seleziona] = useState(0)
+  const [fps, attiva] = useState(false)
+  const [avviso, avverti] = useState(false)
+  useEffect(() => {
+    function statoMouse() {
+      const preso = !!tela.current && document.pointerLockElement === tela.current
+      attiva(preso)
+      if (preso) avverti(false)
+    }
+    function negato() {
+      avverti(true)
+    }
+    document.addEventListener('pointerlockchange', statoMouse)
+    document.addEventListener('pointerlockerror', negato)
+    return () => {
+      document.removeEventListener('pointerlockchange', statoMouse)
+      document.removeEventListener('pointerlockerror', negato)
+    }
+  }, [])
+  async function entra() {
+    try {
+      tela.current?.focus({ preventScroll: true })
+      await tela.current?.requestPointerLock()
+    } catch {
+      avverti(true)
+    }
   }
   const nomi = film?.map((f) => f.titolo) ?? titoli
   const tela = useRef<HTMLCanvasElement>(null)
   const motore = useRef<ReturnType<typeof avvia> | null>(null)
   const [stato, setStato] = useState('caricamento')
   const [scelta, scegli] = useState<number | null>(null)
+  const custodia = scelta === null ? undefined : film?.[scelta]
+  const box = custodia?.cofanetto
+  const corrente = box?.dischi[disco] ?? custodia
+  function estrai(i: number) {
+    const d = box?.dischi[i]
+    if (!d) return
+    seleziona(i)
+    imposta(d.supporto ?? 'VHS')
+    motore.current?.cambia(d.supporto ?? 'VHS', d)
+  }
+  function guarda() {
+    if (corrente) avviaFilm?.(corrente, motore.current?.posizione() ?? [], prova)
+  }
   const posizione = useRef(posa)
   const [tentativo, riprova] = useState(0)
   useEffect(() => {
@@ -43,6 +81,7 @@ export default function CorsiaPage({
         tela.current!,
         () => setStato('pronta'),
         (i, s) => {
+          seleziona(film?.[i].cofanetto?.selezione ?? 0)
           imposta(s)
           diagnostica(false)
           inMano?.(true)
@@ -73,12 +112,13 @@ export default function CorsiaPage({
       <canvas
         key={tentativo}
         ref={tela}
+        tabIndex={-1}
         aria-label="Corsia del videonoleggio"
         className="h-full w-full touch-none cursor-grab active:cursor-grabbing"
       />
       <div
-        hidden={scelta !== null}
-        style={scelta !== null ? { display: 'none' } : undefined}
+        hidden={fps || scelta !== null}
+        style={fps || scelta !== null ? { display: 'none' } : undefined}
         className="absolute inset-x-0 top-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/90 to-transparent p-4 pb-10 pointer-events-none"
       >
         <h1 className="font-display text-xl tracking-wider text-projector sm:text-3xl">
@@ -113,8 +153,9 @@ export default function CorsiaPage({
               <option value="">Titoli ({film.length})</option>
               {film.map((f, i) => (
                 <option key={f.id} value={i}>
-                  {f.titolo} · {f.supporto && f.supporto + ' · '}
-                  {f.file}
+                  {f.titolo} ·{' '}
+                  {f.cofanetto ? 'Cofanetto ' + f.cofanetto.tipo + ' · ' : f.supporto && f.supporto + ' · '}
+                  {f.cofanetto ? f.cofanetto.dischi[f.cofanetto.selezione].titolo + ' · ' + f.file : f.file}
                 </option>
               ))}
             </select>
@@ -128,13 +169,27 @@ export default function CorsiaPage({
           ← Cineteca classica
         </Link>
       </div>
-      {scelta !== null ? null : stato === 'pronta' && campione ? (
+      {scelta !== null ? null : fps && stato === 'pronta' ? (
+        <div className="pointer-events-none absolute inset-0 grid place-items-center">
+          <span className="size-2 rounded-full border border-black bg-white shadow" />
+          <p role="status" className="absolute bottom-5 rounded-full bg-black/70 px-4 py-2 text-sm">
+            WASD · Mouse per guardare · E o clic per prendere · Esc per uscire
+          </p>
+        </div>
+      ) : stato === 'pronta' && campione ? (
         <p className="absolute bottom-3 inset-x-0 text-center text-sm pointer-events-none">
           Tocca una custodia · Formato modificabile
         </p>
       ) : stato === 'pronta' ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
           <div className="text-xs sm:text-sm">
+            <button
+              className="pointer-events-auto mb-2 rounded-full border border-projector bg-black/70 px-3 py-1 text-projector"
+              onClick={entra}
+            >
+              Prima persona
+            </button>
+            {avviso && <p role="status">Mouse libero non disponibile. Trascina per girarti.</p>}
             <p>Trascina per guardarti intorno · Tocca una custodia</p>
             <p className="hidden sm:block">WASD per camminare · Frecce per avanzare e girarti</p>
             <button
@@ -212,8 +267,43 @@ export default function CorsiaPage({
                 : 'absolute top-4 inset-x-0 text-center font-display text-2xl tracking-wider text-projector'
             }
           >
+            {box && 'Cofanetto · '}
             {nomi[scelta]} · {play ? (film ? 'In sala' : 'Proiezione demo') : supporto}
           </h2>
+          {!play && box && corrente && (
+            <div className="absolute inset-x-2 top-14 mx-auto flex max-w-xl flex-wrap justify-center gap-2 rounded-lg border border-white/20 bg-black/85 p-2 text-sm shadow-lg sm:inset-x-auto sm:left-4 sm:top-1/3 sm:w-[24vw] sm:justify-start sm:p-4">
+              <p className="w-full font-display tracking-widest text-projector">
+                {box.tipo.toUpperCase()} / {box.dischi.length} SUPPORTI
+              </p>
+              {box.tipo === 'Serie' && (
+                <select
+                  className="w-full rounded bg-zinc-800 p-2"
+                  aria-label="Stagione"
+                  value={stagione(corrente)}
+                  onChange={(e) => estrai(box.dischi.findIndex((d) => stagione(d) === e.target.value))}
+                >
+                  {[...new Set(box.dischi.map(stagione))].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              )}
+              <select
+                aria-label={box.tipo === 'Serie' ? 'Episodio' : 'Film della saga'}
+                className="w-full rounded bg-zinc-800 p-2"
+                value={disco}
+                onChange={(e) => estrai(Number(e.target.value))}
+              >
+                {box.dischi.map((d, i) =>
+                  box.tipo === 'Serie' && stagione(d) !== stagione(corrente) ? null : (
+                    <option key={d.id} value={i}>
+                      {d.episodio || d.titolo} · {d.supporto} · {d.file}
+                    </option>
+                  ),
+                )}
+              </select>
+              <p className="line-clamp-2 break-all text-xs text-white/80">{corrente.file}</p>
+            </div>
+          )}
           <div className="absolute bottom-0 inset-x-0 flex flex-wrap items-center justify-center gap-3 bg-gradient-to-t from-black/90 to-transparent p-4 pt-8">
             {!play && (
               <>
@@ -225,7 +315,7 @@ export default function CorsiaPage({
                     onChange={(e) => {
                       const s = e.target.value as Supporto
                       imposta(s)
-                      motore.current?.cambia(s)
+                      motore.current?.cambia(s, corrente)
                     }}
                   >
                     {supporti.map((s) => (
@@ -236,7 +326,7 @@ export default function CorsiaPage({
                 <label className="flex items-center gap-2 text-sm">
                   Ruota
                   <input
-                    key={supporto}
+                    key={disco + '-' + supporto}
                     aria-label="Ruota la custodia"
                     className="accent-projector"
                     type="range"
@@ -250,7 +340,7 @@ export default function CorsiaPage({
                   className="btn-primary"
                   onClick={() => {
                     proietta(true)
-                    motore.current?.play(film ? () => guarda(scelta) : undefined, suono)
+                    motore.current?.play(film ? guarda : undefined, suono)
                   }}
                 >
                   Inserisci {supporto}
@@ -269,7 +359,7 @@ export default function CorsiaPage({
               </label>
             )}
             {film && (
-              <button className="btn-ghost" onClick={() => guarda(scelta)}>
+              <button className="btn-ghost" onClick={guarda}>
                 {prova ? 'Prova subito' : 'Guarda subito'}
               </button>
             )}

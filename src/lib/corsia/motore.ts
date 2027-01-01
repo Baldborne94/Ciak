@@ -17,6 +17,10 @@ export function avvia(
   posa?: number[],
   campione = false,
 ) {
+  const bloccato = () => document.pointerLockElement === canvas
+  function liberaMouse() {
+    if (bloccato()) document.exitPointerLock()
+  }
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scena = new T.Scene()
   renderer.shadowMap.enabled = true
@@ -177,6 +181,10 @@ export function avvia(
     if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return
     if (e.ctrlKey || e.altKey || e.metaKey || fermo) return
     const k = e.key.toLowerCase()
+    if (bloccato() && k === 'e') {
+      if (!e.repeat) punta(0, 0)
+      return
+    }
     premi(k)
     if (tasti.has(k)) e.preventDefault()
   }
@@ -186,9 +194,31 @@ export function avvia(
   let tocco: { x: number; y: number; id: number; mosso: boolean } | null = null
   canvas.onpointerdown = (e) => {
     if (fermo || tocco) return
+    if (bloccato()) {
+      if (e.button === 0) punta(0, 0)
+      return
+    }
     canvas.setPointerCapture(e.pointerId)
     tocco = { x: e.clientX, y: e.clientY, id: e.pointerId, mosso: false }
   }
+  let vista = 0
+  function guarda(e: MouseEvent) {
+    if (!bloccato() || fermo) return
+    angolo -= e.movementX * 0.0025
+    sguardo = T.MathUtils.clamp(sguardo - e.movementY * 0.0025, -1.25, 1.25)
+    if (!vista)
+      vista = requestAnimationFrame(() => {
+        vista = 0
+        if (!fermo && (!frame || !tasti.size)) disegna()
+      })
+  }
+  function puntatore() {
+    tocco = null
+    stop()
+    if (fermo) liberaMouse()
+  }
+  document.addEventListener('mousemove', guarda)
+  document.addEventListener('pointerlockchange', puntatore)
   canvas.onpointermove = (e) => {
     if (!tocco || tocco.id !== e.pointerId) return
     const dx = e.clientX - tocco.x,
@@ -208,10 +238,13 @@ export function avvia(
     tocco = null
     if (!clic) return
     const r = canvas.getBoundingClientRect()
-    raggi.setFromCamera(
-      new T.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2),
-      camera,
-    )
+    punta(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2)
+  }
+  function punta(x: number, y: number) {
+    if (fermo) return
+    if (bloccato()) camera.rotation.set(sguardo, angolo, 0, 'YXZ')
+    camera.updateMatrixWorld()
+    raggi.setFromCamera(new T.Vector2(x, y), camera)
     // Anche il bordo di plastica e il dorso appartengono alla custodia.
     const gusci = scena.getObjectByName('gusci')
     const colpo = raggi.intersectObjects(gusci ? [...copertine, gusci] : copertine, false)[0]
@@ -232,6 +265,7 @@ export function avvia(
     if (fermo || !copertine.length || (modulo && !copertine[n])) return
     fermo = true
     stop()
+    liberaMouse()
     indice = n
     const s = film?.[n].supporto ?? supporti[n % 3]
     origine = undefined
@@ -281,17 +315,26 @@ export function avvia(
     ripristina?.()
     renderer.shadowMap.needsUpdate = true
     renderer.shadowMap.autoUpdate = true
-    cambia(s)
-    scegli(n, s)
+    const box = film?.[n].cofanetto
+    const disco = box?.dischi[box.selezione]
+    cambia(disco?.supporto ?? s, disco)
+    scegli(n, disco?.supporto ?? s)
   }
-  function cambia(s: Supporto) {
+  function cambia(s: Supporto, disco?: FilmCorsia) {
     if (indice < 0 || !attivo || !sfondo) return
     primoPiano?.fine()
-    primoPiano = visione(renderer, ambiente.texture, raccolta?.texture ?? foto, indice, film?.[indice], {
-      s,
-      sfondo,
-      origine,
-    })
+    primoPiano = visione(
+      renderer,
+      ambiente.texture,
+      raccolta?.texture ?? foto,
+      indice,
+      disco ?? film?.[indice],
+      {
+        s,
+        sfondo,
+        origine,
+      },
+    )
   }
   const perso = (e: Event) => {
     e.preventDefault()
@@ -302,6 +345,7 @@ export function avvia(
     cancelAnimationFrame(frame)
     primoPiano?.fine()
     primoPiano = undefined
+    liberaMouse()
     errore()
   }
   canvas.addEventListener('webglcontextlost', perso)
@@ -330,6 +374,10 @@ export function avvia(
     },
     chiudi() {
       attivo = false
+      liberaMouse()
+      cancelAnimationFrame(vista)
+      document.removeEventListener('mousemove', guarda)
+      document.removeEventListener('pointerlockchange', puntatore)
       osserva.disconnect()
       cancelAnimationFrame(frame)
       window.removeEventListener('keydown', giu)

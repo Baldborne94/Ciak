@@ -85,3 +85,22 @@ test('la perdita WebGL durante la VHS interrompe la proiezione e rende subito di
   await canvas.click({ position: { x: 120, y: 345 } })
   await expect(page.getByRole('combobox', { name: 'Formato' })).toBeVisible()
 })
+
+test('in prima persona il mouse punta, E prende e il cursore torna libero', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/streaming/corsia')
+  const entra = page.getByRole('button', { name: 'Prima persona' })
+  await entra.click({ timeout: 55000 })
+  await expect(page.getByText(/Mouse per guardare/)).toBeVisible()
+  await page.keyboard.press('w')
+  // Con puntatore bloccato conta lo spostamento relativo, non la posizione iniziale del mouse.
+  await page.evaluate(() => {
+    document.dispatchEvent(new MouseEvent('mousemove', { movementX: -620, movementY: -65 }))
+  })
+  await page.keyboard.press('e')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true)
+  await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
+  await expect(entra).toBeVisible()
+})

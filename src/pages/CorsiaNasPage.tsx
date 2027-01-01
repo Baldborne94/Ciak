@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
-import { catalogo, cerca, capienza, type FilmCorsia } from '../lib/corsia/catalogo'
+import { cercaCofanetti } from '../lib/corsia/cofanetti'
+import { useCofanetti } from '../lib/corsia/useCofanetti'
+import { catalogo, capienza, type FilmCorsia } from '../lib/corsia/catalogo'
 import { statoPerLettore } from '../lib/maratona'
 import CorsiaPage from './CorsiaPage'
 
@@ -53,6 +55,10 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
           return (
             f.id === n.id &&
             f.titolo === n.titolo &&
+            f.chiave === n.chiave &&
+            f.cartella === n.cartella &&
+            f.stagione === n.stagione &&
+            f.numero === n.numero &&
             f.file === n.file &&
             f.poster === n.poster &&
             f.supporto === n.supporto &&
@@ -64,7 +70,12 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
         : nuovi
     })
   }, [nuovi, archivioPronto, caricato, copiaDel, inMano])
-  const campionario = useMemo(() => cerca(film, query), [film, query])
+  const proposte = useCofanetti(film, user?.id)
+  const [scaffale, disponi] = useState<FilmCorsia[]>([])
+  useEffect(() => {
+    if (!inMano) disponi(proposte)
+  }, [inMano, proposte])
+  const campionario = useMemo(() => cercaCofanetti(scaffale, query), [scaffale, query])
   const ultimo = Math.max(0, Math.ceil(campionario.length / 8) - 1)
   const attuale = Math.min(ultimo, ripiano)
   const otto = useMemo(() => campionario.slice(attuale * 8, attuale * 8 + 8), [campionario, attuale])
@@ -109,7 +120,9 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
         <button
           type="button"
           className="p-1"
-          onClick={() => {
+          onClick={(e) => {
+            const campo = e.currentTarget.form?.elements.namedItem('q')
+            if (campo instanceof HTMLInputElement) campo.value = ''
             filtra('')
             cambia(0)
             sposta(0)
@@ -120,7 +133,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
       )}
     </form>
   )
-  if (collegato && !demo && query && film.length && !campionario.length)
+  if (collegato && !demo && query && scaffale.length && !campionario.length)
     return (
       <section className="p-6">
         <p role="status">Nessun risultato per «{query}».</p>

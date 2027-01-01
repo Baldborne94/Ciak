@@ -23,7 +23,7 @@ export function atlante(film: FilmCorsia[], limite: number, ridisegna: () => voi
     c.textAlign = 'center'
     c.fillStyle = '#ffdc8d'
     c.font = 'bold 11px sans-serif'
-    c.fillText('CIAK   /   ' + (film[i].supporto ?? 'VHS'), x + w / 2, y + 22, w - 8)
+    c.fillText('CIAK   /   ' + (film[i].cofanetto ? 'BOX' : film[i].supporto ?? 'VHS'), x + w / 2, y + 22, w - 8)
     c.fillStyle = '#fff'
     c.font = 'bold 15px sans-serif'
     const parole = titolo.match(/.{1,13}(?:\s|$)|\S{1,13}/g) ?? [titolo]
