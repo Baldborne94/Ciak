@@ -25,7 +25,6 @@ export function avvia(
     if (bloccato()) document.exitPointerLock()
   }
   let suoni: ReturnType<typeof suoniNegozio> | undefined
-  let attraversamento = false
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scena = new T.Scene()
   renderer.shadowMap.enabled = true
@@ -180,7 +179,6 @@ export function avvia(
     )
     camera.position.set(prossimo.x, 1.51, prossimo.z)
     if (passaggio && prossimo.pagina !== indice) {
-      attraversamento = true
       stop()
       passaggio.cambia(prossimo.pagina)
       return
@@ -419,7 +417,8 @@ export function avvia(
     },
     chiudi() {
       attivo = false
-      if (!attraversamento) liberaMouse()
+      // Il catalogo può ricreare il motore senza sostituire la tela che ha il puntatore.
+      if (!canvas.isConnected) liberaMouse()
       suoni?.chiudi()
       clearTimeout(meteo)
       cancelAnimationFrame(vista)
