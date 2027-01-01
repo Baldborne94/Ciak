@@ -89,17 +89,23 @@ test('la perdita WebGL durante la VHS interrompe la proiezione e rende subito di
 test('in prima persona il mouse punta, E prende e il cursore torna libero', async ({ page }) => {
   test.setTimeout(90000)
   await page.setViewportSize({ width: 1280, height: 720 })
+  await page.clock.install()
   await page.goto('/streaming/corsia')
   const entra = page.getByRole('button', { name: 'Prima persona' })
   await entra.click({ timeout: 55000 })
   await expect(page.getByText(/Mouse per guardare/)).toBeVisible()
-  await page.keyboard.press('w')
+  // Sei fotogrammi a 16 ms portano davanti a Ombra anche con WebGL su CPU.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.keyboard.down('w')
+  await page.clock.runFor(96)
+  await page.keyboard.up('w')
   // Con puntatore bloccato conta lo spostamento relativo, non la posizione iniziale del mouse.
   await page.evaluate(() => {
-    document.dispatchEvent(new MouseEvent('mousemove', { movementX: -620, movementY: -65 }))
+    document.dispatchEvent(new MouseEvent('mousemove', { movementX: -624, movementY: -65 }))
   })
   await page.keyboard.press('e')
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.clock.resume()
+  await expect(page.getByRole('dialog', { name: 'Ombra' })).toBeVisible({ timeout: 15000 })
   expect(await page.evaluate(() => document.pointerLockElement === null)).toBe(true)
   await page.getByRole('button', { name: 'Rimetti sullo scaffale' }).click()
   await expect(entra).toBeVisible()
