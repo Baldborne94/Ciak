@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { cofanetti, cercaCofanetti, stagione } from './cofanetti'
+import { reparti, cofanetti, cercaCofanetti, stagione } from './cofanetti'
 import type { FilmCorsia } from './catalogo'
 
 const base: FilmCorsia = {
@@ -57,4 +57,15 @@ test('la saga conserva file e formati in ordine di uscita e si trova anche per c
   const c = cercaCofanetti(scaffale, 'Aliens')[0].cofanetto!
   expect(c.dischi.map((d) => d.id)).toEqual(['a', 'b'])
   expect(c.dischi[c.selezione].supporto).toBe('DVD')
+})
+
+test('un reparto per le serie e uno per film e saghe, ma nessuna divisione nella ricerca', () => {
+  const film = Array.from({ length: 721 }, (_, i) => ({ ...base, id: 'film' + i }))
+  const scaffale = cofanetti([...film, serie], new Map(), [], new Map())
+  const sale = reparti(scaffale, false)
+  expect(sale.map((s) => s.titoli.length)).toEqual([361, 360, 1])
+  expect(sale[2].nome).toBe('Serie TV')
+  expect(sale.flatMap((s) => s.titoli)).toHaveLength(scaffale.length)
+  expect(reparti(scaffale.slice(0, 100), true)).toHaveLength(1)
+  expect(reparti([], false)).toEqual([])
 })

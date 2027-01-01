@@ -1,3 +1,5 @@
+import { cammina, type Passaggio } from './percorso'
+import { suoniNegozio } from './suoni'
 import { scaffale } from './scaffale'
 import { supporti, type Supporto } from './formati'
 import type { FilmCorsia } from './catalogo'
@@ -16,11 +18,14 @@ export function avvia(
   film?: FilmCorsia[],
   posa?: number[],
   campione = false,
+  passaggio?: Passaggio,
 ) {
   const bloccato = () => document.pointerLockElement === canvas
   function liberaMouse() {
     if (bloccato()) document.exitPointerLock()
   }
+  let suoni: ReturnType<typeof suoniNegozio> | undefined
+  let attraversamento = false
   const renderer = new T.WebGLRenderer({ canvas, antialias: true })
   const scena = new T.Scene()
   renderer.shadowMap.enabled = true
@@ -84,6 +89,7 @@ export function avvia(
           scena,
           foto,
           raccolta && film ? { texture: raccolta.texture, totale: film.length, film } : undefined,
+          passaggio,
         )
       renderer.shadowMap.needsUpdate = true
       disegna()
@@ -94,6 +100,7 @@ export function avvia(
       if (attivo) errore()
     },
   )
+  let meteo = 0
   function disegna() {
     if (primoPiano) {
       primoPiano.aggiorna()
@@ -101,10 +108,23 @@ export function avvia(
     }
     if (modulo) modulo.disponi(camera)
     else camera.rotation.set(sguardo, angolo, 0, 'YXZ')
+    suoni?.aggiorna(camera.position.x, camera.position.z, angolo, 0)
+    const pioggia = scena.getObjectByName('pioggia')
+    if (pioggia) {
+      pioggia.visible = Math.cos(angolo) < -0.15 || (camera.position.z > 3.6 && Math.cos(angolo) < 0.66)
+      if (pioggia.visible && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        pioggia.position.y = -((performance.now() / 320) % 4)
+        if (!meteo && !document.hidden)
+          meteo = window.setTimeout(() => {
+            meteo = 0
+            if (attivo && !fermo && (!frame || !tasti.size)) disegna()
+          }, 50)
+      }
+    }
     renderer.render(scena, camera)
   }
   function inizio() {
-    if (film && film.length <= 60 && !campione) {
+    if (film && film.length <= 60 && !campione && (passaggio?.totale ?? 1) === 1) {
       const distanza = film.length <= 2 ? 0.46 : film.length <= 5 ? 0.76 : film.length <= 10 ? 1.12 : 1.55
       camera.position.set(-1.35 + distanza, 1.51, film.length % 2 && film.length < 10 ? 2.982 : 2.9)
       angolo = Math.PI / 2
@@ -148,16 +168,24 @@ export function avvia(
     const lato = asse('d', 'a')
     const v = (dt * 1.85) / Math.max(1, Math.hypot(avanti, lato))
     const { sin, cos } = Math
-    camera.position.x = T.MathUtils.clamp(
-      camera.position.x + v * (lato * cos(angolo) - avanti * sin(angolo)),
-      -0.92,
-      0.92,
+    const { x, z } = camera.position
+    const indice = passaggio?.indice ?? 0
+    const prossimo = cammina(
+      x,
+      z,
+      v * (lato * cos(angolo) - avanti * sin(angolo)),
+      -v * (avanti * cos(angolo) + lato * sin(angolo)),
+      indice,
+      passaggio?.totale ?? 1,
     )
-    camera.position.z = T.MathUtils.clamp(
-      camera.position.z - v * (avanti * cos(angolo) + lato * sin(angolo)),
-      -6.14,
-      4.2,
-    )
+    camera.position.set(prossimo.x, 1.51, prossimo.z)
+    if (passaggio && prossimo.pagina !== indice) {
+      attraversamento = true
+      stop()
+      passaggio.cambia(prossimo.pagina)
+      return
+    }
+    suoni?.aggiorna(prossimo.x, prossimo.z, angolo, Math.hypot(prossimo.x - x, prossimo.z - z))
     disegna()
     frame = requestAnimationFrame(passo)
   }
@@ -272,6 +300,7 @@ export function avvia(
     fermo = true
     stop()
     liberaMouse()
+    suoni?.prendi()
     indice = n
     const s = film?.[n].supporto ?? supporti[n % 3]
     origine = undefined
@@ -339,6 +368,7 @@ export function avvia(
         s,
         sfondo,
         origine,
+        raccolta: film?.[indice],
       },
     )
   }
@@ -360,6 +390,11 @@ export function avvia(
   window.addEventListener('blur', stop)
   document.addEventListener('visibilitychange', stop)
   return {
+    ambiente(on: boolean) {
+      suoni?.chiudi()
+      suoni = on ? suoniNegozio() : undefined
+      suoni?.aggiorna(camera.position.x, camera.position.z, angolo, 0)
+    },
     premi,
     lascia: (t: string) => tasti.delete(t),
     inizio,
@@ -367,6 +402,10 @@ export function avvia(
     prendi,
     cambia,
     posizione: () => [camera.position.x, camera.position.z, angolo, sguardo],
+    estraiVolume: () => primoPiano?.estraiVolume(),
+    banco: (mostra: () => void) => primoPiano?.banco(mostra),
+    inserimento: (n: number) => primoPiano?.inserimento(n),
+    entra: (sedile: number, fine?: () => void) => primoPiano?.entra(sedile, fine),
     play: (fine?: () => void, suono = true) => primoPiano?.play(fine, suono),
     riprendi: () => {
       primoPiano?.fine()
@@ -380,7 +419,9 @@ export function avvia(
     },
     chiudi() {
       attivo = false
-      liberaMouse()
+      if (!attraversamento) liberaMouse()
+      suoni?.chiudi()
+      clearTimeout(meteo)
       cancelAnimationFrame(vista)
       document.removeEventListener('mousemove', guarda)
       document.removeEventListener('pointerlockchange', puntatore)

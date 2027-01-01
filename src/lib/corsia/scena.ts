@@ -35,6 +35,7 @@ export function allestisci(
   scena: T.Scene,
   foto: T.Texture,
   reali?: { texture: T.Texture; totale: number; film?: { supporto?: Supporto; cofanetto?: unknown }[] },
+  passaggio?: { indice: number; totale: number; nomi: string[] },
 ) {
   scena.background = new T.Color(0x181329)
   scena.fog = new T.FogExp2(0x23152d, 0.043)
@@ -155,6 +156,7 @@ export function allestisci(
       piano,
     )
   }
+  const stampaVetrina = stampa.clone()
   const tessuto = superficie('moquette')
   pezzo(
     new T.MeshStandardMaterial({ map: tessuto, bumpMap: tessuto, bumpScale: 0.013, roughness: 1 }),
@@ -162,8 +164,8 @@ export function allestisci(
     0,
     0,
     -2,
-    7,
-    14,
+    10,
+    16.8,
     1,
     0,
     piano,
@@ -175,8 +177,8 @@ export function allestisci(
     0,
     3.18,
     -2,
-    7,
-    14,
+    10,
+    16.8,
     1,
     0,
     piano,
@@ -204,7 +206,7 @@ export function allestisci(
   }
   for (const lato of [-1, 1]) {
     const ang = (-lato * Math.PI) / 2
-    pezzo(opaco, '#203466', lato * 2.28, 1.58, -2, 0.12, 3.2, 14)
+    pezzo(opaco, '#203466', lato * 2.28, 1.58, -2.25, 0.12, 3.2, 12.35)
     for (let j = 0; j < 3; j++)
       pezzo(luce, [oro, '#f15025', rosso][j], lato * 2.21, 2.54 + j * 0.09, -2, 0.03, 0.067, 14)
     pezzo(ombra, '#000000', lato * 1.35, 0.007, -1.36, 1.12, 18, 1, 0, piano, -Math.PI / 2)
@@ -223,7 +225,8 @@ export function allestisci(
       pezzo(legno, bianco, lato * 1.5, 2.12, z, 0.42, 0.18, 1.7)
       targa(
         reali
-          ? 'CIAK   /   ' + String(b * 2 + (lato === 1 ? 2 : 1)).padStart(2, '0')
+          ? (passaggio ? passaggio.nomi[passaggio.indice].toUpperCase() + '   /   ' : 'CIAK   /   ') +
+              String(b * 2 + (lato === 1 ? 2 : 1)).padStart(2, '0')
           : (lato < 0
               ? ['AZIONE', 'AVVENTURA', 'THRILLER', 'HORROR', 'WESTERN', 'SPORT']
               : ['COMMEDIA', 'NOVITÀ', 'FANTASCIENZA', 'DRAMMATICO', 'FAMIGLIA', 'CULT'])[b],
@@ -234,6 +237,28 @@ export function allestisci(
         0.156,
         ang,
       )
+      // Pannelli promozionali sotto le file occupate, senza doppioni selezionabili.
+      const libere =
+        reali && (reali.totale > 60 || (passaggio?.totale ?? 1) > 1)
+          ? Math.min(4, 6 - Math.ceil(reali.totale / 120))
+          : 0
+      if (libere >= 2) {
+        const h = libere * 0.306
+        pezzo(opaco, '#141a32', lato * 1.217, 0.23 + h / 2, z, 0.028, h, 1.66)
+        for (let i = -1; i <= 1; i++)
+          pezzo(
+            stampaVetrina,
+            bianco,
+            lato * 1.199,
+            0.23 + h / 2,
+            z + i * 0.544,
+            0.48,
+            Math.min(0.73, h - 0.08),
+            1,
+            ang,
+            locandine[(b * 3 + i + (lato === 1 ? 8 : 1)) % 24],
+          )
+      }
       for (let j = 0; j < 6; j++) {
         const y = 0.23 + j * 0.306
         pezzo(legno, bianco, lato * 1.46, y, z, 0.38, 0.037, 1.68)
@@ -247,9 +272,11 @@ export function allestisci(
           const colonna = [9, 7, 5, 3, 1, 0, 2, 4, 6, 8][i]
           // Riunisci i risultati brevi di fronte alla camera anziché dividerli tra i due lati.
           const posto =
-            reali && reali.totale <= 60
-              ? b * 120 + (lato === 1 ? 60 : 0) + fila * 10 + colonna
-              : b * 120 + fila * 20 + colonna * 2 + (lato === 1 ? 1 : 0)
+            reali && (reali.totale > 60 || (passaggio?.totale ?? 1) > 1)
+              ? fila * 120 + colonna * 12 + b * 2 + (lato === 1 ? 1 : 0)
+              : reali && reali.totale <= 60
+                ? b * 120 + (lato === 1 ? 60 : 0) + fila * 10 + colonna
+                : b * 120 + fila * 20 + colonna * 2 + (lato === 1 ? 1 : 0)
           if (reali && posto >= reali.totale) continue
           const s = reali?.film?.[posto]?.supporto ?? (reali ? 'VHS' : supporti[n % 3])
           const sagoma = s === 'VHS' ? 0.252 : s === 'DVD' ? 0.233 : 0.211
@@ -283,15 +310,147 @@ export function allestisci(
       }
     }
   }
-  const manifesti = stampa.clone()
-  for (const z of [-8.4, 4.7]) {
-    const fronte = z < 0 ? 1 : -1
-    const giro = z < 0 ? 0 : Math.PI
+  const manifesti = stampaVetrina
+  // Atrio comune. Le corsie adiacenti si caricano soltanto oltre la soglia.
+  for (const lato of [-1, 1]) {
+    const pagina = (passaggio?.indice ?? 0) + lato
+    const aperta = pagina >= 0 && pagina < (passaggio?.totale ?? 1)
+    const giro = (-lato * Math.PI) / 2
+    pezzo(opaco, '#182447', lato * (aperta ? 4.7 : 2.28), 1.58, 5.08, 0.12, 3.2, 2.4)
+    for (const z of [3.99, 6.12]) pezzo(plastica, '#e5c998', lato * 2.22, 1.3, z, 0.1, 2.6, 0.09)
+    pezzo(luce, aperta ? '#ffc365' : '#742f34', lato * 2.22, 2.35, 5.06, 0.08, 0.04, 2.12)
+    targa(
+      aperta ? passaggio!.nomi[pagina].toUpperCase() : 'CIAK VIDEO',
+      lato * 2.18,
+      2.57,
+      5.05,
+      2,
+      0.34,
+      giro,
+    )
+    if (aperta) {
+      pezzo(legno, bianco, lato * 3.49, 1.08, 3.86, 2.35, 2.16, 0.14)
+      for (let j = 0; j < 3; j++)
+        pezzo(manifesti, bianco, lato * (2.76 + j * 0.7), 1.42, 3.94, 0.55, 0.86, 1, 0, locandine[j + 3])
+      pezzo(luce, '#ffe9b7', lato * 3.4, 3.08, 5.04, 1.9, 0.05, 0.32)
+    }
+  }
+  // Vetrina su una strada bagnata, con palazzi a profondità diverse e riflessi sull'asfalto.
+  pezzo(opaco, '#080e23', 0, 3.5, 17, 42, 12, 0.1)
+  pezzo(
+    new T.MeshStandardMaterial({ roughness: 0.17, metalness: 0.52 }),
+    '#192033',
+    0,
+    -0.055,
+    11,
+    45,
+    0.1,
+    10,
+  )
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 2.74,
+      z = 13.7 + Math.sin(i * 12) * 0.6
+    pezzo(opaco, '#26334a', x, 3.4, z, 2.72, 7, 1)
+    for (let j = 0; j < 4; j++)
+      for (let k = -1; k <= 1; k++) {
+        const acceso = Math.cos(i * 13 + k * 7 + j * 3) > 0.15
+        pezzo(
+          luce,
+          acceso ? (k === 0 ? '#ffe6b4' : '#b0c7d7') : '#121831',
+          x + k * 0.76,
+          2.25 + j * 1.35,
+          z - 0.52,
+          0.46,
+          0.78,
+          0.02,
+        )
+      }
+    // Saracinesche e insegne dei negozi sul lato opposto della strada.
+    for (const lato of [-1, 1]) {
+      pezzo(luce, '#222438', x + lato * 1.25, 0.78, z - 0.55, 0.09, 1.56, 0.09)
+      pezzo(luce, '#181c2b', x + lato * 0.53, 0.75, z - 0.56, 0.98, 1.32, 0.08)
+      for (let j = 0; j < 12; j++)
+        pezzo(
+          luce,
+          j % 2 ? '#25293a' : '#303646',
+          x + lato * 0.53,
+          0.18 + j * 0.1,
+          z - 0.61,
+          0.965,
+          0.024,
+          0.012,
+        )
+    }
+    for (let j = 0; j < 4; j++)
+      for (let k = -1; k <= 1; k++) {
+        pezzo(luce, '#1f2332', x + k * 0.76, 2.25 + j * 1.35, z - 0.55, 0.026, 0.79, 0.018)
+        pezzo(luce, '#393c4a', x + k * 0.76, 1.84 + j * 1.35, z - 0.55, 0.56, 0.055, 0.083)
+      }
+    const tono = i % 2 ? '#ff3a63' : '#61ccff'
+    pezzo(luce, tono, x, 1.56, z - 0.54, 2.35, 0.07, 0.07)
+    pezzo(veli, tono, x, 1.56, z - 0.66, 3, 1.5, 1, Math.PI, piano)
+    pezzo(veli, tono, x, 0.008, 9.95, 0.86, 5, 1, 0, piano, -Math.PI / 2)
+  }
+  for (const [x, nome] of [
+    [-2.74, 'BAR  •  SPORT'],
+    [0, 'FOTO   EXPRESS'],
+    [2.74, 'PIZZERIA'],
+  ] as const)
+    targa(nome, x, 1.54, 13.7 + Math.sin((x / 2.74) * 12) * 0.6 - 0.7, 2.24, 0.32, Math.PI, true)
+  pezzo(luce, '#444253', 0, 0.038, 6.83, 28, 0.08, 1.24)
+  for (let i = -12; i <= 12; i++) {
+    pezzo(luce, '#1a1f2c', i, 0.081, 6.83, 0.012, 0.008, 1.24)
+    if (i % 2 === 0) pezzo(luce, '#b7b2a1', i, 0.012, 9.7, 0.86, 0.009, 0.075)
+  }
+  for (let i = 0; i < 6; i++) pezzo(luce, '#958f82', -2, 0.014, 7.89 + i * 0.72, 1.5, 0.008, 0.3)
+  for (const x of [-3.6, 0.8]) {
+    pezzo(opaco, nero, x, 1.65, 10, 0.065, 3.3, 0.065)
+    pezzo(luce, '#fff2bb', x, 3.24, 10, 0.48, 0.21, 0.23)
+    pezzo(veli, '#ffb950', x, 3.24, 9.8, 2.2, 2.2, 1, Math.PI, piano)
+    pezzo(veli, '#e29848', x, 0.01, 8.48, 0.5, 3.6, 1, 0, piano, -Math.PI / 2)
+  }
+  const vetro = new T.MeshPhysicalMaterial({
+    color: '#82abc9',
+    metalness: 0.25,
+    roughness: 0.12,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+    envMapIntensity: 1.55,
+  })
+  pezzo(vetro, bianco, 0, 1.36, 6.21, 9.8, 2.72, 1, Math.PI, piano)
+  for (const x of [-4.6, -2.24, -0.63, 0.63, 2.24, 4.6])
+    pezzo(plastica, '#4e5867', x, 1.4, 6.18, 0.065, 2.8, 0.075)
+  for (const y of [0.12, 2.35, 2.79]) pezzo(plastica, '#494c59', 0, y, 6.18, 9.8, 0.1, 0.085)
+  pezzo(opaco, '#19274a', 0, 2.98, 6.18, 9.8, 0.52, 0.085)
+  pezzo(plastica, '#dab77d', -0.47, 1.13, 6.1, 0.035, 0.43, 0.04)
+  targa('APERTO', 0, 1.7, 6.11, 0.94, 0.28, Math.PI, true)
+  targa('CIAK VIDEO   •   1997', 0, 2.56, 6.1, 2.6, 0.32, Math.PI, true)
+  const fredda = new T.PointLight(0x75bfff, 5.2, 5)
+  fredda.position.set(0, 2.55, 5.8)
+  scena.add(fredda)
+  const pioggia = new T.InstancedMesh(
+    new T.BoxGeometry(0.004, 0.079, 0.004),
+    new T.MeshBasicMaterial({ color: 0xbadfff, transparent: true, opacity: 0.38, depthWrite: false }),
+    480,
+  )
+  pioggia.name = 'pioggia'
+  for (let i = 0; i < 480; i++) {
+    const x = (((i * 173) % 487) / 487) * 14 - 7,
+      y = (((i * 41) % 491) / 491) * 8,
+      z = 6.4 + (((i * 137) % 499) / 499) * 4
+    pioggia.setMatrixAt(i, new T.Matrix4().makeRotationZ(-0.13).setPosition(x, y, z))
+  }
+  scena.add(pioggia)
+  {
+    const z = -8.4,
+      fronte = 1,
+      giro = 0
     pezzo(opaco, '#22305c', 0, 1.6, z, 6, 3.2, 0.12)
     for (let i = 0; i < 3; i++)
       pezzo(luce, [oro, '#ee5429', rosso][i], 0, 2.36 + i * 0.1, z + 0.07 * fronte, 5, 0.075, 0.02)
     pezzo(opaco, nero, 0, 2.47, z + 0.1 * fronte, 3.12, 0.73, 0.11)
-    targa(z < 0 ? 'CIAK  VIDEO' : 'ARRIVEDERCI', 0, 2.47, z + 0.16 * fronte, 3, 0.62, giro, true)
+    targa('CIAK  VIDEO', 0, 2.47, z + 0.16 * fronte, 3, 0.62, giro, true)
     pezzo(veli, '#ff1947', 0, 2.5, z + 0.19 * fronte, 5, 2, 1, giro, piano)
     for (const i of [-1, 0, 1]) {
       pezzo(opaco, nero, i * 1.23, 1.26, z + 0.1 * fronte, 0.77, 1.15, 0.07)

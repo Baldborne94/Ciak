@@ -2,7 +2,7 @@ import { nomeSaga, raggruppaPerCartella, raggruppaSaghe, unisciSaghe } from '../
 import { posterUrl } from '../tmdb'
 import type { Raccolta } from '../raccolte'
 import type { Collection } from '../types'
-import { cerca, type FilmCorsia } from './catalogo'
+import { capienza, cerca, type FilmCorsia } from './catalogo'
 
 export function stagione(f: FilmCorsia) {
   return f.stagione == null ? 'Senza stagione' : f.stagione === 0 ? 'Speciali' : 'Stagione ' + f.stagione
@@ -84,4 +84,31 @@ export function cercaCofanetti(scaffale: FilmCorsia[], query: string) {
     if (primo) risultati.push({ ...f, cofanetto: { ...c, selezione: dischi.indexOf(primo) } })
   }
   return risultati
+}
+
+// Separiamo i reparti nel negozio. Durante la ricerca i risultati restano vicini.
+export function reparti(scaffale: FilmCorsia[], ricerca: boolean) {
+  const parti: { nome: string; titoli: FilmCorsia[] }[] = []
+  function dividi(nome: string, titoli: FilmCorsia[]) {
+    if (!titoli.length) return
+    const n = Math.ceil(titoli.length / capienza)
+    const misura = Math.ceil(titoli.length / n)
+    for (let i = 0; i < n; i++)
+      parti.push({
+        nome: n === 1 ? nome : nome + ' ' + (i + 1),
+        titoli: titoli.slice(i * misura, (i + 1) * misura),
+      })
+  }
+  if (ricerca || scaffale.length <= 60) dividi(ricerca ? 'Risultati' : 'Videoteca', scaffale)
+  else {
+    dividi(
+      'Film e saghe',
+      scaffale.filter((f) => f.cofanetto?.tipo !== 'Serie'),
+    )
+    dividi(
+      'Serie TV',
+      scaffale.filter((f) => f.cofanetto?.tipo === 'Serie'),
+    )
+  }
+  return parti
 }
