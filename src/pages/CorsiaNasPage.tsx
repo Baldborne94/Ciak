@@ -1,5 +1,5 @@
 import { segnalaCopia, segnalaDatiFreschi } from '../lib/offlineState'
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useElencoVideoteca } from '../lib/useElencoVideoteca'
@@ -8,6 +8,8 @@ import { useCofanetti } from '../lib/corsia/useCofanetti'
 import { catalogo, type FilmCorsia } from '../lib/corsia/catalogo'
 import { statoPerLettore } from '../lib/maratona'
 import CorsiaPage from './CorsiaPage'
+
+const Esperimento97 = lazy(() => import('./Esperimento97'))
 
 export default function CorsiaNasPage() {
   const { user } = useAuth()
@@ -30,7 +32,9 @@ export default function CorsiaNasPage() {
 function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] }) {
   const elenco = useElencoVideoteca(user)
   const navigate = useNavigate()
-  const ritorno = useLocation().state?.corsia
+  const posizione = useLocation()
+  const ritorno = posizione.state?.corsia
+  const negozio = new URLSearchParams(posizione.search).get('negozio') === '1997' || !!ritorno?.negozio
   const [campione, sperimenta] = useState<boolean>(!!ritorno?.campione)
   const [ripiano, sposta] = useState<number>(ritorno?.ripiano ?? 0)
   const [demo, mostraDemo] = useState(false)
@@ -92,7 +96,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
     navigate('/streaming/' + f.id + (prova ? '?prova=1' : ''), {
       state: {
         ...statoPerLettore(f, undefined),
-        corsia: { pagina: indice, posa, query, campione, ripiano: attuale },
+        corsia: { pagina: indice, posa, query, campione, ripiano: attuale, ...(negozio && { negozio }) },
       },
     })
   }
@@ -142,10 +146,33 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
         {ricerca}
       </section>
     )
+  const personale97 = collegato && !demo
+  if (negozio && (!personale97 || campionario.length))
+    return (
+      <Suspense fallback={<p role="status">Apro il negozio…</p>}>
+        <Esperimento97
+          key={query}
+          video={video}
+          aperta={inMano}
+          film={personale97 ? campionario : undefined}
+          avviaFilm={avvia}
+          inMano={prendi}
+          posa={ritorno?.negozio && query === ritorno.query ? ritorno.posa : undefined}
+          extra={personale97 && ricerca}
+        />
+      </Suspense>
+    )
   const prova = (
-    <button className="text-projector p-1" onClick={() => sperimenta(true)}>
-      Scaffale campione
-    </button>
+    <>
+      {!negozio && (
+        <Link className="text-projector p-1" to="/streaming/corsia?negozio=1997">
+          Negozio 1997 · Beta
+        </Link>
+      )}
+      <button className="text-projector p-1" onClick={() => sperimenta(true)}>
+        Scaffale campione
+      </button>
+    </>
   )
   if (campione) {
     const personale = collegato && !demo

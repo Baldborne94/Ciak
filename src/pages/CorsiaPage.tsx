@@ -17,6 +17,7 @@ export default function CorsiaPage({
   posa,
   extra,
   passaggio,
+  progetto,
 }: {
   inMano?: (aperta: boolean) => void
   campione?: boolean
@@ -24,6 +25,7 @@ export default function CorsiaPage({
   avviaFilm?: (f: FilmCorsia, posa: number[], prova: boolean) => void
   posa?: number[]
   passaggio?: Passaggio
+  progetto?: Parameters<typeof avvia>[8]
   extra?: React.ReactNode
 } = {}) {
   const [supporto, imposta] = useState<Supporto>('VHS')
@@ -122,6 +124,7 @@ export default function CorsiaPage({
         posizione.current,
         campione,
         passaggio,
+        progetto,
       )
     } catch (e) {
       logFailure('Avvio della corsia WebGL')(e)
@@ -132,7 +135,7 @@ export default function CorsiaPage({
       motore.current?.chiudi()
       motore.current = null
     }
-  }, [tentativo, film, inMano, campione, passaggio])
+  }, [tentativo, film, inMano, campione, passaggio, progetto])
   useEffect(() => {
     try {
       motore.current?.ambiente(ambiente && !play && stato === 'pronta')
@@ -157,7 +160,7 @@ export default function CorsiaPage({
       >
         <h1 className="font-display text-xl tracking-wider text-projector sm:text-3xl">
           CIAK VIDEO{' '}
-          <span className="text-sm text-white"> / {campione ? 'EDIZIONI' : film ? '1997' : 'DEMO 1997'}</span>
+          <span className="text-sm text-white"> / {progetto ? 'NEGOZIO 1997 · BETA' : campione ? 'EDIZIONI' : film ? '1997' : 'DEMO 1997'}</span>
         </h1>
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 text-sm bg-black/70 rounded-lg px-2">
           {campione && !film && stato === 'pronta' && (
@@ -199,6 +202,18 @@ export default function CorsiaPage({
               <input type="checkbox" checked={ambiente} onChange={(e) => ascolta(e.target.checked)} />{' '}
               Ambiente
             </label>
+          )}
+          {progetto && stato === 'pronta' && (
+            <select
+              aria-label="Vai al reparto"
+              className="bg-black p-1"
+              value=""
+              onChange={(e) => motore.current?.reparto(Number(e.target.value))}
+            >
+              <option value="" disabled>Reparti</option>
+              {progetto.zone.map((z, i) => <option key={i} value={i}>{i + 1} · {z.nome}</option>)}
+              <option value={progetto.zone.length}>Sala 1</option>
+            </select>
           )}
           {extra}
         </div>
