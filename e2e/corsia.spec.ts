@@ -130,3 +130,17 @@ test('dal banco si inserisce il disco a mano e si sceglie il posto', async ({ pa
   await page.getByRole('button', { name: 'Torna alla corsia', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Scegli un titolo' })).toBeVisible()
 })
+
+test('negozio 1997 cambia reparto e qualità e lascia accessibile la corsia originale', async ({ page }) => {
+  test.setTimeout(120000)
+  await page.goto('/streaming/corsia')
+  await page.getByRole('link', { name: /Negozio 1997/ }).click()
+  const reparto = page.getByRole('combobox', { name: 'Vai al reparto' })
+  await reparto.selectOption('2', { timeout: 35000 })
+  await page.getByLabel('Qualità grafica').selectOption('Prestazioni')
+  await reparto.selectOption('4', { timeout: 35000 })
+  await page.getByRole('button', { name: 'Torna all’ingresso' }).click()
+  await page.getByRole('link', { name: 'Corsia originale' }).click()
+  await expect(page).toHaveURL(/\/streaming\/corsia$/)
+  await expect(page.getByRole('button', { name: 'Scaffale campione' })).toBeVisible()
+})

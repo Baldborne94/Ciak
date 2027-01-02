@@ -10,6 +10,17 @@ import { visione, libera } from './visione'
 import * as T from 'three'
 import { allestisci } from './scena'
 
+import type * as Pianta from '../negozio97/pianta'
+import type { negozio } from '../negozio97/negozio'
+
+type Esperimento = Pianta.Progetto & {
+  negozio: typeof negozio
+  regolatore: typeof Pianta.regolatore
+  cammino: typeof Pianta.cammino
+  centro: typeof Pianta.centro
+  pixel: number
+}
+
 export function avvia(
   canvas: HTMLCanvasElement,
   pronto: () => void,
@@ -19,6 +30,7 @@ export function avvia(
   posa?: number[],
   campione = false,
   passaggio?: Passaggio,
+  progetto?: Esperimento,
 ) {
   const bloccato = () => document.pointerLockElement === canvas
   function liberaMouse() {
@@ -62,6 +74,9 @@ export function avvia(
   let modulo: ReturnType<typeof scaffale> | undefined
   let indice = -1
   let sfondo: T.CanvasTexture | undefined
+  let negozio97: ReturnType<typeof negozio> | undefined
+  const misura = progetto?.regolatore(progetto.profilo)
+  let scala = 1
   const finiture = caricaFiniture()
   let raccolta: ReturnType<typeof atlante> | undefined
   const foto = new T.TextureLoader().load(
@@ -71,7 +86,7 @@ export function avvia(
       if (!attivo) return
       foto.colorSpace = T.SRGBColorSpace
       foto.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
-      if (film)
+      if (film && !progetto)
         raccolta = atlante(
           film,
           renderer.capabilities.maxTextureSize,
@@ -80,7 +95,12 @@ export function avvia(
           },
           campione,
         )
-      if (campione) {
+      if (progetto) {
+        negozio97 = progetto.negozio(scena, progetto, film, foto, renderer.capabilities.maxTextureSize, () => {
+          if (attivo && !fermo) disegna()
+        })
+        copertine = negozio97.bersagli
+      } else if (campione) {
         modulo = scaffale(scena, raccolta?.texture ?? foto, film)
         copertine = modulo.custodie
       } else
@@ -108,6 +128,7 @@ export function avvia(
     if (modulo) modulo.disponi(camera)
     else camera.rotation.set(sguardo, angolo, 0, 'YXZ')
     suoni?.aggiorna(camera.position.x, camera.position.z, angolo, 0)
+    negozio97?.aggiorna(camera)
     const pioggia = scena.getObjectByName('pioggia')
     if (pioggia) {
       pioggia.visible = Math.cos(angolo) < -0.15 || (camera.position.z > 3.6 && Math.cos(angolo) < 0.66)
@@ -123,7 +144,11 @@ export function avvia(
     renderer.render(scena, camera)
   }
   function inizio() {
-    if (film && film.length <= 60 && !campione && (passaggio?.totale ?? 1) === 1) {
+    if (progetto) {
+      camera.position.set(0, 1.51, 5.15)
+      angolo = 0
+      sguardo = -0.014
+    } else if (film && film.length <= 60 && !campione && (passaggio?.totale ?? 1) === 1) {
       const distanza = film.length <= 2 ? 0.46 : film.length <= 5 ? 0.76 : film.length <= 10 ? 1.12 : 1.55
       camera.position.set(-1.35 + distanza, 1.51, film.length % 2 && film.length < 10 ? 2.982 : 2.9)
       angolo = Math.PI / 2
@@ -139,7 +164,9 @@ export function avvia(
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, Math.sqrt(3000000 / (w * h))))
+    renderer.setPixelRatio(
+      scala * Math.min(window.devicePixelRatio, progetto ? 2 : 1.65, Math.sqrt((progetto?.pixel ?? 3000000) / (w * h))),
+    )
     renderer.setSize(w, h, false)
     if (modulo) renderer.shadowMap.needsUpdate = true
     camera.aspect = w / h
@@ -152,7 +179,8 @@ export function avvia(
   ridimensiona()
   inizio()
   if (posa?.length === 4 && posa.every(Number.isFinite)) {
-    camera.position.set(posa[0], 1.51, posa[1])
+    const punto = progetto?.cammino(posa[0], posa[1], 0, 0, progetto.zone.length)
+    camera.position.set(punto?.x ?? posa[0], 1.51, punto?.z ?? posa[1])
     angolo = posa[2]
     sguardo = posa[3]
   }
@@ -160,6 +188,11 @@ export function avvia(
   function passo(ora: number) {
     frame = 0
     if (!tasti.size || fermo || document.hidden) return
+    const nuovaScala = misura?.(ora - prima) ?? 1
+    if (scala !== nuovaScala) {
+      scala = nuovaScala
+      ridimensiona()
+    }
     const dt = Math.min(0.05, (ora - prima) / 1000)
     prima = ora
     angolo += asse('arrowleft', 'arrowright') * dt * 1.6
@@ -169,14 +202,11 @@ export function avvia(
     const { sin, cos } = Math
     const { x, z } = camera.position
     const indice = passaggio?.indice ?? 0
-    const prossimo = cammina(
-      x,
-      z,
-      v * (lato * cos(angolo) - avanti * sin(angolo)),
-      -v * (avanti * cos(angolo) + lato * sin(angolo)),
-      indice,
-      passaggio?.totale ?? 1,
-    )
+    const dx = v * (lato * cos(angolo) - avanti * sin(angolo))
+    const dz = -v * (avanti * cos(angolo) + lato * sin(angolo))
+    const prossimo = progetto
+      ? progetto.cammino(x, z, dx, dz, progetto.zone.length)
+      : cammina(x, z, dx, dz, indice, passaggio?.totale ?? 1)
     camera.position.set(prossimo.x, 1.51, prossimo.z)
     if (passaggio && prossimo.pagina !== indice) {
       stop()
@@ -303,7 +333,9 @@ export function avvia(
     const s = film?.[n].supporto ?? supporti[n % 3]
     origine = undefined
     let ripristina: (() => void) | undefined
-    if (modulo) {
+    if (negozio97) {
+      if (colpo) origine = colpo.point.clone().project(camera)
+    } else if (modulo) {
       const corpo = copertine[n].parent!
       origine = copertine[n].getWorldPosition(new T.Vector3()).project(camera)
       corpo.visible = false
@@ -356,11 +388,12 @@ export function avvia(
   function cambia(s: Supporto, disco?: FilmCorsia) {
     if (indice < 0 || !attivo || !sfondo) return
     primoPiano?.fine()
+    const locale = negozio97?.selezione(indice)
     primoPiano = visione(
       renderer,
       ambiente.texture,
-      raccolta?.texture ?? foto,
-      indice,
+      locale?.texture ?? raccolta?.texture ?? foto,
+      locale?.n ?? indice,
       disco ?? film?.[indice],
       {
         s,
@@ -396,6 +429,14 @@ export function avvia(
     premi,
     lascia: (t: string) => tasti.delete(t),
     inizio,
+    reparto(i: number) {
+      if (!progetto || fermo) return
+      stop()
+      camera.position.set(0, 1.51, progetto.centro(i) + (i === progetto.zone.length ? 1.92 : 1.19))
+      angolo = i === progetto.zone.length ? 0 : Math.PI / 3
+      sguardo = -0.09
+      disegna()
+    },
     gira: (v: number) => primoPiano?.gira(v),
     prendi,
     cambia,
@@ -434,6 +475,7 @@ export function avvia(
       canvas.onpointerdown = canvas.onpointerup = canvas.onpointermove = canvas.onpointercancel = null
       primoPiano?.fine()
       sfondo?.dispose()
+      negozio97?.chiudi()
       raccolta?.chiudi()
       libera(scena)
       ambiente.dispose()
