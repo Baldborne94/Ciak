@@ -744,3 +744,11 @@ describe('filmDaCercare: i corti con la data d’uscita davanti', () => {
     expect(filmDaCercare('300000 Leagues.mkv', null, null).titolo).toContain('300000')
   })
 })
+
+it('toglie le ripetizioni dello stesso anno in coda, preservando gli anni nel titolo', () => {
+  for (const nome of ['Alien.1979.1979.mkv', 'Alien (1979) [1979].mp4', 'Alien 1979 - 1979 (1979).avi']) {
+    expect(analizzaNomeFilm(nome)).toEqual({ titolo: 'Alien', anno: 1979 })
+  }
+  expect(analizzaNomeFilm('Blade Runner 2049 (2017) 2017.mkv')).toEqual({ titolo: 'Blade Runner 2049', anno: 2017 })
+  expect(analizzaNomeFilm('1984 (1984).mkv')).toEqual({ titolo: '1984', anno: 1984 })
+})

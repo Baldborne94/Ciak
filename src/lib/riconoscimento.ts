@@ -83,7 +83,8 @@ function segnaControllato(fileId: string): void {
 // e la serie in fondo («061033DVD I Like Mountain Music MM»).
 // v22: la seconda versione di un episodio («Golden Kamuy - S05E01v2»), che era
 // un film.
-export const VERSIONE_RICONOSCIMENTO = 22
+// v23: riprova i film con anno duplicato, anche intorno a REMASTERED.
+export const VERSIONE_RICONOSCIMENTO = 23
 const CHIAVE_RIPROVATO = `ciak:riconoscimento-v${VERSIONE_RICONOSCIMENTO}:`
 function giaRiprovato(fileId: string): boolean {
   try {
