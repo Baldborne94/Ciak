@@ -15,6 +15,7 @@ import { VERSIONE_RICONOSCIMENTO } from './riconoscimento'
 // arrivata sui dispositivi non riprova più nessun file.
 
 const CAMPIONE: [string, string | null, string | null][] = [
+  ['Gangs.Of.New.York.2002.REMASTERED.2002.1080p.mp4', 'Gangs of New York REMASTERED (2002) [1080p]', null],
   ['Song.of.the.Sea.2014.1080p.mp4', 'Song of the Sea (2014) [1080p]', null],
   ['01 Rainforest Shmainforest.mp4', 'Season 03', 'South Park'],
   ['South Park S03E06.mp4', 'Season 03', 'South Park Season 1 to 26 Mp4 1080p'],
@@ -67,6 +68,6 @@ describe('versione del riconoscimento', () => {
     expect(
       { versione: VERSIONE_RICONOSCIMENTO, impronta: impronta(letture) },
       'Le regole di lettura dei nomi sono cambiate: alza VERSIONE_RICONOSCIMENTO in src/lib/riconoscimento.ts (col suo commento), poi copia qui la nuova versione e la nuova impronta.',
-    ).toEqual({ versione: 22, impronta: '51c9939b' })
+    ).toEqual({ versione: 23, impronta: 'b78096d6' })
   })
 })

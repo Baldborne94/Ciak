@@ -272,13 +272,20 @@ function leggiNome(nome: string): NomeFilm & { anime?: true } {
 
   // L'anno è l'ULTIMO prima delle etichette, e mai la prima parola: «Blade
   // Runner 2049 (2017)» è del 2017, «2001 Odissea nello spazio 1968» del 1968.
-  let anno: RegExpMatchArray | undefined
+  let anno: RegExpExecArray | undefined
+  let inizioAnno = fine
   for (const m of s.matchAll(/[([]?\b((?:19|20)\d{2})\b[)\]]?/g)) {
-    if (m.index !== undefined && m.index > 0 && m.index < fine) anno = m
+    if (m.index === undefined || m.index === 0 || m.index >= fine) continue
+    // Dopo aver tolto REMASTERED possono restare due anni uguali di fila.
+    // Un anno diverso o separato da altre parole resta parte del titolo.
+    if (!anno || anno[1] !== m[1] || s.slice(anno.index + anno[0].length, m.index).trim()) {
+      inizioAnno = m.index
+    }
+    anno = m
   }
-  if (anno?.index !== undefined) {
+  if (anno) {
     risultato.anno = Number(anno[1])
-    fine = anno.index
+    fine = inizioAnno
   } else {
     // Nessun anno prima delle etichette: allora il primo dopo, come in
     // «… [BluRay] (1980 360p re-rip)».
