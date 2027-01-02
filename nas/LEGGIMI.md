@@ -100,7 +100,48 @@ cartella, e le notifiche dalle Impostazioni se le vuoi.
 
 **Aggiornamenti.** Quando una modifica entra in `main`, GitHub costruisce
 l'immagine nuova e `ciak-aggiorna` la scarica entro un'ora, poi riavvia solo
-`ciak`. Il database resta acceso.
+`ciak`. Il database resta acceso. La build avvia anche il server senza
+chiavi e verifica versione, pagina iniziale e modulo JavaScript prima di
+pubblicare l'immagine.
+
+### Aggiornamento con ripristino automatico
+
+Per proteggere anche il passaggio sul NAS si può sostituire Watchtower con
+`script/aggiorna-ciak.sh`. L'attivazione si fa una volta sul NAS. Il merge
+non cambia la pianificazione installata. Usare Bash, flock, curl e Docker
+Compose v2. Il processo deve poter usare Docker. Installare lo script in
+una directory amministrativa e controllare che solo amministratori fidati
+possano modificare i file Compose, gli override e il relativo ambiente.
+
+1. Verificare che Ciak risponda su `http://127.0.0.1:8900/versione.json`.
+   Annotare gli stessi file Compose, nello stesso ordine, usati per l'avvio.
+   Sospendere la pianificazione precedente fermando solo `ciak-aggiorna`
+   e disabilitandone il riavvio automatico. Se viene ricreato con l'intero
+   progetto, il nuovo script si ferma per evitare due aggiornamenti simultanei.
+2. Eseguire il comando seguente con il percorso locale corretto. Dopo la
+   directory di stato aggiungere solo gli override realmente installati,
+   compresi quelli per monitoraggio e lettura sigle quando presenti.
+
+   ```sh
+   bash /usr/local/sbin/aggiorna-ciak.sh /volume1/Docker/ciak /var/lib/ciak-aggiorna
+   ```
+
+3. Pianificare lo stesso comando ogni ora, conservando il log e segnalando
+   le uscite diverse da zero. Evitare Update manuali durante l'esecuzione.
+   Controllare anche la versione HTTPS da un dispositivo Tailscale.
+
+La candidata parte senza rete, volumi o credenziali. Il cambio riguarda solo
+`ciak` con `--no-deps`. Durante la sostituzione è possibile un breve 502.
+Servono tre controlli locali consecutivi su versione e home. Se falliscono,
+lo script ricrea Ciak con l'immagine locale precedente e verifica anche
+quella. Un cambio interrotto viene recuperato alla prossima esecuzione.
+La revisione respinta resta esclusa fino a una nuova immagine. Non cancellare
+`ciak-ripristino:precedente` o la directory di stato durante il recupero.
+Se il servizio era già irraggiungibile prima della prova, esaminare i log
+del container prima di un nuovo rilascio. Per tornare a Watchtower, disattivare
+il nuovo compito, verificare che non ci sia un recupero pendente e ricreare solo
+`ciak` con la configurazione originale e l'immagine verificata, poi riattivare
+`ciak-aggiorna`.
 
 Se `ciak-aggiorna` dice che non può scaricare `ghcr.io/baldborne94/ciak`, il
 pacchetto su GitHub è privato: su GitHub → il tuo profilo → «Packages» →

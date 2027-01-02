@@ -1146,6 +1146,7 @@ test('la prima persona resta attiva quando il catalogo raggruppa i film in una s
 
 test('Negozio 1997 apre la stagione in diagnostica e torna al negozio', async ({ page }) => {
   test.setTimeout(120000)
+  await page.setViewportSize({ width: 800, height: 540 })
   const episodio = { ...riconosciuto(MKV, 1396, 'Breaking Bad'), media_type: 'tv', stagione: 5, episodio: 9 }
   await mockSupabase(page, { user_streaming: [episodio] })
   await mockJellyfin(page, false, true)
@@ -1160,6 +1161,18 @@ test('Negozio 1997 apre la stagione in diagnostica e torna al negozio', async ({
   await page.getByRole('checkbox', { name: /senza salvare/ }).check()
   await page.getByRole('button', { name: 'Inserisci Blu-ray' }).click()
   await expect(page).toHaveURL(new RegExp('/streaming/jf-' + MKV + '[?]prova=1$'), { timeout: 35000 })
+  await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
+  // Il browser blocca l'autoplay quando il flusso ha solo i metadati.
+  await page.locator('video').evaluate((v: HTMLVideoElement) => {
+    Object.defineProperties(v, {
+      readyState: { value: 1 },
+      paused: { value: true },
+      error: { value: null },
+      play: { value: async () => { throw new DOMException('Gesto necessario', 'NotAllowedError') } },
+    })
+    v.dispatchEvent(new Event('loadedmetadata'))
+  })
+  await expect(page.getByRole('button', { name: 'Avvia film', exact: true })).toBeVisible()
   await page.getByRole('link', { name: /Torna alla corsia/ }).click()
   await expect(cerca).toHaveValue('S05E09')
   await expect(page.getByLabel('Vai al reparto')).toContainText('Serie TV', { timeout: 35000 })

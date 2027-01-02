@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { getTitleSagas } from './tmdb'
+import { getTitleSagas, getTitleGenres } from './tmdb'
 
 // I test unitari girano in node: niente localStorage né window.
 function fakeLocalStorage() {
@@ -26,7 +26,7 @@ beforeEach(() => {
       const corpo =
         path === '/movie/348'
           ? { id: 348, title: 'Alien', belongs_to_collection: { id: 8091, name: 'Alien Collection', poster_path: '/alien.jpg' } }
-          : { id: 490, title: 'The Seventh Seal', belongs_to_collection: null }
+          : { id: 490, genres: [{id:18}], title: 'The Seventh Seal', belongs_to_collection: null }
       return new Response(JSON.stringify(corpo), { status: 200 })
     }),
   )
@@ -50,4 +50,12 @@ describe('getTitleSagas', () => {
     expect(richieste).toEqual([])
     expect(saghe.get('movie-490')).toBeNull()
   })
+})
+
+it('nel negozio conserva i generi anche senza saga con una sola richiesta', async () => {
+  const film = [{ tmdbId: 490, mediaType: 'movie' as const }]
+  await getTitleSagas(film, true)
+  const { generi } = await getTitleGenres(film)
+  expect(generi.get('movie-490')).toEqual([18])
+  expect(richieste).toEqual(['/movie/490'])
 })

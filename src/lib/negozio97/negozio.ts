@@ -8,7 +8,7 @@ import { libera } from '../corsia/visione'
 import type { FilmCorsia } from '../corsia/catalogo'
 import { logFailure } from '../logFailure'
 import { ambiente, ripiani } from './ambiente'
-import { centro, indiceZona, profili, type Progetto } from './pianta'
+import { centro, indiceZona, profili, prossimaZona, type Progetto } from './pianta'
 
 export function negozio(
   scena: T.Scene,
@@ -39,6 +39,7 @@ export function negozio(
           limite,
           ridisegna,
           true,
+          { parallele: 2, intervallo: 300 },
         )
       : undefined
     const mappa = raccolta?.texture ?? foto.clone()
@@ -91,8 +92,13 @@ export function negozio(
     gusci.userData.posti = posti
     bersagli.push(gusci)
     const alte = new Map<number, () => void>()
+    const posizione = new T.Vector3(Infinity, 0, 0)
+    const rotazione = new T.Quaternion()
     function avvicina(camera: T.PerspectiveCamera) {
       if (!hd || !film) return
+      if (posizione.equals(camera.position) && rotazione.equals(camera.quaternion)) return
+      posizione.copy(camera.position)
+      rotazione.copy(camera.quaternion)
       if (Math.abs(camera.position.z - gruppo.position.z) > 2.7) {
         alte.forEach((rilascia) => rilascia())
         alte.clear()
@@ -181,23 +187,17 @@ export function negozio(
           b.chiudi()
           attivi.delete(i)
         }
-      for (
-        let i = Math.max(0, indice - profondita);
-        i <= Math.min(zone.length - 1, indice + profondita);
-        i++
-      ) {
-        let b = attivi.get(i)
-        if (!b) {
-          b = monta(i)
-          attivi.set(i, b)
-        }
+      const prossimo = prossimaZona(indice, zone.length, profondita, attivi)
+      if (prossimo !== undefined) attivi.set(prossimo, monta(prossimo))
+      const altri = prossimaZona(indice, zone.length, profondita, attivi) !== undefined
+      for (const [i, b] of attivi) {
         b.lampade.color.setScalar(
           0.18 + Math.min(1, Math.max(0, (t - Math.min(4, i) * 0.14) * 5)) * (0.89 + 0.08 * Math.sin(i * 17)),
         )
         b.avvicina(camera)
       }
       illumina(z, t)
-      if (t < 1 && !timer && !chiuso)
+      if ((altri || t < 1) && !timer && !chiuso)
         timer = window.setTimeout(() => {
           timer = 0
           ridisegna()

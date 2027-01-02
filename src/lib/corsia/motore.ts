@@ -96,9 +96,7 @@ export function avvia(
           campione,
         )
       if (progetto) {
-        negozio97 = progetto.negozio(scena, progetto, film, foto, renderer.capabilities.maxTextureSize, () => {
-          if (attivo && !fermo) disegna()
-        })
+        negozio97 = progetto.negozio(scena, progetto, film, foto, renderer.capabilities.maxTextureSize, pianifica)
         copertine = negozio97.bersagli
       } else if (campione) {
         modulo = scaffale(scena, raccolta?.texture ?? foto, film)
@@ -160,7 +158,7 @@ export function avvia(
     }
     disegna()
   }
-  function ridimensiona() {
+  function dimensioni() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
@@ -172,6 +170,9 @@ export function avvia(
     camera.aspect = w / h
     camera.fov = w < h ? 84 : 67
     camera.updateProjectionMatrix()
+  }
+  function ridimensiona() {
+    dimensioni()
     disegna()
   }
   const osserva = new ResizeObserver(ridimensiona)
@@ -191,7 +192,7 @@ export function avvia(
     const nuovaScala = misura?.(ora - prima) ?? 1
     if (scala !== nuovaScala) {
       scala = nuovaScala
-      ridimensiona()
+      dimensioni()
     }
     const dt = Math.min(0.05, (ora - prima) / 1000)
     prima = ora
@@ -268,10 +269,13 @@ export function avvia(
     if (!bloccato() || fermo) return
     angolo -= e.movementX * 0.0025
     sguardo = T.MathUtils.clamp(sguardo - e.movementY * 0.0025, -1.25, 1.25)
-    if (!vista)
+    pianifica()
+  }
+  function pianifica() {
+    if (!vista && attivo && !fermo)
       vista = requestAnimationFrame(() => {
         vista = 0
-        if (!fermo && (!frame || !tasti.size)) disegna()
+        if (attivo && !fermo && (!frame || !tasti.size)) disegna()
       })
   }
   function puntatore() {
@@ -289,7 +293,8 @@ export function avvia(
     tocco = { x: e.clientX, y: e.clientY, id: e.pointerId, mosso: true }
     angolo += dx * 0.004
     sguardo = T.MathUtils.clamp(sguardo + dy * 0.004, -1.25, 1.25)
-    disegna()
+    if (progetto) pianifica()
+    else disegna()
   }
   canvas.onpointercancel = () => {
     tocco = null

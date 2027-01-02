@@ -3,7 +3,7 @@ import type { FilmCorsia } from './catalogo'
 import { logFailure } from '../logFailure'
 
 // Un solo atlante per la corsia. Prima si leggono tutti i titoli, poi arrivano le foto.
-export function atlante(film: FilmCorsia[], limite: number, ridisegna: () => void, campione = false) {
+export function atlante(film: FilmCorsia[], limite: number, ridisegna: () => void, campione = false, carico?: { parallele: number; intervallo: number }) {
   const w = Math.min(120, Math.floor(limite / 36)),
     h = Math.floor(w * 1.48)
   const canvas = document.createElement('canvas')
@@ -67,13 +67,13 @@ export function atlante(film: FilmCorsia[], limite: number, ridisegna: () => voi
             c.fillText(sigla, dx(i) + w / 2, dy(i) + h * 0.955, w * 0.9)
           }
         }
-        if (!timer) timer = window.setTimeout(aggiorna, campione ? 80 : 850)
+        if (!timer) timer = window.setTimeout(aggiorna, carico?.intervallo ?? (campione ? 80 : 850))
       } catch {
         errori++
       }
     }
   }
-  void Promise.all(Array.from({ length: 6 }, carica)).then(() => {
+  void Promise.all(Array.from({ length: carico?.parallele ?? 6 }, carica)).then(() => {
     if (!annullato && errori)
       logFailure('Locandine della corsia')(new Error(errori + ' immagini non disponibili'))
   })

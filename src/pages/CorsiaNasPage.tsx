@@ -74,7 +74,7 @@ function CorsiaPersonale({ user }: { user: ReturnType<typeof useAuth>['user'] })
         : nuovi
     })
   }, [nuovi, archivioPronto, caricato, copiaDel, inMano])
-  const proposte = useCofanetti(film, user?.id)
+  const proposte = useCofanetti(film, user?.id, negozio)
   const [scaffale, disponi] = useState<FilmCorsia[]>([])
   useEffect(() => {
     if (!inMano) disponi(proposte)
