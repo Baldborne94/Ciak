@@ -191,7 +191,7 @@ export async function getReleaseYears(
 async function perTitolo<T>(
   refs: { tmdbId: number; mediaType: TmdbType }[],
   cache: CacheLocale<T>,
-  estrai: (l: TitleLookup) => T,
+  estrai: (l: TitleLookup, chiave: string) => T,
 ): Promise<{ valori: Map<string, T>; falliti: number }> {
   const keyOf = (r: { tmdbId: number; mediaType: TmdbType }) => `${r.mediaType}-${r.tmdbId}`
   const unique = new Map(refs.map((r) => [keyOf(r), r]))
@@ -201,7 +201,7 @@ async function perTitolo<T>(
   let falliti = 0
   const fetched = await mapLimit(missing, 6, async (r) => {
     try {
-      return [keyOf(r), estrai(await fetchLookupOnce(r.mediaType, r.tmdbId, keyOf(r)))] as const
+      return [keyOf(r), estrai(await fetchLookupOnce(r.mediaType, r.tmdbId, keyOf(r)), keyOf(r))] as const
     } catch {
       falliti++
       return null
@@ -235,8 +235,14 @@ export async function getTitleGenres(
 // La saga (collezione di TMDB) di ogni film, null se non ne ha una.
 export async function getTitleSagas(
   refs: { tmdbId: number; mediaType: TmdbType }[],
+  conGeneri = false,
 ): Promise<{ saghe: Map<string, Collection | null>; falliti: number }> {
-  const { valori, falliti } = await perTitolo(refs, cacheSaghe, (l) => l.saga)
+  const generi = new Map<string, number[]>()
+  const { valori, falliti } = await perTitolo(refs, cacheSaghe, (l, chiave) => {
+    if (conGeneri) generi.set(chiave, l.generi)
+    return l.saga
+  })
+  if (generi.size) cacheGeneri.scrivi(generi)
   return { saghe: valori, falliti }
 }
 

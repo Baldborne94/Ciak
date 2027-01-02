@@ -14,6 +14,8 @@ export const colori = {
   Fantascienza: '#4433a5',
   Commedia: '#be5425',
   Animazione: '#007d82',
+  Drammatico: '#873941',
+  'Thriller e crime': '#344162',
   Cinema: '#23588f',
   Saghe: '#75336c',
   'Serie TV': '#116855',
@@ -27,11 +29,15 @@ export type Progetto = { zone: Zona[]; profilo: Profilo }
 function reparto(f: FilmCorsia): Reparto {
   if (f.cofanetto) return f.cofanetto.tipo === 'Serie' ? 'Serie TV' : 'Saghe'
   const g = f.dati?.genres.join(' ') ?? ''
-  if (/animaz|animation/i.test(g)) return 'Animazione'
-  if (/horror/i.test(g)) return 'Horror'
-  if (/fantascienza|science fiction/i.test(g)) return 'Fantascienza'
-  if (/azione|avventura|action|adventure/i.test(g)) return 'Azione e avventura'
-  if (/commedia|comedy/i.test(g)) return 'Commedia'
+  const ids = f.dati?.genres.length ? [] : (f.generi ?? [])
+  if (/animaz|animation/i.test(g) || ids.includes(16)) return 'Animazione'
+  if (/horror/i.test(g) || ids.includes(27)) return 'Horror'
+  if (/fantascienza|science fiction/i.test(g) || ids.includes(878)) return 'Fantascienza'
+  if (/azione|avventura|action|adventure/i.test(g) || ids.includes(28) || ids.includes(12))
+    return 'Azione e avventura'
+  if (/commedia|comedy/i.test(g) || ids.includes(35)) return 'Commedia'
+  if (/thriller|crime/i.test(g) || ids.includes(53) || ids.includes(80)) return 'Thriller e crime'
+  if (/dramm/i.test(g) || ids.includes(18)) return 'Drammatico'
   return 'Cinema'
 }
 // Gli espositori in ingresso rimandano allo stesso indice della copia in reparto.
@@ -92,12 +98,13 @@ export function regolatore(profilo: Profilo) {
     tempo = 0,
     n = 0
   return (ms: number) => {
-    if (ms <= 0 || ms > 250) {
+    if (ms <= 0 || ms > 1000) {
       tempo = n = 0
       return scala
     }
-    tempo += ms
-    if (++n >= 32) {
+    tempo += Math.min(ms, 120)
+    n++
+    if (n >= 32 || (n >= 8 && tempo >= 600)) {
       const media = tempo / n
       scala = Math.min(
         1,
@@ -106,5 +113,18 @@ export function regolatore(profilo: Profilo) {
       tempo = n = 0
     }
     return scala
+  }
+}
+
+// Prima lo scaffale davanti allo spettatore, poi quelli lungo il corridoio.
+export function prossimaZona(
+  indice: number,
+  totale: number,
+  profondita: number,
+  attivi: ReadonlyMap<number, unknown>,
+) {
+  for (let d = 0; d <= profondita; d++) {
+    if (indice + d < totale && !attivi.has(indice + d)) return indice + d
+    if (indice - d >= 0 && !attivi.has(indice - d)) return indice - d
   }
 }

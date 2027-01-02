@@ -14,6 +14,7 @@ export interface FilmCorsia {
   poster: string | null
   hd?: string | null
   dati?: TitleFacts
+  generi?: number[]
   chiave?: string
   serie?: string
   stagione?: number | null

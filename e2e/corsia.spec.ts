@@ -96,7 +96,7 @@ test('in prima persona il mouse punta, E prende e il cursore torna libero', asyn
   await entra.click({ timeout: 55000 })
   await expect(page.getByText(/Mouse per guardare/)).toBeVisible()
   // Dopo la cattura ripartiamo dall’ingresso e avanziamo di un passo di 50 ms.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10000))
   await page.keyboard.press('Home')
   await page.keyboard.down('w')
   await page.clock.fastForward(50)
@@ -133,6 +133,7 @@ test('dal banco si inserisce il disco a mano e si sceglie il posto', async ({ pa
 
 test('negozio 1997 cambia reparto e qualità e lascia accessibile la corsia originale', async ({ page }) => {
   test.setTimeout(120000)
+  await page.setViewportSize({ width: 800, height: 540 })
   await page.goto('/streaming/corsia')
   await page.getByRole('link', { name: /Negozio 1997/ }).click()
   const reparto = page.getByRole('combobox', { name: 'Vai al reparto' })

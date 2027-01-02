@@ -36,6 +36,7 @@ import { logFailure } from '../lib/logFailure'
 import { filmDaCercare, titoloNoto } from '../lib/sottotitoli'
 import { PUNTI_VUOTI } from '../lib/sigle'
 import { titoloDaMostrare } from '../lib/streaming'
+import AvvioNegozio from '../components/AvvioNegozio'
 import type { StatoLettore } from '../lib/maratona'
 import { useViciniNelLettore } from '../lib/useViciniNelLettore'
 import { useArchivioStreaming } from '../lib/useArchivioStreaming'
@@ -81,7 +82,7 @@ export default function StreamingPlayerPage() {
 function LettoreStreaming({ prova }: { prova: boolean }) {
   const { fileId = '' } = useParams()
   // `da`: il secondo da cui partire (una battuta trovata nei dialoghi).
-  const stato = useLocation().state as (StatoLettore & { aperto?: number; da?: number }) | null
+  const stato = useLocation().state as (StatoLettore & { aperto?: number; da?: number; corsia?: { negozio?: boolean } }) | null
   const valido = idFileValido(fileId)
   // Un film del disco (vedi filmLocali): il file scelto, quello della
   // cartella collegata o la copia salvata in Ciak. Si rilegge quando lo si
@@ -369,12 +370,8 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
           crossOrigin={corsNotte ? 'anonymous' : undefined}
           ref={videoRef}
           src={srcVideo}
-          // Senza i comandi del browser: ci sono quelli di Ciak (BarraLettore),
-          // con lo schermo intero della pagina, che passa indenne
-          // all'episodio dopo, e il CC coi sottotitoli disegnati da Ciak.
-          // Niente <track>: i sottotitoli li disegna Ciak (SottotitoliVideo),
-          // così il browser non mostra il suo CC in basso, scomodo sul
-          // telefono. Si scelgono dal menu «CC» in alto a destra.
+          // I comandi e i sottotitoli di Ciak restano visibili anche a schermo intero
+          // e al cambio di episodio. Le tracce si scelgono dal menu CC.
           autoPlay
           playsInline
           aria-label={titolo}
@@ -492,6 +489,7 @@ function LettoreStreaming({ prova }: { prova: boolean }) {
             />
           )}
         </BarraLettore>
+        {casa && stato?.corsia?.negozio && !errore && !erroreCasa && <AvvioNegozio video={videoCorrente} attesa={attesaSub.inAttesa} />}
         {attesaSub.fermo && <AttesaSottotitoli onGuarda={attesaSub.guardaSubito} />}
         <ComandiSigla
           saltaInVista={saltaSiglaInVista}
