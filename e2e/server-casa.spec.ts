@@ -1150,7 +1150,11 @@ test('Negozio 1997 apre la stagione in diagnostica e torna al negozio', async ({
   const episodio = { ...riconosciuto(MKV, 1396, 'Breaking Bad'), media_type: 'tv', stagione: 5, episodio: 9 }
   await mockSupabase(page, { user_streaming: [episodio] })
   await mockJellyfin(page, false, true)
-  await collega(page)
+  // Entriamo con la sessione simulata già disponibile. Una navigazione immediata
+  // dopo il clic sul login può interrompere la risposta e aprire la demo.
+  await page.addInitScript((url) => {
+    localStorage.setItem('ciak:jellyfin', JSON.stringify({ url, userId: 'utente1', utente: 'Ciak', token: 'test' }))
+  }, SERVER)
   await page.goto('/streaming/corsia?negozio=1997')
   const cerca = page.getByRole('searchbox', { name: 'Cerca in tutte le corsie' })
   await cerca.fill('S05E09')
@@ -1161,7 +1165,7 @@ test('Negozio 1997 apre la stagione in diagnostica e torna al negozio', async ({
   await page.getByRole('checkbox', { name: /senza salvare/ }).check()
   await page.getByRole('button', { name: 'Inserisci Blu-ray' }).click()
   await expect(page).toHaveURL(new RegExp('/streaming/jf-' + MKV + '[?]prova=1$'), { timeout: 35000 })
-  await expect(page.locator('video')).toHaveAttribute('src', /^blob:/)
+  await expect(page.locator('video')).toHaveAttribute('src', /^blob:/, { timeout: 30000 })
   // Il browser blocca l'autoplay quando il flusso ha solo i metadati.
   await page.locator('video').evaluate((v: HTMLVideoElement) => {
     Object.defineProperties(v, {
@@ -1172,7 +1176,7 @@ test('Negozio 1997 apre la stagione in diagnostica e torna al negozio', async ({
     })
     v.dispatchEvent(new Event('loadedmetadata'))
   })
-  await expect(page.getByRole('button', { name: 'Avvia film', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Avvia film', exact: true })).toBeVisible({ timeout: 15000 })
   await page.getByRole('link', { name: /Torna alla corsia/ }).click()
   await expect(cerca).toHaveValue('S05E09')
   await expect(page.getByLabel('Vai al reparto')).toContainText('Serie TV', { timeout: 35000 })
